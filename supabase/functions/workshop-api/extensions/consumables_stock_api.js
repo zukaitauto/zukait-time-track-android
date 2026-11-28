@@ -12,7 +12,7 @@ function safeId(value, limit=120) {
   const s=String(value||'').trim();
   return s.length<=limit&&/^[a-zA-Z0-9_.:-]*$/.test(s)?s:'';
 }
-export async function consumablesStockApi(admin,user,body,{enabled=false,writesEnabled=false,mechanicalWritesEnabled=false,masterLinkEnabled=false,invoiceEnabled=false,countedReads=false,suggestionDraftsEnabled=false,suggestionLifecycleEnabled=false,suggestionIssueEnabled=false,computeLiveStatus,sessionHash=''}={}) {
+export async function consumablesStockApi(admin,user,body,{enabled=false,writesEnabled=false,mechanicalWritesEnabled=false,masterLinkEnabled=false,invoiceEnabled=false,countedReads=false,suggestionDraftsEnabled=false,suggestionLifecycleEnabled=false,suggestionIssueEnabled=false,suggestionActualEnabled=false,computeLiveStatus,sessionHash=''}={}) {
   if(!roles.has(user?.role))return bad('stock_forbidden',403);
   if(!body||typeof body!=='object'||Array.isArray(body)||
     Object.keys(body).some(k=>!allowedKeys.has(k)))return bad('stock_invalid_request');
@@ -86,6 +86,85 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
          !Number.isSafeInteger(draft.revision)||!Array.isArray(draft.lines))return bad('stock_suggestion_unconfirmed',503);
       return good({draft});
     }catch{return bad('stock_suggestion_unavailable',503);}
+  }
+  // Finalize the stock-linked actual using server-owned quantities and price
+  // snapshots. Receipt lookup is independent of mutable workshop revisions.
+  if(operation==='SUGGESTION_ACTUAL'){
+    if(!['Manager','Supervisor'].includes(user.role))return bad('stock_forbidden',403);
+    if(!suggestionDraftsEnabled||!suggestionLifecycleEnabled||!suggestionIssueEnabled||!suggestionActualEnabled)
+      return bad('stock_suggestion_not_enabled',423);
+    if(!sessionHash)return bad('stock_session_required',401);
+    if(!writesEnabled)return bad('stock_write_not_enabled',423);
+    if(Object.keys(body).some(k=>!['action','operation','jobCard','requestId','data'].includes(k)))return bad('stock_invalid_request');
+    const jobCard=typeof body.jobCard==='string'?safeId(body.jobCard,36).toUpperCase():'';
+    const requestId=typeof body.requestId==='string'?safeId(body.requestId,100):'';
+    const input=body.data;
+    if(!jobCard||jobCard==='ID001'||!requestId||!input||typeof input!=='object'||Array.isArray(input)||
+       Object.keys(input).some(k=>!['actualAt','lines'].includes(k))||
+       !Number.isSafeInteger(input.actualAt)||input.actualAt<=0||input.actualAt>Date.now()+300000||
+       !Array.isArray(input.lines)||!input.lines.length||input.lines.length>50)
+      return bad('stock_invalid_suggestion_actual');
+    const pairs=new Set(),lines=[];
+    for(const l of input.lines){
+      if(!l||typeof l!=='object'||Array.isArray(l)||Object.keys(l).some(k=>!['materialId','brandId','quantity'].includes(k))||
+        typeof l.materialId!=='string'||!safeId(l.materialId,120)||safeId(l.materialId,120)!==l.materialId||
+        typeof l.brandId!=='string'||!safeId(l.brandId,120)||safeId(l.brandId,120)!==l.brandId||
+        typeof l.quantity!=='number'||!Number.isFinite(l.quantity)||l.quantity<0||
+        !Number.isSafeInteger(Math.round(l.quantity*10000))||Math.abs(l.quantity*10000-Math.round(l.quantity*10000))>0.000001)
+        return bad('stock_invalid_suggestion_actual');
+      const key=JSON.stringify([l.materialId,l.brandId]);if(pairs.has(key))return bad('stock_invalid_suggestion_actual');
+      pairs.add(key);lines.push({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity});
+    }
+    const receiptArgs={p_session_hash:sessionHash,p_request_id:requestId,p_job_card:jobCard,
+      p_actual_at:input.actualAt,p_lines:lines};
+    const confirmed=r=>r&&r.actual?.jobCard===jobCard&&r.actual?.clientRequestId==='suggestion-actual:'+requestId&&Number.isSafeInteger(r.serverRevision);
+    async function prior(){
+      const {data,error}=await admin.rpc('zukait_stock_primary_actual_receipt',receiptArgs);
+      if(error)throw error;return data;
+    }
+    function errorResult(e){
+      const msg=String(e?.message||'');
+      if(msg==='STOCK_FORBIDDEN')return bad('stock_forbidden',403);
+      if(msg==='SUGGESTION_JOB_UNAVAILABLE')return bad('suggestion_job_unavailable',404);
+      const known=['INVALID_SUGGESTION_ACTUAL','SUGGESTION_ACTUAL_QUANTITY_MISMATCH','SUGGESTION_ACTUAL_REVIEW_REQUIRED',
+        'SUGGESTION_RESERVATION_CONFLICT','SUGGESTION_WORKSHOP_REVISION_CONFLICT','SUGGESTION_WORKSHOP_COMMIT_FAILED',
+        'SUGGESTION_LEGACY_REVIEW_REQUIRED','REQUEST_ID_CONFLICT','PRICE_NOT_FOUND','ACTUAL_RECORD_EXISTS','NO_ISSUED_MATERIALS',
+        'MATERIAL_NOT_FOUND','BRAND_NOT_FOUND','MATERIAL_DEPARTMENT_FORBIDDEN','INVALID_ACTUAL_QUANTITY'];
+      return known.includes(msg)?bad(msg.toLowerCase(),409):bad('stock_suggestion_unavailable',503);
+    }
+    try{
+      const previous=await prior();if(previous)return confirmed(previous)?good({receipt:previous}):bad('stock_suggestion_unconfirmed',503);
+      const {data:remote,error:draftError}=await admin.rpc('zukait_stock_primary_suggestion',{
+        p_session_hash:sessionHash,p_operation:'GET',p_job_card:jobCard,p_request_id:null,p_expected_revision:null,p_lines:null});
+      if(draftError)throw draftError;
+      if(!remote||!remote.issuedAt||!/^primary:[a-f0-9]{32}$/.test(remote.draftId)||!Array.isArray(remote.lines))
+        return bad('suggestion_reservation_conflict',409);
+      const quantities=new Map(remote.lines.map(l=>[JSON.stringify([l.materialId,l.brandId]),Number(l.remainingIssuedQuantity)]));
+      if(lines.length!==quantities.size||lines.some(l=>quantities.get(JSON.stringify([l.materialId,l.brandId]))!==l.quantity))
+        return bad('suggestion_actual_quantity_mismatch',409);
+      const {data:workshop,error:stateError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+      if(stateError)throw stateError;
+      if(!workshop?.data||!Number.isSafeInteger(workshop.revision)||typeof computeLiveStatus!=='function')return bad('stock_suggestion_unavailable',503);
+      const candidate=JSON.parse(JSON.stringify(workshop.data));
+      if((candidate.consumables?.actuals||[]).some(a=>String(a.jobCard||'').trim().toUpperCase()===jobCard))
+        return bad('suggestion_actual_review_required',409);
+      const row=stockSuggestionCore.finishActual(candidate,{clientRequestId:'suggestion-actual:'+requestId,jobCard,actualAt:input.actualAt,lines},
+        {id:user.id,name:user.name||user.id,role:user.role});
+      row.id=remote.draftId.replace(/^primary:/,'stock-actual:');
+      const index=candidate.consumables.actuals.findIndex(a=>a.clientRequestId===row.clientRequestId);
+      if(index<0)return bad('stock_suggestion_unconfirmed',503);
+      candidate.consumables.actuals[index]=row;
+      const live=computeLiveStatus(candidate,workshop.revision+1,user.id);
+      if(!Array.isArray(live))return bad('stock_suggestion_unavailable',503);
+      const {data:receipt,error}=await admin.rpc('zukait_stock_commit_primary_actual',{
+        p_session_hash:sessionHash,p_request_id:requestId,p_job_card:jobCard,p_expected_workshop_revision:workshop.revision,p_actual:row,p_live:live});
+      if(error)throw error;
+      return confirmed(receipt)?good({receipt}):bad('stock_suggestion_unconfirmed',503);
+    }catch(e){
+      try{const previous=await prior();if(previous)return confirmed(previous)?good({receipt:previous}):bad('stock_suggestion_unconfirmed',503);}
+      catch(recovery){return errorResult(recovery);}
+      return errorResult(e);
+    }
   }
   // Physical issue must post stock and legacy material allowance atomically.
   // No generic ledger call, user-supplied issue object, or client state save.
