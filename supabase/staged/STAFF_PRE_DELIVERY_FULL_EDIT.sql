@@ -147,7 +147,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.zukait_staff_edit_linked(p_expected_revision bigint, p_data jsonb, p_actor_id text, p_job_card text, p_reason text, p_live jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
- SECURITY DEFINER
+ SECURITY INVOKER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare rc public.workshop_receptions; snapshot public.workshop_state; j jsonb; company bigint; kind text; corrected_details jsonb; result jsonb; account text;
@@ -187,7 +187,7 @@ end $function$;
 CREATE OR REPLACE FUNCTION public.zukait_staff_edit_linked_compact(p_expected_revision bigint, p_data jsonb, p_actor_id text, p_job_card text, p_reason text, p_live jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
- SECURITY DEFINER
+ SECURITY INVOKER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare rc public.workshop_receptions; snapshot public.workshop_state; before_projection public.workshop_state; j jsonb; company bigint; kind text; corrected_details jsonb; result jsonb; account text;

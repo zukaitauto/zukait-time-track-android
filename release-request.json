@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Prepare V427 combined Reception Master candidate only; no publication or carryover of V426 acceptance deferral. Integrated PR #163 automated checks passed on the preceding source; exact-version candidate and backend acceptance remain required.",
+  "reason": "V427 held candidate: Reception Master integration and pre-delivery Supervisor/Reception Job Card details. Exact-source acceptance and coordinated backend deployment required; no inherited V426 approval.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
@@ -35,8 +35,10 @@
       "supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql",
       "supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql",
       "supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql",
-      "supabase/staged/VEHICLE_MASTER_HISTORY.sql"
+      "supabase/staged/VEHICLE_MASTER_HISTORY.sql",
+      "supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql"
     ],
-    "coverage": "Recorded physical vehicle identity links only; older and Mechanical unlinked records not reconciled."
+    "coverage": "Recorded physical vehicle identity links only; older and Mechanical unlinked records not reconciled.",
+    "staffFullEditPR": 164
   }
 }

@@ -1,6 +1,6 @@
 {
-  "versionName": "V426",
-  "versionCode": 389,
+  "versionName": "V427",
+  "versionCode": 390,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,12 +13,12 @@
   "physicalAcceptanceStatus": "NOT_RUN",
   "freshProductionBackupRestoreStatus": "NOT_RUN",
   "productionAuthenticatedAcceptance": "NOT_RUN",
-  "reason": "V426 held UI candidate: dated vehicle movement and duplicate location action removal. Coordinated standard release separately requires verified backend and publication approval.",
+  "reason": "V427 held coordinated candidate: Reception Vehicle Master, Customer Master, and pre-delivery staff full Job Card details. Standalone UI publication remains disabled.",
   "previousPublishedRelease": {
-    "versionName": "V425",
-    "versionCode": 388,
-    "releaseTag": "release-V425-architecture-v2",
-    "sourceCommit": "3f5373d6977e806070dda9c1445b0f76ba36fa2a"
+    "versionName": "V426",
+    "versionCode": 389,
+    "releaseTag": "release-V426-architecture-v2",
+    "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
