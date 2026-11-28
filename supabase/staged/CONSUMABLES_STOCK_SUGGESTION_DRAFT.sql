@@ -518,7 +518,9 @@ begin
     p_session_hash,'bridge-'||md5(v_key),v_draft->>'draftId',p_expected_draft_revision);
   v_candidate:=jsonb_set(v_state,'{consumables,issues}',
      (v_state#>'{consumables,issues}')||jsonb_build_array(p_issue),false);
+  perform pg_catalog.set_config('zukait.stock_bridge_candidate',md5(v_candidate::text),true);
   v_commit:=public.zukait_commit_workshop_state_v2(v_rev,v_candidate,v_actor,p_live);
+  perform pg_catalog.set_config('zukait.stock_bridge_candidate','',true);
   -- Throw, do not return a failure receipt: any stock write must roll back
   -- if the workshop commit is rejected or fails.
   if v_commit->>'ok' is distinct from 'true' then
@@ -743,7 +745,9 @@ begin
  end if;
  v_candidate:=jsonb_set(v_state,'{consumables,actuals}',
     (v_state#>'{consumables,actuals}')||jsonb_build_array(p_actual),false);
- v_commit:=public.zukait_commit_workshop_state_v2(v_rev,v_candidate,v_actor,p_live);
+ perform pg_catalog.set_config('zukait.stock_bridge_candidate',md5(v_candidate::text),true);
+  v_commit:=public.zukait_commit_workshop_state_v2(v_rev,v_candidate,v_actor,p_live);
+  perform pg_catalog.set_config('zukait.stock_bridge_candidate','',true);
  if v_commit->>'ok' is distinct from 'true' then raise exception 'SUGGESTION_WORKSHOP_COMMIT_FAILED' using errcode='23505';end if;
  v_result:=jsonb_build_object('actual',p_actual,'serverRevision',v_commit->'revision');
  insert into public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
@@ -786,4 +790,58 @@ end
 $receipt$;
 revoke all on function public.zukait_stock_primary_actual_receipt(text,text,text,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.zukait_stock_primary_actual_receipt(text,text,text,bigint,jsonb) to service_role;
+-- Database-level legacy-write barrier. Protect linked materials even if an
+-- older client reaches a different full-state or partial-update endpoint.
+-- Only server-owned atomic bridges set the exact transaction-local candidate.
+-- Unrelated job, timer, price-master and historical legacy edits remain allowed.
+create or replace function public.zukait_stock_guard_legacy_workshop_write()
+returns trigger language plpgsql security invoker set search_path=''
+as $guard$
+declare
+ v_jobs text[]; v_before jsonb; v_after jsonb;
+begin
+ if old.id is distinct from 'main' or new.data is not distinct from old.data then return new;end if;
+ if pg_catalog.current_setting('zukait.stock_bridge_candidate',true)=md5(new.data::text) then return new;end if;
+ select array_agg(distinct d.job_card) into v_jobs from public.zukait_stock_suggestion_drafts d
+ where d.issued_at is not null or exists(select 1 from public.zukait_stock_suggestion_draft_lines l where l.draft_id=d.draft_id);
+ if v_jobs is null then
+   -- Still reject a forged stock-linked marker when no drafts exist.
+   v_jobs:=array[]::text[];
+ end if;
+ -- Compare sorted protected records, including marker-based forgeries and
+ -- attempts to add a legacy additional/actual row to a reserved job.
+ select coalesce(jsonb_agg(jsonb_build_array(kind,e) order by kind,e::text),'[]'::jsonb)
+ into v_before from (
+  select 'issues' kind,e from jsonb_array_elements(coalesce(old.data#>'{consumables,issues}','[]'::jsonb)) e
+  union all select 'actuals',e from jsonb_array_elements(coalesce(old.data#>'{consumables,actuals}','[]'::jsonb)) e
+ ) x where upper(trim(coalesce(e->>'jobCard','')))=any(v_jobs)
+ or coalesce(e->>'id','') ~ '^stock-(issued|actual|additional):';
+ select coalesce(jsonb_agg(jsonb_build_array(kind,e) order by kind,e::text),'[]'::jsonb)
+ into v_after from (
+  select 'issues' kind,e from jsonb_array_elements(coalesce(new.data#>'{consumables,issues}','[]'::jsonb)) e
+  union all select 'actuals',e from jsonb_array_elements(coalesce(new.data#>'{consumables,actuals}','[]'::jsonb)) e
+ ) x where upper(trim(coalesce(e->>'jobCard','')))=any(v_jobs)
+ or coalesce(e->>'id','') ~ '^stock-(issued|actual|additional):';
+ if v_before is distinct from v_after then
+   raise exception 'STOCK_LINKED_MATERIAL_COMMAND_REQUIRED' using errcode='23505';
+ end if;
+ -- Do not allow cancellation/deletion/delivery of a job with active reserved
+ -- quantities. Return or cancel the saved reservation first.
+ if exists(
+   select 1 from public.zukait_stock_suggestion_drafts d
+   where d.issued_at is null and exists(select 1 from public.zukait_stock_suggestion_draft_lines l where l.draft_id=d.draft_id)
+   and not exists(select 1 from jsonb_array_elements(coalesce(new.data->'jobs','[]'::jsonb)) j
+    where upper(trim(coalesce(j->>'no','')))=d.job_card
+      and coalesce(j->>'deleted','false')='false' and coalesce(j->>'archived','false')='false'
+      and coalesce(j->>'cancelled','false')='false' and coalesce(j->>'delivered','false')='false'
+      and upper(coalesce(j->>'status','')) not in ('DELIVERED','CANCELLED','CLOSED','ARCHIVED'))
+ ) then raise exception 'STOCK_RESERVATION_JOB_CLOSE_BLOCKED' using errcode='23505';end if;
+ return new;
+end
+$guard$;
+revoke all on function public.zukait_stock_guard_legacy_workshop_write() from public,anon,authenticated;
+grant execute on function public.zukait_stock_guard_legacy_workshop_write() to service_role;
+drop trigger if exists zukait_stock_guard_legacy_workshop_write on public.workshop_state;
+create trigger zukait_stock_guard_legacy_workshop_write before update of data on public.workshop_state
+for each row execute function public.zukait_stock_guard_legacy_workshop_write();
 commit;
