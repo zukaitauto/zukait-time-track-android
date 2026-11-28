@@ -635,6 +635,7 @@ window.openConsumablesAdditional=function(){
 const consDraftPilot=()=>window.ZUKAIT_STOCK_SUGGESTION_DRAFT_QA===true;
 const consDraftLifecycle=()=>consDraftPilot()&&window.ZUKAIT_STOCK_SUGGESTION_LIFECYCLE_QA===true;
 const consDraftIssueEnabled=()=>consDraftLifecycle()&&window.ZUKAIT_STOCK_SUGGESTION_ISSUE_QA===true;
+const consDraftActualEnabled=()=>consDraftIssueEnabled()&&window.ZUKAIT_STOCK_SUGGESTION_ACTUAL_QA===true;
 const consDraftOwner=()=>JSON.stringify([String(me?.id||''),role()]);
 const consDraftToken=()=>String(window.zukaitAuth?.getToken?.()||'');
 const consDraftKey=(owner,job)=>'zukait-suggestion-receipt-v1:'+JSON.stringify([owner,job]);
@@ -943,6 +944,81 @@ window.consFinishIssue=function(){
   if(typeof save==='function')save(); alert((draft.type==='additional'?'Additional':'Suggested / Issued')+' Materials saved and locked.'); openPaintingConsumables();
  }catch(e){alert(String(e?.message||e))}
 };
+// Stock-linked Actual Materials use server net-issued quantity and existing
+// effective-date costing. Never call the legacy snapshot save for these jobs.
+const consStockLinked=base=>typeof base?.id==='string'&&base.id.startsWith('stock-issued:');
+const consStockActualCurrent=d=>draft===d&&d.owner===consDraftOwner()&&d.token===consDraftToken();
+const consStockActualJournal=d=>consDraftKey(d.owner,d.jobNo);
+function consStockActualPending(d){
+ const raw=window.localStorage.getItem(consStockActualJournal(d));if(raw===null)return null;
+ const p=JSON.parse(raw);
+ if(p.owner!==d.owner||p.jobCard!==d.jobNo||p.operation!=='SUGGESTION_ACTUAL'||typeof p.requestId!=='string'||
+    !Number.isSafeInteger(p.data?.actualAt)||!Array.isArray(p.data?.lines))throw Error('A prior stock transaction needs reconciliation first.');
+ return p;
+}
+async function consLoadStockActual(d,base,existing){
+ const out=document.getElementById('consActualRows'),note=document.getElementById('consActualNote'),fb=document.getElementById('consFinishActualBtn'),add=document.getElementById('consActualAdd');
+ if(fb)fb.disabled=true;if(add)add.classList.add('hidden');
+ d.stockLinked=true;d.jobNo=String(d.jc.job.no).trim().toUpperCase();d.owner=consDraftOwner();d.token=consDraftToken();
+ if(!consDraftActualEnabled()){if(out)out.textContent='Stock-linked actual reconciliation is not enabled. Contact Manager.';return;}
+ try{
+  if(!d.token)throw Error('Sign in to load stock reconciliation.');
+  d.stockPending=consStockActualPending(d);
+  if(d.stockPending){
+   if(out)out.textContent='Prior Actual Materials transaction unconfirmed. Retry the original request.';
+   if(fb){fb.disabled=false;fb.textContent='RETRY ACTUAL';}
+   return;
+  }
+  if(existing){if(out)out.textContent='Actual Materials already recorded. Quantity corrections require stock reconciliation by Manager.';return;}
+  if(out)out.textContent='Loading physically issued and returned materials…';
+  const r=await consPurchaseApi({operation:'SUGGESTION_GET',jobCard:d.jobNo});
+  if(!consStockActualCurrent(d)||document.getElementById('consActualRows')!==out)return;
+  if(!r?.ok||!r.draft?.issuedAt||r.draft.jobCard!==d.jobNo||!Array.isArray(r.draft.lines)||!r.draft.lines.length)throw Error(r?.code||'Issued stock not confirmed');
+  d.lines=r.draft.lines.map(l=>({materialId:l.materialId,brandId:l.brandId,quantity:Number(l.remainingIssuedQuantity)}));
+  if(d.lines.some(l=>!Number.isFinite(l.quantity)||l.quantity<0))throw Error('Invalid stock quantities');
+  d.stockExpected=d.lines.map(l=>({...l}));
+  if(note)note.textContent='Actual quantity must match physically issued minus returned. Record unused returns or additional physical issues before locking. Existing effective-date prices apply.';
+  consRenderActualRows();if(fb)fb.disabled=false;
+ }catch(e){if(consStockActualCurrent(d)&&document.getElementById('consActualRows')===out&&out)out.textContent=String(e.message||e);}
+}
+async function consSendStockActual(){
+ const d=draft;if(!consDraftActualEnabled()||!d.stockLinked||!consStockActualCurrent(d)||d.stockBusy)return;
+ if(navigator.onLine===false)return alert('Offline. No transaction submitted.');
+ let p=d.stockPending,wasPending=!!p;
+ try{
+  if(!p){
+   const actual=d.pendingActual;
+   if(!actual||!Array.isArray(actual.lines)||!actual.lines.length)return alert('Review Actual Materials first.');
+   p={operation:'SUGGESTION_ACTUAL',owner:d.owner,jobCard:d.jobNo,requestId:'suggestion-actual-'+Date.now()+'-'+Math.random().toString(36).slice(2),
+      data:{actualAt:actual.actualAt,lines:actual.lines.map(l=>({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity}))}};
+   window.localStorage.setItem(consStockActualJournal(d),JSON.stringify(p));
+   if(consStockActualPending(d)?.requestId!==p.requestId)throw Error('Cannot preserve retry receipt.');
+   d.stockPending=p;
+  }
+ }catch(e){return alert(String(e.message||e)+'. Nothing submitted.');}
+ d.stockBusy=true;
+ try{
+  const r=await consPurchaseApi({operation:p.operation,jobCard:p.jobCard,requestId:p.requestId,data:p.data});
+  if(!consStockActualCurrent(d))return;
+  if(!r?.ok){
+   const code=r?.code||'stock_suggestion_unconfirmed';
+   const rejected=['stock_invalid_suggestion_actual','invalid_suggestion_actual','suggestion_actual_quantity_mismatch','suggestion_actual_review_required',
+     'suggestion_reservation_conflict','suggestion_workshop_revision_conflict','suggestion_workshop_commit_failed','suggestion_legacy_review_required',
+     'price_not_found','actual_record_exists','no_issued_materials','stock_forbidden','stock_suggestion_not_enabled','stock_write_not_enabled'];
+   if(!wasPending&&rejected.includes(code)){window.localStorage.removeItem(consStockActualJournal(d));d.stockPending=null;}
+   throw Error(code);
+  }
+  if(r.receipt?.actual?.jobCard!==d.jobNo||r.receipt.actual.clientRequestId!=='suggestion-actual:'+p.requestId||
+     !Number.isSafeInteger(r.receipt.serverRevision))throw Error('Actual transaction unconfirmed');
+  window.localStorage.removeItem(consStockActualJournal(d));d.stockPending=null;
+  const total=Number(r.receipt.actual.totalCost||0).toFixed(3);
+  if(window.zukaitCloud?.ready&&!window.zukaitCloud.dirty&&typeof window.zukaitCloud.syncNow==='function'){
+    try{await window.zukaitCloud.syncNow();}catch(e){console.warn('Actual saved; refresh pending',e);}
+  }
+  if(consStockActualCurrent(d)){alert('Actual Materials finished and locked. Total material cost: OMR '+total);openPaintingConsumables();}
+ }catch(e){if(consStockActualCurrent(d))alert((d.stockPending?'Unconfirmed transaction. Retry exact request: ':'Not saved. Review and reload: ')+String(e.message||e));}
+ finally{d.stockBusy=false;}
+}
 window.openConsumablesActual=async function(){
  if(!['Supervisor','Manager'].includes(role()))return;
  consCompactEntryStyle();
@@ -974,6 +1050,7 @@ window.consLoadActual=function(){
  document.getElementById('consActualSupervisor').value=su?.name||base?.allottedSupervisorId||'';
  if(!base){const fb=document.getElementById('consFinishActualBtn');if(fb)fb.disabled=true;out.innerHTML='<div class="notice">No completed Suggested / Issued Materials found for this Job Card.</div>';return}
  const existing=c.actuals.find(x=>x.jobCard===d.job.no&&!x.voided),reopened=existing&&!existing.locked&&existing.managerReopen?existing:null;
+ if(consStockLinked(base))return consLoadStockActual(draft,base,existing);
  if(existing&&!reopened){const fb=document.getElementById('consFinishActualBtn');if(fb)fb.disabled=true;out.innerHTML=existing.locked?'<div class="notice">Actual Materials are finalized and locked for this Job Card. '+(role()==='Manager'?'<button type="button" class="blue" onclick="consHistoryOpenForJob('+esc(JSON.stringify(d.job.no))+')">FIND & REOPEN ACTUAL</button>':'Ask a Manager to reopen if a correction is needed.')+'</div>':'<div class="notice">Actual Materials are unlocked but have no authorized reopen record. A Manager must review this record before finalization.</div>';return}
  if(reopened&&role()!=='Manager'){const fb=document.getElementById('consFinishActualBtn');if(fb)fb.disabled=true;out.innerHTML='<div class="notice">The Manager must review and re-finalize this reopened Actual record.</div>';return}
  const a=C().allowance(state,d.job.no),previous=new Map((reopened?.lines||[]).map(x=>[x.materialId+'|'+x.brandId,x]));
@@ -991,12 +1068,17 @@ window.consRenderActualRows=function(){
  out.innerHTML=draft.lines.length?'<div class="cons-actual-line-cards" aria-label="Actual materials quantity entries">'+draft.lines.map((l,i)=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{},allow=C().allowance(state,draft.jc.job.no).find(a=>a.materialId===l.materialId&&a.brandId===l.brandId)?.quantity||0;return '<div class="cons-actual-line-card"><div class="cons-actual-line-name"><b>'+esc(m.name||'')+'</b><span>'+esc(b.name||'')+'</span></div><div class="cons-suggested-qty"><small>SUGGESTED QTY</small><b>'+esc(allow)+' '+esc(m.unit||'')+'</b></div><label class="cons-actual-entry">ACTUAL QTY<input class="cons-actual-qty" data-i="'+i+'" type="number" min="0" step="any" inputmode="decimal" value="'+esc(l.quantity)+'"><small>'+esc(m.unit||'')+'</small></label></div>'}).join('')+'</div>':'<div class="notice">No issued material lines found.</div>';
 };
 window.consAddActualMaterial=async function(){
+ if(draft.stockLinked)return alert('Record additional physical materials before finalizing.');
  if(!draft.jc)return alert('Load a Job Card first.');const activeJob=draft.jc;let allowedPairs;try{if(window.zukaitStockPickerEnabled?.())allowedPairs=await window.zukaitStockPickerPairs('Painting')}catch{return alert('Paint materials could not be loaded. Try again.')}if(activeJob!==draft.jc)return;const c=C().ensureState(state),active=c.materials.filter(x=>x.active!==false&&x.department!=='Mechanical'&&(!allowedPairs||c.brands.some(b=>allowedPairs.has(JSON.stringify([x.id,b.id])))));const name=prompt('Material name to add (used but not in Suggested list):');if(name===null)return;const m=active.find(x=>String(x.name||'').trim().toLowerCase()===String(name).trim().toLowerCase());if(!m)return alert('Select an existing material name from Materials & Brands.');const bids=[...new Set(c.prices.filter(p=>!p.voided&&p.materialId===m.id).map(p=>p.brandId))],brands=c.brands.filter(b=>b.active!==false&&bids.includes(b.id)&&(!allowedPairs||allowedPairs.has(JSON.stringify([m.id,b.id]))));const bn=prompt('Brand: '+brands.map(b=>b.name).join(', '));if(bn===null)return;const b=brands.find(x=>String(x.name||'').trim().toLowerCase()===String(bn).trim().toLowerCase());if(!b)return alert('Enter a valid configured brand.');const q=Number(prompt('Actual quantity ('+(m.unit||'unit')+')','0'));if(!Number.isFinite(q)||q<=0)return alert('Enter a valid actual quantity.');const existing=draft.lines.find(x=>x.materialId===m.id&&x.brandId===b.id);if(existing)existing.quantity=Number(existing.quantity||0)+q;else draft.lines.push({materialId:m.id,brandId:b.id,quantity:q,actualOnly:true});consRenderActualRows();const fb=document.getElementById('consFinishActualBtn');if(fb)fb.disabled=!draft.lines.length;
 };
 window.consFinishActual=function(){
+ if(draft.stockLinked&&draft.stockPending)return consSendStockActual();
+ if(draft.stockLinked&&!consDraftActualEnabled())return alert('Stock reconciliation is not enabled.');
  if(!draft.jc||!draft.lines.length)return alert('Load a Job Card with issued materials first.');
  const inputs=[...document.querySelectorAll('.cons-actual-qty')],lines=draft.lines.map((l,i)=>({...l,quantity:Number(inputs[i]?.value)}));
  if(lines.some(x=>!Number.isFinite(x.quantity)||x.quantity<0))return alert('Actual quantity must be zero or more.');
+ if(draft.stockLinked&&(lines.length!==draft.stockExpected?.length||lines.some((l,i)=>l.quantity!==draft.stockExpected[i]?.quantity)))
+  return alert('Actual quantities must match net issued stock. Record physical returns or additional materials first.');
  const at=Number(draft.actualAt)||Date.now(),c=C().ensureState(state);let total=0;
  const rows=lines.map((l,i)=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{},p=C().priceAt(state,l.materialId,l.brandId,at);if(!p)throw new Error('Price not found for '+(m.name||'material'));const cost=Math.round((l.quantity*p.pricePerUnit+Number.EPSILON)*1000)/1000;total+=cost;return '<div class="cons-review-card cons-actual-review-card"><div class="cons-actual-review-material"><b>'+esc(m.name||'')+'</b><span>Brand: '+esc(b.name||'')+'</span></div><div><small>ACTUAL QTY</small><b>'+esc(l.quantity)+' '+esc(m.unit||'')+'</b></div><div><small>PRICE / UNIT</small><b>OMR '+Number(p.pricePerUnit).toFixed(3)+'</b></div><div><small>COST</small><b>OMR '+cost.toFixed(3)+'</b></div></div>'}).join('');
  draft.pendingActual={jobCard:draft.jc.job.no,vehicle:draft.jc.vehicle||'',lines,actualAt:at,total};
@@ -1004,9 +1086,11 @@ window.consFinishActual=function(){
 };
 window.consBackActualReview=function(){
  const p=draft.pendingActual;if(!p)return openConsumablesActual();
+ if(draft.stockLinked){return openConsumablesActual().then(()=>{const el=document.getElementById('consActualJc');if(el)el.value=p.jobCard;return consLoadActual();});}
  openConsumablesActual();const el=document.getElementById('consActualJc');if(el)el.value=p.jobCard;consLoadActual();draft.lines=p.lines.map(x=>({...x}));draft.actualAt=p.actualAt;consRenderActualRows();
 };
 window.consConfirmFinishActual=function(){
+ if(draft.stockLinked)return consSendStockActual();
  const p=draft.pendingActual;if(!p||!p.lines?.length)return alert('Actual Materials review expired. Reopen the Job Card and try again.');
  try{
   draft.clientRequestId=draft.clientRequestId||('ui-'+Date.now()+'-'+Math.random().toString(36).slice(2,10));
