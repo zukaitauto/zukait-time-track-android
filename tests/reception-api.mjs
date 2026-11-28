@@ -157,7 +157,7 @@ for (const action of new Set([...actions, "load", "save", "qc_delivery", "unknow
   lastRpc = null;
   r = await call({action, operation:"DELIVER", command:{operation:"GET"}, user:{role:"Manager"}, role:"Manager"});
   assert.equal(r.status, 403, action);
-  assert.equal(r.body.code, "receptionist_forbidden", action);
+  assert.equal(r.body.code, action==="customer_confirm_visit" ? "customer_master_manager_required" : "receptionist_forbidden", action);
   assert.equal(lastRpc, null, action);
   denials++;
 }
