@@ -77,9 +77,35 @@ try {
   assert.equal((await db.query('select count(*)::int n from zukait_stock_movements')).rows[0].n,beforePublish);
   await save('empty-draft',0,[],{draft:'empty'});
   await assert.rejects(publish('empty-publish',1,{draft:'empty'}),/SUGGESTION_RESERVATION_CONFLICT/);
+  const issue=async(id,revision,{session='s',draft='d3'}={})=>
+    (await db.query('select public.zukait_stock_issue_suggestion_draft($1,$2,$3,$4) result',
+      [session,id,draft,revision])).rows[0].result;
+  await assert.rejects(issue('unpublished-issue',1,{draft:'empty'}),/SUGGESTION_DRAFT_NOT_PUBLISHED/);
+  await assert.rejects(issue('wrong-owner-issue',2,{session:'other'}),/STOCK_FORBIDDEN/);
+  await assert.rejects(issue('stale-issue',1),/SUGGESTION_REVISION_CONFLICT/);
+  const issued=await issue('issue1',2);
+  assert.equal(issued.revision,3);
+  assert.ok(issued.issuedAt);
+  assert.equal(Number(issued.lines[0].quantity),5);
+  assert.equal(Number(issued.lines[0].inventoryCost),25);
+  assert.deepEqual(await balance(),[15,0,75]);
+  assert.deepEqual(await issue('issue1',2),issued);
+  await assert.rejects(issue('issue-again',3),/SUGGESTION_DRAFT_ISSUED/);
+  assert.deepEqual(await balance(),[15,0,75]);
+  const last=(await db.query('select action,physical_delta,reserved_delta from zukait_stock_movements order by id desc limit 1')).rows[0];
+  assert.deepEqual([last.action,Number(last.physical_delta),Number(last.reserved_delta)],['FINALISE',-5,-5]);
+  const multi=await save('multi-draft',0,[line('clear',4),line('hardener',1)],{draft:'multi'});
+  await publish('multi-publish',multi.revision,{draft:'multi'});
+  const multiIssue=await issue('multi-issue',2,{draft:'multi'});
+  assert.equal(multiIssue.lines.length,2);
+  assert.deepEqual(await balance(),[11,0,55]);
+  assert.deepEqual(await balance('hardener'),[1,0,5]);
+  assert.deepEqual(await issue('multi-issue',2,{draft:'multi'}),multiIssue);
+  assert.deepEqual(await balance(),[11,0,55]);
   await db.exec("update staff_sessions set revoked_at=now() where token_hash='s'");
   await assert.rejects(publish('publish1',1),/STOCK_FORBIDDEN/);
-  console.log('Draft reservation and publication transactional regression passed');
+  await assert.rejects(issue('issue1',2),/STOCK_FORBIDDEN/);
+  console.log('Draft reservation, publication and issue transactional regression passed');
 } finally {
   await db.close();
 }
