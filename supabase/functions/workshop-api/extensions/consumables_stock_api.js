@@ -11,7 +11,7 @@ function safeId(value, limit=120) {
   const s=String(value||'').trim();
   return s.length<=limit&&/^[a-zA-Z0-9_.:-]*$/.test(s)?s:'';
 }
-export async function consumablesStockApi(admin,user,body,{enabled=false,writesEnabled=false,mechanicalWritesEnabled=false,masterLinkEnabled=false,invoiceEnabled=false,countedReads=false,suggestionDraftsEnabled=false,sessionHash=''}={}) {
+export async function consumablesStockApi(admin,user,body,{enabled=false,writesEnabled=false,mechanicalWritesEnabled=false,masterLinkEnabled=false,invoiceEnabled=false,countedReads=false,suggestionDraftsEnabled=false,suggestionLifecycleEnabled=false,sessionHash=''}={}) {
   if(!roles.has(user?.role))return bad('stock_forbidden',403);
   if(!body||typeof body!=='object'||Array.isArray(body)||
     Object.keys(body).some(k=>!allowedKeys.has(k)))return bad('stock_invalid_request');
@@ -84,6 +84,61 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
       if(!draft||typeof draft.draftId!=='string'||draft.jobCard!==jobCard||
          !Number.isSafeInteger(draft.revision)||!Array.isArray(draft.lines))return bad('stock_suggestion_unconfirmed',503);
       return good({draft});
+    }catch{return bad('stock_suggestion_unavailable',503);}
+  }
+  // Publication and returns are independently gated until the full issue
+  // bridge and actual-material reconciliation are ready for QA.
+  if(['SUGGESTION_PUBLISH','SUGGESTION_RETURN'].includes(operation)){
+    if(!['Manager','Supervisor'].includes(user.role))return bad('stock_forbidden',403);
+    if(!suggestionDraftsEnabled||!suggestionLifecycleEnabled)return bad('stock_suggestion_not_enabled',423);
+    if(!sessionHash)return bad('stock_session_required',401);
+    if(!writesEnabled)return bad('stock_write_not_enabled',423);
+    if(Object.keys(body).some(k=>!['action','operation','jobCard','requestId','data'].includes(k)))
+      return bad('stock_invalid_request');
+    const jobCard=typeof body.jobCard==='string'?safeId(body.jobCard,36).toUpperCase():'';
+    const requestId=typeof body.requestId==='string'?safeId(body.requestId,100):'';
+    if(!jobCard||jobCard==='ID001'||!requestId)return bad('stock_invalid_suggestion');
+    const data=body.data,publish=operation==='SUGGESTION_PUBLISH';
+    if(!data||typeof data!=='object'||Array.isArray(data))return bad('stock_invalid_suggestion');
+    let rpc,args;
+    if(publish){
+      if(Object.keys(data).some(k=>k!=='expectedRevision')||
+         !Number.isSafeInteger(data.expectedRevision)||data.expectedRevision<1||data.expectedRevision>2147483647)
+        return bad('stock_invalid_suggestion');
+      rpc='zukait_stock_primary_suggestion';
+      args={p_session_hash:sessionHash,p_operation:'PUBLISH',p_job_card:jobCard,
+        p_request_id:requestId,p_expected_revision:data.expectedRevision,p_lines:null};
+    }else{
+      if(Object.keys(data).some(k=>!['reservationId','quantity','reason'].includes(k))||
+         typeof data.reservationId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(data.reservationId)||
+         typeof data.quantity!=='number'||!Number.isFinite(data.quantity)||data.quantity<=0||data.quantity>=100000000000000||
+         typeof data.reason!=='string'||data.reason.trim().length<5||data.reason.trim().length>240)
+        return bad('stock_invalid_suggestion_return');
+      rpc='zukait_stock_return_primary_issue';
+      args={p_session_hash:sessionHash,p_request_id:requestId,p_job_card:jobCard,
+        p_reservation_id:data.reservationId,p_quantity:data.quantity,p_reason:data.reason.trim()};
+    }
+    try{
+      const {data:receipt,error}=await admin.rpc(rpc,args);
+      if(error){
+        const message=String(error.message||'');
+        if(message==='STOCK_FORBIDDEN')return bad('stock_forbidden',403);
+        if(message==='SUGGESTION_JOB_UNAVAILABLE')return bad('suggestion_job_unavailable',404);
+        const known=['INVALID_SUGGESTION_DRAFT','INVALID_SUGGESTION_RETURN','SUGGESTION_LEGACY_REVIEW_REQUIRED',
+          'SUGGESTION_REVISION_CONFLICT','SUGGESTION_DRAFT_PUBLISHED','SUGGESTION_RESERVATION_CONFLICT',
+          'SUGGESTION_ACTUAL_REVIEW_REQUIRED','REQUEST_ID_CONFLICT','RETURN_EXCEEDS_ACTUAL','PIECE_WHOLE_REQUIRED',
+          'OPENING_STOCK_REQUIRED','INSUFFICIENT_STOCK'];
+        return known.includes(message)?bad(message.toLowerCase(),409):bad('stock_suggestion_unavailable',503);
+      }
+      if(!receipt||receipt.jobCard!==jobCard)return bad('stock_suggestion_unconfirmed',503);
+      if(publish){
+        if(typeof receipt.draftId!=='string'||!Number.isSafeInteger(receipt.revision)||
+           !receipt.publishedAt||!Array.isArray(receipt.lines))return bad('stock_suggestion_unconfirmed',503);
+        return good({draft:receipt});
+      }
+      if(typeof receipt.reservationId!=='string'||receipt.reservationId.toLowerCase()!==data.reservationId.toLowerCase()||
+         !Number.isFinite(Number(receipt.remainingIssuedQuantity)))return bad('stock_suggestion_unconfirmed',503);
+      return good({receipt});
     }catch{return bad('stock_suggestion_unavailable',503);}
   }
   // Accountant Stock administration: scoped reads, opening counts, adjustments, minimums and invoice lifecycle. Job issue/return and master price actions remain separate.
