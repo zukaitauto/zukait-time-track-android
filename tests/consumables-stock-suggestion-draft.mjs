@@ -57,7 +57,29 @@ try {
   const movement=(await db.query('select action,physical_delta,actor_id from zukait_stock_movements order by id')).rows;
   assert.deepEqual(movement.map(x=>x.action),['RESERVE','CHANGE','RESERVE','CHANGE','CANCEL','CANCEL']);
   assert.ok(movement.every(x=>Number(x.physical_delta)===0&&x.actor_id==='s'));
-  console.log('Draft reservation transactional regression passed');
+  const publish=async(id,revision,{session='s',draft='d3'}={})=>
+    (await db.query('select public.zukait_stock_publish_suggestion_draft($1,$2,$3,$4) result',
+      [session,id,draft,revision])).rows[0].result;
+  const fresh=await save('new-draft',0,[line('clear',5)],{draft:'d3'});
+  await assert.rejects(publish('wrong-owner-publish',1,{session:'other'}),/STOCK_FORBIDDEN/);
+  await assert.rejects(publish('stale-publish',2),/SUGGESTION_REVISION_CONFLICT/);
+  const beforePublish=(await db.query('select count(*)::int n from zukait_stock_movements')).rows[0].n;
+  const published=await publish('publish1',1);
+  assert.equal(published.revision,2);
+  assert.ok(published.publishedAt);
+  assert.equal(published.lines[0].reservationId,fresh.lines[0].reservationId);
+  assert.deepEqual(await balance(),[20,5,100]);
+  assert.deepEqual(await publish('publish1',1),published);
+  await assert.rejects(publish('publish-again',2),/SUGGESTION_DRAFT_PUBLISHED/);
+  await assert.rejects(save('edit-published',2,[line('clear',6)],{draft:'d3'}),/SUGGESTION_DRAFT_PUBLISHED/);
+  await assert.rejects(save('cancel-published',2,[],{draft:'d3'}),/SUGGESTION_DRAFT_PUBLISHED/);
+  assert.deepEqual(await balance(),[20,5,100]);
+  assert.equal((await db.query('select count(*)::int n from zukait_stock_movements')).rows[0].n,beforePublish);
+  await save('empty-draft',0,[],{draft:'empty'});
+  await assert.rejects(publish('empty-publish',1,{draft:'empty'}),/SUGGESTION_RESERVATION_CONFLICT/);
+  await db.exec("update staff_sessions set revoked_at=now() where token_hash='s'");
+  await assert.rejects(publish('publish1',1),/STOCK_FORBIDDEN/);
+  console.log('Draft reservation and publication transactional regression passed');
 } finally {
   await db.close();
 }
