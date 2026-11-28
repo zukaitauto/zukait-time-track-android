@@ -25,7 +25,7 @@ const ctx={state,navigator:{onLine:true},users:[],me:{id:'S1',role:'Supervisor'}
    if(timeout){timeout=false;throw Error('connection lost after save');}
    return {ok:true,draft:draft()};
  }},
- document:{head:{appendChild(){}},createElement(){return {}},getElementById:element,querySelectorAll(){return []}},
+ document:{head:{appendChild(){}},createElement(){return {}},getElementById(id){return ['supervisorView','managerView'].includes(id)?null:element(id)},querySelectorAll(){return []}},
  alert:x=>alerts.push(x),prompt:()=>null,confirm:()=>true,setTimeout:fn=>fn(),render(){},save(){throw Error('Legacy save must not run in draft pilot')},closeModal(){},openModal(html){ctx.modal=html}};
 ctx.window=ctx;vm.createContext(ctx);
 vm.runInContext('let me=window.me; delete window.me;',ctx);
