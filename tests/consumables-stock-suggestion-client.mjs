@@ -18,12 +18,17 @@ const ctx={state,navigator:{onLine:true},users:[],me:{id:'S1',role:'Supervisor'}
    const request=JSON.parse(JSON.stringify(body));requests.push(request);
    const draft=()=>({draftId:'primary:one',jobCard:body.jobCard,revision,lines,publishedAt,issuedAt});
    if(body.operation==='SUGGESTION_GET')return {ok:true,draft:draft()};
-   if(body.operation==='SUGGESTION_PUBLISH'||body.operation==='SUGGESTION_RETURN'){
+   if(['SUGGESTION_PUBLISH','SUGGESTION_ISSUE','SUGGESTION_RETURN'].includes(body.operation)){
      if(lifecycleReceipts.has(body.requestId))return lifecycleReceipts.get(body.requestId);
      let result;
      if(body.operation==='SUGGESTION_PUBLISH'){
        assert.equal(body.data.expectedRevision,revision);revision++;publishedAt='2026-11-28T12:00:00Z';
        result={ok:true,draft:draft()};
+     }else if(body.operation==='SUGGESTION_ISSUE'){
+       assert.equal(body.data.expectedRevision,revision);assert.ok(publishedAt);assert.equal(issuedAt,null);
+       assert.equal(body.data.colourCode,'040');issuedAt='2026-11-28T12:05:00Z';revision++;
+       lines=lines.map((l,i)=>({...l,reservationId:'res-'+(i+1),returnedQuantity:0,remainingIssuedQuantity:l.quantity}));
+       result={ok:true,receipt:{issue:{jobCard:body.jobCard,clientRequestId:'suggestion-bridge:'+body.requestId},stock:{issuedAt},serverRevision:20}};
      }else{
        const l=lines.find(x=>x.reservationId===body.data.reservationId);assert.ok(l);
        l.returnedQuantity+=body.data.quantity;l.remainingIssuedQuantity-=body.data.quantity;
@@ -93,6 +98,7 @@ assert.equal(state.consumables.actuals.length,0);
 console.log('Supervisor draft UI: recover, retry exact payload, rejection, cancellation, legacy preservation PASS');
 
 ctx.ZUKAIT_STOCK_SUGGESTION_LIFECYCLE_QA=true;
+ctx.ZUKAIT_STOCK_SUGGESTION_ISSUE_QA=true;
 await open();
 fill({consMaterial:m.id,consBrand:b.id,consQty:'4'});ctx.consAddLine();
 assert.equal(element('consDraftPublishBtn').disabled,true,'cannot publish unsaved edits');
@@ -111,9 +117,21 @@ assert.deepEqual(requests.filter(x=>x.operation==='SUGGESTION_PUBLISH').at(-1),p
 assert.equal(revision,4);
 assert.equal(storage.size,0);
 assert.equal(element('consDraftPublishBtn').disabled,true);
-issuedAt='2026-11-28T12:05:00Z';
-lines=[{...lines[0],reservationId:'res-1',returnedQuantity:0,remainingIssuedQuantity:4}];
-revision++;
+assert.equal(element('consDraftIssueBtn').disabled,false);
+fill({consColour:'040'});
+timeout=true;
+await ctx.consIssueSuggestionDraft();
+assert.equal(revision,5);
+assert.equal(storage.size,1);
+const issueRequest=requests.at(-1);
+await open();
+assert.match(element('consDraftIssueBtn').textContent,/RETRY ISSUING/);
+fill({consColour:'changed after timeout'});
+await ctx.consIssueSuggestionDraft();
+assert.deepEqual(requests.filter(x=>x.operation==='SUGGESTION_ISSUE').at(-1),issueRequest);
+assert.equal(revision,5);
+assert.equal(storage.size,0);
+assert.equal(element('consDraftIssueBtn').disabled,true);
 await open();
 assert.match(element('consDraftReturnActions').innerHTML,/Remaining: 4/);
 prompts.push('1.5','Unused material');
