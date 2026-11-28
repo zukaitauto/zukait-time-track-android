@@ -1309,6 +1309,9 @@ Deno.serve(async (req: Request) => {
         enabled:Deno.env.get('ZUKAIT_STOCK_ENABLED')==='true',
         writesEnabled:Deno.env.get('ZUKAIT_STOCK_WRITES_ENABLED')==='true',
         mechanicalWritesEnabled:false,
+        // QA only until the legacy material list publication/issue bridge is atomic.
+        suggestionDraftsEnabled:Deno.env.get('ZUKAIT_STOCK_SUGGESTION_DRAFT_QA_ENABLED')==='true'&&
+          Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")!=="https://pjknotnjkufadqavcmii.supabase.co",
         masterLinkEnabled:Deno.env.get('ZUKAIT_STOCK_MASTER_LINK_ENABLED')==='true',
         invoiceEnabled:Deno.env.get('ZUKAIT_PURCHASE_INVOICE_ENABLED')==='true',
         countedReads:Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co",
