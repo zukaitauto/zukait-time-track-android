@@ -8,7 +8,7 @@ let requests=[];
 w.fetch=async(_url,args)=>{
  const body=JSON.parse(args.body);requests.push(body);
  if(body.action==='customer_profile_search'){
-  const result={ok:true,available,rows:available?[{id:'qa-customer-id',display_name:'QA Existing Customer',mobile:'90000000'}]:[]};
+  const result={ok:true,available,rows:available?[{id:'12345678-1234-4321-9234-123456789abc',display_name:'QA Existing Customer',mobile:'90000000'}]:[]};
   if(delay)return new Promise(resolve=>complete=()=>resolve({ok:true,json:async()=>result}));
   return {ok:true,json:async()=>result};
  }
@@ -36,6 +36,7 @@ for(const mode of ['new','direct-job']){
  box.querySelector('.rc-profile-results button').click();assert.equal(form.elements.customer.value,'QA Existing Customer');assert.equal(form.elements.contact.value,'90000000');
  assert.match(box.querySelector('.rc-profile-message').textContent,/No permanent Customer ID link/);
  assert.ok(![...new w.FormData(form).keys()].some(k=>/profile|customer_id/.test(k)),'existing save payload must not change');
+ assert.equal(box.querySelector('label.rc-check').hidden,true,'Receptionist cannot confirm permanent links');
  available=false;search.click();await settle();assert.match(box.querySelector('.rc-profile-message').textContent,/manual intake/);available=true;
  delay=true;search.click();await settle();assert.equal(typeof complete,'function');token='different-token';complete();await settle();
  assert.equal(box.querySelectorAll('.rc-profile-results button').length,0,'stale account response must be ignored');token='qa-token';delay=false;

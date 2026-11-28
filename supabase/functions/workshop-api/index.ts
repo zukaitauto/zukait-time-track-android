@@ -1418,6 +1418,7 @@ Deno.serve(async (req: Request) => {
     // its server-side promise-date revision guards and permission checks remain unchanged.
     // Accountant leave changes are allowed only through the audited command handler;
     // generic workshop save and Manager operations remain forbidden for Accountant users.
+    if(action==="customer_confirm_visit"&&user.role!=="Manager")return reply({ok:false,code:"customer_master_manager_required"},403);
     if(action==="customer_profile_search"&&!["Manager","Supervisor","Receptionist"].includes(String(user.role)))
       return reply({ok:false,code:"reception_forbidden"},403);
     if (user.role === 'Accountant' || action.startsWith('accountant_')) {
@@ -1495,6 +1496,27 @@ Deno.serve(async (req: Request) => {
       return reply({ok:true,available:true,verified:data===true});
     }
 
+    if (action === "customer_confirm_visit") {
+      if(user.role!=="Manager")return reply({ok:false,code:"customer_master_manager_required"},403);
+      const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+      if(Object.keys(body).some(k=>!["action","source_kind","source_id","customer_id","expected_name","expected_mobile","request_id","reason"].includes(k))||
+        !["RECEPTION","DIRECT_JOB"].includes(body.source_kind)||typeof body.source_id!=="string"||body.source_id.trim().length<1||body.source_id.length>80||
+        !uuid(body.customer_id)||!uuid(body.request_id)||typeof body.expected_name!=="string"||body.expected_name.trim().length<1||body.expected_name.length>200||
+        typeof body.expected_mobile!=="string"||body.expected_mobile.length>80||typeof body.reason!=="string"||body.reason.trim().length<1||body.reason.length>500)
+        return reply({ok:false,code:"customer_master_invalid_confirmation"},400);
+      const {data:cap,error:capError}=await admin.rpc("zukait_reception_command",{p_actor_id:String(user.id),p_command:{operation:"CAPABILITIES"}});
+      if(capError)throw capError;
+      if(!cap?.allowed||cap.manager!==true)return reply({ok:false,code:"customer_master_manager_required"},403);
+      const {data,error}=await admin.rpc("zukait_customer_confirm_visit",{p_actor:String(user.id),p_source_kind:body.source_kind,p_source_id:body.source_id,
+        p_expected_name:body.expected_name,p_expected_mobile:body.expected_mobile,p_customer_id:body.customer_id,p_request_id:body.request_id,p_reason:body.reason});
+      if(error){
+        if(error.code==="42883"||error.code==="PGRST202")return reply({ok:false,code:"customer_master_not_ready"},503);
+        const code=String(error.message||"").match(/customer_master_[a-z_]+/)?.[0];
+        if(code)return reply({ok:false,code},code==="customer_master_manager_required"?403:409);
+        throw error;
+      }
+      return reply(data,data?.ok===true?200:409);
+    }
     if (action === "customer_profile_search") {
       if (!["Manager","Supervisor","Receptionist"].includes(String(user.role))) return reply({ok:false,code:"reception_forbidden"},403);
       if(Object.keys(body).some(k=>!["action","query","page"].includes(k))||typeof body.query!=="string"||
