@@ -29,7 +29,9 @@ for(const engine of ['chromium','webkit']){
   await context.addInitScript(({user})=>localStorage.setItem('zukait_secure_session_v42',JSON.stringify({user,token:'qa-session'})),{user});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   await page.goto('https://reception-qa.invalid/receptionist.html');await page.locator('[data-rdb=tile]').first().waitFor();
-  assert.equal(await page.locator('[data-rdb=tile]').count(),13,'Thirteen existing Reception options on home screen');
+  assert.equal(await page.locator('[data-rdb=tile]').count(),15,'Thirteen existing Reception options plus two Master cards');
+  assert.deepEqual(await page.locator('[data-rdb=tile]').evaluateAll(nodes=>nodes.slice(-3).map(n=>n.dataset.section)),['followup','vehicle-master','customer-master']);
+  assert.equal(await page.locator('[data-rdb=tile][data-section=insurance]').count(),0,'Manager-only insurance tile remains restricted');
   await page.locator('[data-rdb=tile][data-section=checklists]').click();
   await page.locator('.rdb-row').waitFor();
   assert.equal(await page.locator('.rdb-grid').count(),0,'Checklist List opens without dashboard above');
