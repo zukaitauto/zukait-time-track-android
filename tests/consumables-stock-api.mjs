@@ -282,7 +282,7 @@ console.log('Production counted stock protection PASS: opening state, bounded RP
   assert.equal((await consumablesStockApi(db,S,{...get,data:{}},opt)).status,400);
   for(const data of [{...save.data,actorId:'m'},{...save.data,draftId:'fake'},{...save.data,expectedRevision:-1},{...save.data,expectedRevision:0.5},{...save.data,lines:[...save.data.lines,...save.data.lines]},{...save.data,lines:[{...save.data.lines[0],quantity:-1}]},{...save.data,lines:[{...save.data.lines[0],quantity:'5'}]}])
     assert.equal((await consumablesStockApi(db,S,{...save,data},opt)).status,400);
-  assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_PUBLISH',jobCard:'JC200'},opt)).status,400);
+  assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_PUBLISH',jobCard:'JC200'},opt)).status,423);
   assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_ISSUE',jobCard:'JC200'},opt)).status,400);
   assert.equal(calls.length,0);
   assert.equal((await consumablesStockApi(db,S,get,opt)).status,200);
@@ -313,4 +313,42 @@ console.log('Production counted stock protection PASS: opening state, bounded RP
   assert.equal(calls,0);
   assert.equal((await consumablesStockApi(db,S,{operation:'WRITE',command:'RESERVE',requestId:'legacy',data:{}},{...opts,suggestionDraftsEnabled:false})).status,200);
   assert.equal(calls,1);
+ }
+
+ // Independently gated publication and return routes.
+ {
+  const calls=[];
+  const id='00000000-0000-4000-8000-000000000001';
+  const pub={operation:'SUGGESTION_PUBLISH',jobCard:'jc200',requestId:'publish-1',data:{expectedRevision:2}};
+  const ret={operation:'SUGGESTION_RETURN',jobCard:'JC200',requestId:'return-1',data:{reservationId:id,quantity:2,reason:' Unused material '}};
+  const opts={enabled:true,writesEnabled:true,suggestionDraftsEnabled:true,suggestionLifecycleEnabled:true,sessionHash:'staff-session'};
+  let response={data:{jobCard:'JC200',draftId:'primary:test',revision:3,publishedAt:'2026-11-28T12:00:00Z',lines:[]}};
+  const db={async rpc(fn,args){calls.push({fn,args});return response}};
+  for(const body of [pub,ret]){
+   assert.equal((await consumablesStockApi(db,S,body,{...opts,suggestionLifecycleEnabled:false})).status,423);
+   assert.equal((await consumablesStockApi(db,S,body,{...opts,suggestionDraftsEnabled:false})).status,423);
+   assert.equal((await consumablesStockApi(db,S,body,{...opts,writesEnabled:false})).status,423);
+   assert.equal((await consumablesStockApi(db,S,body,{...opts,sessionHash:''})).status,401);
+   for(const actor of [E,MS,{role:'Accountant'}])assert.equal((await consumablesStockApi(db,actor,body,opts)).status,403);
+  }
+  assert.equal((await consumablesStockApi(db,S,{...pub,data:{expectedRevision:0}},opts)).status,400);
+  assert.equal((await consumablesStockApi(db,S,{...pub,data:{expectedRevision:2,draftId:'fake'}},opts)).status,400);
+  for(const data of [{...ret.data,quantity:-1},{...ret.data,reservationId:'fake'},{...ret.data,reason:'x'},{...ret.data,actor:'m'}])
+   assert.equal((await consumablesStockApi(db,S,{...ret,data},opts)).status,400);
+  assert.equal(calls.length,0);
+  const published=await consumablesStockApi(db,S,pub,opts);
+  assert.equal(published.status,200);
+  assert.equal(published.body.draft.revision,3);
+  assert.deepEqual(calls[0],{fn:'zukait_stock_primary_suggestion',args:{p_session_hash:'staff-session',p_operation:'PUBLISH',p_job_card:'JC200',p_request_id:'publish-1',p_expected_revision:2,p_lines:null}});
+  response={data:{jobCard:'JC200',reservationId:id,remainingIssuedQuantity:3}};
+  const returned=await consumablesStockApi(db,M,ret,opts);
+  assert.equal(returned.status,200);
+  assert.deepEqual(calls[1],{fn:'zukait_stock_return_primary_issue',args:{p_session_hash:'staff-session',p_request_id:'return-1',p_job_card:'JC200',p_reservation_id:id,p_quantity:2,p_reason:'Unused material'}});
+  response={error:{message:'RETURN_EXCEEDS_ACTUAL'}};
+  assert.equal((await consumablesStockApi(db,M,ret,opts)).body.code,'return_exceeds_actual');
+  response={error:{message:'SUGGESTION_ACTUAL_REVIEW_REQUIRED'}};
+  assert.equal((await consumablesStockApi(db,M,ret,opts)).body.code,'suggestion_actual_review_required');
+  response={data:{jobCard:'JC999',reservationId:id,remainingIssuedQuantity:3}};
+  assert.equal((await consumablesStockApi(db,M,ret,opts)).status,503);
+  console.log('Suggestion lifecycle: independent gates, scoped publication, validated return and receipts PASS');
  }
