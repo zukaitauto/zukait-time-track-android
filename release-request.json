@@ -1,173 +1,42 @@
 {
-  "versionName": "V426",
-  "versionCode": 389,
+  "versionName": "V427",
+  "versionCode": 390,
   "releaseScope": "standard",
-  "approvedForStaff": true,
-  "ownerPublicationRequested": true,
-  "ownerRequestedImmediateRelease": true,
+  "approvedForStaff": false,
+  "ownerPublicationRequested": false,
+  "ownerRequestedImmediateRelease": false,
   "ownerRequestedProceed": true,
   "releaseHeldByOwner": false,
   "productionBackendChanges": true,
   "backendDeploymentRequired": true,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "reason": "Owner explicitly requested 'bypass and publish' for V426 following all eight successful exact-source automated workflows and isolated QA location acceptance. Seven manual checks including fresh backup restore remain unperformed. Production SQL and edge readback verified; final signed artifact, pinned-source and public-byte checks remain mandatory.",
+  "physicalAcceptanceStatus": "PENDING",
+  "freshProductionBackupRestoreStatus": "PENDING",
+  "productionAuthenticatedAcceptance": "PENDING",
+  "reason": "Prepare V427 combined Reception Master candidate only; no publication or carryover of V426 acceptance deferral. Integrated PR #163 automated checks passed on the preceding source; exact-version candidate and backend acceptance remain required.",
   "previousPublishedRelease": {
-    "versionName": "V425",
-    "versionCode": 388,
-    "releaseTag": "release-V425-architecture-v2",
-    "sourceCommit": "3f5373d6977e806070dda9c1445b0f76ba36fa2a"
-  },
-  "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8",
-  "signedAcceptanceRun": 46147572830,
-  "verificationRun": 46147572911,
-  "receptionVerificationRun": 46147572934,
-  "approvedAt": "2026-11-28T13:13:00Z",
-  "publishNonce": "v426-20261128-e47889c6-46147572830",
-  "jobLocationQA": {
-    "pr": 159,
-    "verifiedSource": "788e73dfd4c0146ee2796f5198cb266af54f31d7",
-    "qaProject": "omqgkqknbdcnotabffek",
-    "releaseMs": 316.26,
-    "arrivalMs": 72.29,
-    "duplicateRetrySafe": true,
-    "workPreserved": true,
-    "compactRevisions": 4,
-    "rollbackConfirmed": true,
-    "scope": "SQL-level QA under light load; not physical or authenticated live acceptance"
-  },
-  "releasePreparation": {
-    "priorVerifiedSource": "392946c237478940e5ae8b16bdea714eb065c02c",
-    "priorSignedRun": 46146170365,
-    "priorRegressionRun": 46146170280,
-    "priorReceptionRun": 46146170353,
-    "subsequentChange": "PR #160: backup script ownership and ACL preservation only; exact source rerun required.",
-    "backendPreflight": {
-      "edgeVersion": 159,
-      "bundleSha256": "3f0be9277ff670981372536f28af01d92cca5e35a7b4a43b5fe37da801beaf00",
-      "changedModules": [
-        "index.ts",
-        "job_edit_rules.js"
-      ],
-      "otherLiveModulesPreserved": 60,
-      "sqlFunctions": [
-        {
-          "name": "zukait_manager_full_job_edit",
-          "expectedPreviousMd5": "83d6ac96733cff216ba2550c804f36d5",
-          "anonExecute": false,
-          "authenticatedExecute": false,
-          "serviceRoleExecute": true
-        },
-        {
-          "name": "zukait_manager_full_job_edit_compact",
-          "expectedPreviousMd5": "a37e2ca077ecbfa493a2bc18a4e58ba4",
-          "anonExecute": false,
-          "authenticatedExecute": false,
-          "serviceRoleExecute": true
-        }
-      ],
-      "stagedSqlBlob": "73dc5781bb12e60ca9dbba88829114d5075d5ee5",
-      "status": "DEPLOYED_READBACK_VERIFIED"
-    },
-    "manualAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-    "finalCandidate": {
-      "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8",
-      "pinnedRef": "refs/heads/release/v426-approved-source",
-      "workflows": [
-        {
-          "name": "Consumables Stock live-data release safety",
-          "runId": 46147572851,
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "name": "Connection outage safety",
-          "runId": 46147572965,
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "name": "Android architecture-v2 build\\n# Build verification revision 2",
-          "runId": 46147572899,
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "name": "Inactive Mechanical and Accountant contracts",
-          "runId": 46147572845,
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "name": "Accountant isolated acceptance",
-          "runId": 46147573011,
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "name": "Build Zukait Time Track APK",
-          "runId": 46147572911,
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "name": "Reception verification",
-          "runId": 46147572934,
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "name": "Build Signed Acceptance APK",
-          "runId": 46147572830,
-          "conclusion": "success",
-          "attempt": 2
-        }
-      ],
-      "signedArtifactId": 15265000389,
-      "signedArtifactArchiveDigest": "sha256:5058985216c30e97aaae1ad9aa7d94873ff6b3fe09bf8f02dfdbca99e9381c74",
-      "manualAcceptanceNotVerified": true
-    }
-  },
-  "accountantVerificationRun": 46147573011,
-  "v426AcceptanceDeferral": {
-    "checks": [
-      "client_https_restart",
-      "physical_android",
-      "physical_safari",
-      "full_data_preservation",
-      "fresh_backup_restored",
-      "pc_site_reconciled",
-      "production_backend_smoke"
-    ],
-    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
     "versionName": "V426",
     "versionCode": 389,
-    "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8",
-    "signedAcceptanceRun": 46147572830,
-    "authorizedBy": "Owner in this conversation",
-    "instruction": "bypass and publish",
-    "recordedDate": "2026-11-28"
+    "releaseTag": "release-V426-architecture-v2",
+    "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8"
   },
-  "productionBackend": {
-    "project": "pjknotnjkufadqavcmii",
-    "function": "workshop-api",
-    "previousVersion": 159,
-    "version": 160,
-    "bundleSha256": "b4cb4a4736c6fdc0bcc5527c4b71c013f4bc56f8bde1674c4ce567c917f818cf",
-    "readbackVerified": true,
-    "changedModules": [
-      "index.ts",
-      "job_edit_rules.js"
+  "sourceCommit": null,
+  "signedAcceptanceRun": null,
+  "verificationRun": null,
+  "receptionVerificationRun": null,
+  "approvedAt": null,
+  "publishNonce": null,
+  "releasePreparation": {
+    "integratedPR": 163,
+    "verifiedPreVersionSource": "1cfa0d063bc6c142a4934e5c2134f2eafc20f945",
+    "manualAcceptanceNotVerified": true,
+    "productionBackendStatus": "NOT_DEPLOYED",
+    "stagedSql": [
+      "supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql",
+      "supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql",
+      "supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql",
+      "supabase/staged/VEHICLE_MASTER_HISTORY.sql"
     ],
-    "otherLiveModulesPreserved": 60,
-    "sqlMigration": "manager_job_location_date_v426",
-    "sqlReadback": {
-      "legacy": "01faf543a75caced4b9d9e240dc5adf4",
-      "compact": "659fad5f6f95e3974ce03cdba6d462c7",
-      "serviceRoleOnly": true
-    },
-    "scope": "Dated manager vehicle location save and timeout handling only; no staff record changes during installation; authenticated production acceptance deferred."
+    "coverage": "Recorded physical vehicle identity links only; older and Mechanical unlinked records not reconciled."
   }
 }
