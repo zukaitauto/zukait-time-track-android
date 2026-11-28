@@ -997,6 +997,9 @@ function computeLiveStatus(data: any, revision: number, changedBy: string) {
 // matching row contents (not just a revision number or row count) are required.
 let verifiedLiveProjection: {revision:number,updated_at:any,updated_by:any,expected:any[],expiresAt:number}|null=null;
 async function loadAuthoritativeLiveStatus() {
+  // Opt in only after the atomic SQL writer is migrated and QA verified.
+  // Default remains strict for existing production deployments.
+  const selectiveRevision = globalThis.Deno?.env?.get("ZUKAIT_LIVE_STATUS_SELECTIVE_REVISION") === "true";
   const comparable = (r:any) => ({
     employee_id: String(r?.employee_id || ""),
     employee_name: String(r?.employee_name || ""),
@@ -1010,7 +1013,7 @@ async function loadAuthoritativeLiveStatus() {
     vehicle: String(r?.vehicle || ""),
     registration: String(r?.registration || ""),
     overtime: r?.overtime === true,
-    state_revision: Number(r?.state_revision || 0)
+    ...(selectiveRevision ? {} : {state_revision: Number(r?.state_revision || 0)})
   });
   const matches = (rows:any[],expected:any[]) => {
     if (!Array.isArray(rows)||rows.length!==expected.length) return false;
@@ -1020,6 +1023,9 @@ async function loadAuthoritativeLiveStatus() {
       const id=String(r.employee_id),e=expectedById.get(id);
       if(!e||seen.has(id))return false;
       seen.add(id);
+      // Per-employee revision may lag the global revision, never lead it.
+      const rowRevision = Number(r?.state_revision);
+      if (selectiveRevision && (!Number.isSafeInteger(rowRevision) || rowRevision < 1 || rowRevision > Number(e.state_revision))) return false;
       return JSON.stringify(comparable(r))===JSON.stringify(comparable(e));
     });
   };
