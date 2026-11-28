@@ -98,7 +98,9 @@ for (const engine of ['chromium', 'webkit']) {
       const expected=['registration','make','model','year','odometer_unit','odometer',
         'vin','customer','contact','claim','customer_role'];
       const order=await page.locator('#rc-form .rc-create-sections .rc-grid input,#rc-form .rc-create-sections .rc-grid select')
-        .evaluateAll(nodes=>nodes.map(n=>n.name));
+        .evaluateAll(nodes=>nodes.filter(n=>!n.closest('.rc-customer-profile-lookup')).map(n=>n.name));
+      const lookupControls=await page.locator('#rc-form .rc-customer-profile-lookup input').evaluateAll(nodes=>nodes.map(n=>n.name));
+      assert.deepEqual(lookupControls,['',''],`${engine} ${width}: lookup controls must not enter checklist save payload`);
       assert.deepEqual(order,expected,`${engine} ${width}: ordered fields`);
       assert.equal(await page.locator('#rc-form [name=job_type]').inputValue(),'INSURANCE');
       assert.equal(await page.locator('#rc-form [name=insurance_id]').getAttribute('required'),'');
