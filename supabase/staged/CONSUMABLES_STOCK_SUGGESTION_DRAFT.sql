@@ -180,8 +180,8 @@ begin
   if v_actor is null or v_role not in ('Manager','Supervisor') then
     raise exception 'STOCK_FORBIDDEN' using errcode='42501';
   end if;
-  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}
-     or p_draft_id is null or p_draft_id !~ '^[a-zA-Z0-9_.:-]{1,100}
+  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+     or p_draft_id is null or p_draft_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
      or p_expected_revision is null or p_expected_revision<1 then
     raise exception 'INVALID_SUGGESTION_DRAFT' using errcode='22023';
   end if;
