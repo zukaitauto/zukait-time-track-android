@@ -634,6 +634,7 @@ window.openConsumablesAdditional=function(){
 // until publish/issue/actual usage are integrated with one authoritative commit.
 const consDraftPilot=()=>window.ZUKAIT_STOCK_SUGGESTION_DRAFT_QA===true;
 const consDraftLifecycle=()=>consDraftPilot()&&window.ZUKAIT_STOCK_SUGGESTION_LIFECYCLE_QA===true;
+const consDraftIssueEnabled=()=>consDraftLifecycle()&&window.ZUKAIT_STOCK_SUGGESTION_ISSUE_QA===true;
 const consDraftOwner=()=>JSON.stringify([String(me?.id||''),role()]);
 const consDraftToken=()=>String(window.zukaitAuth?.getToken?.()||'');
 const consDraftKey=(owner,job)=>'zukait-suggestion-receipt-v1:'+JSON.stringify([owner,job]);
@@ -653,6 +654,12 @@ function consDraftRefresh(){
   if(publish){publish.disabled=!d.jc||!d.loaded||d.busy||d.blocked||
     (lifecyclePending?d.pending.operation!=='SUGGESTION_PUBLISH':!!d.pending||d.changed||d.published||!d.revision||!d.lines.length);
     publish.textContent=lifecyclePending&&d.pending.operation==='SUGGESTION_PUBLISH'?'RETRY PUBLICATION':'PUBLISH MATERIALS';}
+  if(consDraftIssueEnabled()){
+   const issue=document.getElementById('consDraftIssueBtn');
+   if(issue){issue.disabled=!d.jc||!d.loaded||d.busy||d.blocked||
+      (lifecyclePending?d.pending.operation!=='SUGGESTION_ISSUE':!!d.pending||!d.published||d.issued||!d.revision||!d.lines.length);
+    issue.textContent=lifecyclePending&&d.pending.operation==='SUGGESTION_ISSUE'?'RETRY ISSUING':'ISSUE MATERIALS';}
+  }
   if(returns){
    returns.innerHTML=lifecyclePending&&d.pending.operation==='SUGGESTION_RETURN'?
     '<button class="green" onclick="consRetrySuggestionLifecycle()" '+(d.busy?'disabled':'')+'>RETRY RETURN</button>':
@@ -684,6 +691,7 @@ function consDraftReadPending(d){
  const op=p.operation||'SUGGESTION_SAVE';
  const valid=op==='SUGGESTION_SAVE'?Number.isSafeInteger(p.data?.expectedRevision)&&Array.isArray(p.data?.lines):
   consDraftLifecycle()&&(op==='SUGGESTION_PUBLISH'?Number.isSafeInteger(p.data?.expectedRevision):
+    op==='SUGGESTION_ISSUE'?consDraftIssueEnabled()&&Number.isSafeInteger(p.data?.expectedRevision)&&typeof p.data?.colourCode==='string'&&typeof p.data?.mainPainterId==='string':
     op==='SUGGESTION_RETURN'&&typeof p.data?.reservationId==='string'&&Number.isFinite(p.data?.quantity)&&typeof p.data?.reason==='string');
  if(p.owner!==d.owner||p.jobCard!==d.jobNo||typeof p.requestId!=='string'||!p.requestId||!valid)throw Error('Saved reservation receipt requires review');
  return p;
@@ -717,7 +725,7 @@ async function consDraftLoad(){
    if(!consDraftCurrent(d))return;
    if(!result?.ok)throw Error(result?.code||'Draft unavailable');
    consDraftApply(d,result.draft);
-   consDraftStatus(d,d.published?'Published draft is read-only.':d.revision?'Saved reservation loaded.':'No saved reservation. Add materials and save draft.');
+   consDraftStatus(d,d.issued?'Materials physically issued.':d.published?'Published. Stock reserved until physical issue.':d.revision?'Saved reservation loaded.':'No saved reservation. Add materials and save draft.');
   }
  }catch(e){if(consDraftCurrent(d)){d.blocked=true;consDraftStatus(d,String(e.message||e));}}
  finally{d.busy=false;if(consDraftCurrent(d)){consRenderRows();consDraftRefresh();}}
@@ -771,6 +779,7 @@ async function consDraftLifecycleSend(operation,data){
  if(navigator.onLine===false){consDraftStatus(d,'Offline. No new transaction submitted.');return;}
  let p=d.pending,wasPending=!!p;
  if(p&&p.operation!==operation)return;
+ if(operation==='SUGGESTION_ISSUE'&&!consDraftIssueEnabled())return;
  try{
   if(!p){
    p={owner:d.owner,jobCard:d.jobNo,operation,requestId:'suggestion-'+Date.now()+'-'+Math.random().toString(36).slice(2),data};
@@ -785,7 +794,7 @@ async function consDraftLifecycleSend(operation,data){
   if(!consDraftCurrent(d))return;
   if(!response?.ok){
    const code=response?.code||'stock_suggestion_unconfirmed';
-   const rejected=['stock_invalid_suggestion','stock_invalid_suggestion_return','invalid_suggestion_return','return_exceeds_actual','piece_whole_required','suggestion_actual_review_required','suggestion_revision_conflict','suggestion_draft_published','suggestion_job_unavailable','suggestion_legacy_review_required','suggestion_reservation_conflict','stock_forbidden','stock_suggestion_not_enabled','stock_write_not_enabled'];
+   const rejected=['stock_invalid_suggestion','stock_invalid_suggestion_return','invalid_suggestion_return','return_exceeds_actual','piece_whole_required','suggestion_actual_review_required','suggestion_revision_conflict','suggestion_draft_published','suggestion_job_unavailable','suggestion_legacy_review_required','suggestion_reservation_conflict','stock_forbidden','stock_suggestion_not_enabled','stock_write_not_enabled','invalid_suggestion_issue','invalid_main_painter','suggestion_workshop_revision_conflict','suggestion_issue_lines_mismatch','suggestion_workshop_commit_failed','suggestion_draft_not_published','suggestion_draft_issued'];
    if(!wasPending&&rejected.includes(code)){
     window.localStorage.removeItem(consDraftKey(d.owner,d.jobNo));d.pending=null;
     d.loaded=false;d.blocked=true;consDraftStatus(d,'Not saved: '+code+'. Reload saved materials.');return;
@@ -794,11 +803,21 @@ async function consDraftLifecycleSend(operation,data){
   }
   if(operation==='SUGGESTION_PUBLISH'){
    if(!response.draft?.publishedAt)throw Error('Publication not confirmed');
+  }else if(operation==='SUGGESTION_ISSUE'){
+   if(response.receipt?.issue?.jobCard!==d.jobNo||
+      response.receipt.issue.clientRequestId!=='suggestion-bridge:'+p.requestId||
+      !response.receipt?.stock?.issuedAt||!Number.isSafeInteger(response.receipt.serverRevision))throw Error('Issue not confirmed');
+   // Do not replay legacy save() after the server transaction.
+   // Reload the authoritative snapshot if the app is clean, without uploading stale state.
+   if(window.zukaitCloud?.ready&&!window.zukaitCloud.dirty&&typeof window.zukaitCloud.syncNow==='function'){
+    try{await window.zukaitCloud.syncNow();}catch(e){console.warn('Issue saved; workshop refresh pending',e);}
+   }
+   if(!consDraftCurrent(d))return;
   }else if(!response.receipt||response.receipt.jobCard!==d.jobNo||response.receipt.reservationId!==p.data.reservationId)
    throw Error('Return not confirmed');
   window.localStorage.removeItem(consDraftKey(d.owner,d.jobNo));d.pending=null;
   d.busy=false;await consDraftLoad();
-  if(consDraftCurrent(d)&&d.loaded&&!d.blocked)consDraftStatus(d,operation==='SUGGESTION_PUBLISH'?'Publication confirmed. Stock remains reserved until issue.':'Return confirmed. Stock balance updated.');
+  if(consDraftCurrent(d)&&d.loaded&&!d.blocked)consDraftStatus(d,operation==='SUGGESTION_PUBLISH'?'Publication confirmed. Stock remains reserved until issue.':operation==='SUGGESTION_ISSUE'?'Issue confirmed. Physical stock and Job Card material record saved.':'Return confirmed. Stock balance updated.');
  }catch(e){if(consDraftCurrent(d))consDraftStatus(d,'Unconfirmed transaction: '+String(e.message||e)+'. Retry exact request.');}
  finally{d.busy=false;if(consDraftCurrent(d)){consRenderRows();consDraftRefresh();}}
 }
@@ -807,6 +826,17 @@ window.consPublishSuggestionDraft=function(){
  if(d.pending?.operation==='SUGGESTION_PUBLISH')return consDraftLifecycleSend('SUGGESTION_PUBLISH');
  if(!consDraftLifecycle()||d.pending||d.changed||d.published||!d.revision||!d.lines.length)return;
  if(confirm('Publish this saved material list? Available stock will not be deducted again.'))return consDraftLifecycleSend('SUGGESTION_PUBLISH',{expectedRevision:d.revision});
+};
+window.consIssueSuggestionDraft=function(){
+ const d=draft;
+ if(!consDraftIssueEnabled()||!consDraftCurrent(d)||!d.loaded||d.blocked||d.busy)return;
+ if(d.pending?.operation==='SUGGESTION_ISSUE')return consDraftLifecycleSend('SUGGESTION_ISSUE');
+ if(d.pending||!d.published||d.issued||!d.revision||!d.lines.length)return;
+ const mainPainterId=String(document.getElementById('consPainter')?.value||d.jc?.painters?.[0]?.id||'');
+ const colourCode=String(document.getElementById('consColour')?.value||'');
+ if(!mainPainterId&&!confirm('No Main Painter selected. Issue materials with Main Painter unassigned?'))return;
+ if(confirm('Confirm these materials are physically issued? Physical stock will reduce and the Job Card material list will be saved.'))
+  return consDraftLifecycleSend('SUGGESTION_ISSUE',{expectedRevision:d.revision,colourCode,mainPainterId});
 };
 window.consReturnSuggestionLine=function(i){
  const d=draft,l=d.lines[i];
@@ -829,7 +859,7 @@ window.openConsumablesEntry=function(type){
  if(type==='additional')return openConsumablesAdditional();
  draft={type,jc:null,lines:[]};
  const pilot=type==='issued'&&consDraftPilot();
- const actions=pilot?'<div id="consDraftSaveStatus" class="notice" role="status">QA only — select an open Job Card. Physical issuing is not enabled in this pilot.</div><div class="cons-entry-actions"><button id="consDraftReloadBtn" class="secondary" onclick="consReloadSuggestionDraft()" disabled>RELOAD SAVED</button><button id="consDraftSaveBtn" class="green" onclick="consSaveSuggestionDraft()" disabled>SAVE DRAFT & RESERVE</button></div>'+(consDraftLifecycle()?'<div class="cons-entry-actions"><button id="consDraftPublishBtn" class="blue" onclick="consPublishSuggestionDraft()" disabled>PUBLISH MATERIALS</button></div><div id="consDraftReturnActions"></div>':''):'<div class="cons-entry-actions"><button class="secondary" onclick="openPaintingConsumables()">← BACK</button><button id="consFinishBtn" class="green" onclick="consFinishIssue()" disabled>FINISH</button></div>';
+ const actions=pilot?'<div id="consDraftSaveStatus" class="notice" role="status">QA only — select an open Job Card.</div><div class="cons-entry-actions"><button id="consDraftReloadBtn" class="secondary" onclick="consReloadSuggestionDraft()" disabled>RELOAD SAVED</button><button id="consDraftSaveBtn" class="green" onclick="consSaveSuggestionDraft()" disabled>SAVE DRAFT & RESERVE</button></div>'+(consDraftLifecycle()?'<div class="cons-entry-actions"><button id="consDraftPublishBtn" class="blue" onclick="consPublishSuggestionDraft()" disabled>PUBLISH MATERIALS</button></div>'+(consDraftIssueEnabled()?'<div class="cons-entry-actions"><button id="consDraftIssueBtn" class="green" onclick="consIssueSuggestionDraft()" disabled>ISSUE MATERIALS</button></div>':'')+'<div id="consDraftReturnActions"></div>':''):'<div class="cons-entry-actions"><button class="secondary" onclick="openPaintingConsumables()">← BACK</button><button id="consFinishBtn" class="green" onclick="consFinishIssue()" disabled>FINISH</button></div>';
  modal(names[type]||'Painting Consumables','<div class="cons-entry-shell">'+entryHeader(type)+lineEditor()+actions+'</div>');
 };
 window.consFindJC=function(type,showAll){
