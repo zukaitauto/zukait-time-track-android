@@ -299,3 +299,18 @@ console.log('Production counted stock protection PASS: opening state, bounded RP
   assert.equal((await consumablesStockApi(db,S,save,opt)).status,503);
   console.log('Primary suggestion draft API: default-off, scoped, validated and fail-closed PASS');
  }
+
+ // Generic stock calls must not bypass draft ownership when the pilot is on.
+ {
+  let calls=0;
+  const db={async rpc(){calls++;return {data:{ok:true}}}};
+  const opts={enabled:true,writesEnabled:true,suggestionDraftsEnabled:true,sessionHash:'staff-session'};
+  for(const command of ['RESERVE','CHANGE','CANCEL','FINALISE','RETURN']){
+   const reply=await consumablesStockApi(db,S,{operation:'WRITE',command,requestId:'direct-'+command,data:{}},opts);
+   assert.equal(reply.status,409);
+   assert.equal(reply.body.code,'stock_suggestion_workflow_required');
+  }
+  assert.equal(calls,0);
+  assert.equal((await consumablesStockApi(db,S,{operation:'WRITE',command:'RESERVE',requestId:'legacy',data:{}},{...opts,suggestionDraftsEnabled:false})).status,200);
+  assert.equal(calls,1);
+ }
