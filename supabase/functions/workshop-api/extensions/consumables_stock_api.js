@@ -11,7 +11,7 @@ function safeId(value, limit=120) {
   const s=String(value||'').trim();
   return s.length<=limit&&/^[a-zA-Z0-9_.:-]*$/.test(s)?s:'';
 }
-export async function consumablesStockApi(admin,user,body,{enabled=false,writesEnabled=false,mechanicalWritesEnabled=false,masterLinkEnabled=false,invoiceEnabled=false,countedReads=false,sessionHash=''}={}) {
+export async function consumablesStockApi(admin,user,body,{enabled=false,writesEnabled=false,mechanicalWritesEnabled=false,masterLinkEnabled=false,invoiceEnabled=false,countedReads=false,suggestionDraftsEnabled=false,sessionHash=''}={}) {
   if(!roles.has(user?.role))return bad('stock_forbidden',403);
   if(!body||typeof body!=='object'||Array.isArray(body)||
     Object.keys(body).some(k=>!allowedKeys.has(k)))return bad('stock_invalid_request');
@@ -29,6 +29,63 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
       masterLink:ready&&masterLinkEnabled});
   }
   if(!enabled)return bad('stock_not_enabled',503);
+  // Draft-only rollout boundary. Publish/issue must not be exposed before
+  // atomic integration with the existing material list and costing workflow.
+  if(['SUGGESTION_GET','SUGGESTION_SAVE'].includes(operation)){
+    if(!['Manager','Supervisor'].includes(user.role))return bad('stock_forbidden',403);
+    if(!suggestionDraftsEnabled)return bad('stock_suggestion_not_enabled',423);
+    if(!sessionHash)return bad('stock_session_required',401);
+    const writing=operation==='SUGGESTION_SAVE';
+    if(writing&&!writesEnabled)return bad('stock_write_not_enabled',423);
+    const allowed=writing?['action','operation','jobCard','requestId','data']:['action','operation','jobCard'];
+    if(Object.keys(body).some(k=>!allowed.includes(k)))return bad('stock_invalid_request');
+    const jobCard=typeof body.jobCard==='string'?safeId(body.jobCard,36).toUpperCase():'';
+    if(!jobCard||jobCard==='ID001')return bad('stock_job_card_required');
+    const data=body.data;
+    let requestId=null,revision=null,lines=null;
+    if(writing){
+      requestId=typeof body.requestId==='string'?safeId(body.requestId,100):'';
+      if(!requestId||!data||typeof data!=='object'||Array.isArray(data)||
+         Object.keys(data).some(k=>!['expectedRevision','lines'].includes(k))||
+         !Number.isSafeInteger(data.expectedRevision)||data.expectedRevision<0||data.expectedRevision>2147483647||
+         !Array.isArray(data.lines)||data.lines.length>50||JSON.stringify(data).length>16384)
+        return bad('stock_invalid_suggestion');
+      revision=data.expectedRevision;
+      lines=data.lines;
+      const pairs=new Set();
+      for(const line of lines){
+        if(!line||typeof line!=='object'||Array.isArray(line)||
+           Object.keys(line).some(k=>!['materialId','brandId','quantity'].includes(k))||
+           typeof line.materialId!=='string'||typeof line.brandId!=='string'||
+           !safeId(line.materialId,120)||!safeId(line.brandId,120)||
+           line.materialId!==line.materialId.trim()||line.brandId!==line.brandId.trim()||
+           typeof line.quantity!=='number'||!Number.isFinite(line.quantity)||line.quantity<=0||
+           line.quantity>=100000000000000)
+          return bad('stock_invalid_suggestion');
+        const pair=JSON.stringify([line.materialId,line.brandId]);
+        if(pairs.has(pair))return bad('stock_invalid_suggestion');
+        pairs.add(pair);
+      }
+    }
+    try{
+      const {data:draft,error}=await admin.rpc('zukait_stock_primary_suggestion',{
+        p_session_hash:sessionHash,p_operation:writing?'SAVE':'GET',p_job_card:jobCard,
+        p_request_id:requestId,p_expected_revision:revision,p_lines:lines
+      });
+      if(error){
+        const message=String(error.message||'');
+        if(message==='STOCK_FORBIDDEN')return bad('stock_forbidden',403);
+        if(message==='SUGGESTION_JOB_UNAVAILABLE')return bad('suggestion_job_unavailable',404);
+        const known=['INVALID_SUGGESTION_DRAFT','INVALID_SUGGESTION_LINE','INVALID_SUGGESTION_STOCK_PAIR',
+          'SUGGESTION_LEGACY_REVIEW_REQUIRED','SUGGESTION_REVISION_CONFLICT','SUGGESTION_DRAFT_PUBLISHED',
+          'SUGGESTION_RESERVATION_CONFLICT','REQUEST_ID_CONFLICT','INSUFFICIENT_STOCK','OPENING_STOCK_REQUIRED'];
+        return known.includes(message)?bad(message.toLowerCase(),409):bad('stock_suggestion_unavailable',503);
+      }
+      if(!draft||typeof draft.draftId!=='string'||draft.jobCard!==jobCard||
+         !Number.isSafeInteger(draft.revision)||!Array.isArray(draft.lines))return bad('stock_suggestion_unconfirmed',503);
+      return good({draft});
+    }catch{return bad('stock_suggestion_unavailable',503);}
+  }
   // Accountant Stock administration: scoped reads, opening counts, adjustments, minimums and invoice lifecycle. Job issue/return and master price actions remain separate.
   if(user.role==='Accountant'&&!['LIST','BALANCE','HISTORY','REPORTS','ENTRY_CATALOG','LEGACY_PREVIEW','MASTER_LINK','INVOICE_STATUS','INVOICE_SAVE','INVOICE_LIST','INVOICE_CORRECT_HEADER','INVOICE_CORRECT_LINES','INVOICE_CANCEL','INVOICE_AUDIT','WRITE'].includes(operation))return bad('stock_forbidden',403);
   if(user.role==='Accountant'&&operation==='WRITE'&&!['OPENING','ADJUST','MINIMUM'].includes(String(body.command||'').toUpperCase()))return bad('stock_forbidden',403);
