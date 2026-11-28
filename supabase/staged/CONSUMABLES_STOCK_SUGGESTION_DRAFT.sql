@@ -753,4 +753,37 @@ end
 $actual$;
 revoke all on function public.zukait_stock_commit_primary_actual(text,text,text,bigint,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.zukait_stock_commit_primary_actual(text,text,text,bigint,jsonb,jsonb) to service_role;
+-- Retry lookup for actual finalization: compare the original inputs, not
+-- generated timestamps or price IDs that may change on a later retry.
+create or replace function public.zukait_stock_primary_actual_receipt(
+ p_session_hash text,p_request_id text,p_job_card text,p_actual_at bigint,p_lines jsonb
+) returns jsonb language plpgsql security invoker set search_path=''
+as $receipt$
+declare
+ v_actor text; v_role text; v_receipt public.zukait_stock_request_receipts%rowtype;
+ v_expected jsonb; v_reported jsonb;
+begin
+ select sc.user_id::text,sc.role into v_actor,v_role
+ from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+ where ss.token_hash=p_session_hash and ss.revoked_at is null and sc.active=true and coalesce(sc.must_change,false)=false;
+ if v_actor is null or v_role not in ('Manager','Supervisor') then raise exception 'STOCK_FORBIDDEN' using errcode='42501';end if;
+ if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+    or jsonb_typeof(p_lines) is distinct from 'array' or jsonb_array_length(p_lines)>50
+    or p_actual_at is null or p_actual_at<=0 then raise exception 'INVALID_SUGGESTION_ACTUAL' using errcode='22023';end if;
+ select * into v_receipt from public.zukait_stock_request_receipts where request_id='suggestion-actual:'||p_request_id;
+ if not found then return null; end if;
+ if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_ACTUAL'
+    or v_receipt.result#>>'{actual,jobCard}' is distinct from upper(trim(coalesce(p_job_card,'')))
+    or (v_receipt.result#>>'{actual,actualAt}')::bigint is distinct from p_actual_at
+    then raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';end if;
+ select jsonb_agg(jsonb_build_array(e->>'materialId',e->>'brandId',e->'actualQuantity') order by e->>'materialId',e->>'brandId')
+ into v_expected from jsonb_array_elements(v_receipt.result#>'{actual,lines}') e;
+ select jsonb_agg(jsonb_build_array(e->>'materialId',e->>'brandId',e->'quantity') order by e->>'materialId',e->>'brandId')
+ into v_reported from jsonb_array_elements(p_lines) e;
+ if v_reported is distinct from v_expected then raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';end if;
+ return v_receipt.result;
+end
+$receipt$;
+revoke all on function public.zukait_stock_primary_actual_receipt(text,text,text,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.zukait_stock_primary_actual_receipt(text,text,text,bigint,jsonb) to service_role;
 commit;
