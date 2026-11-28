@@ -409,4 +409,107 @@ end
 $primary$;
 revoke all on function public.zukait_stock_primary_suggestion(text,text,text,text,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.zukait_stock_primary_suggestion(text,text,text,text,integer,jsonb) to service_role;
+-- STAGED atomic bridge: the existing issued-material list is created only
+-- when the published stock reservation is physically issued. Publishing alone
+-- must remain a separate draft state, not an allowance for Actual Materials.
+-- The server prepares p_issue using existing consumables issue rules and p_live
+-- using the authoritative live-status projector, NEVER from client JSON.
+create or replace function public.zukait_stock_commit_primary_issue(
+  p_session_hash text,p_request_id text,p_job_card text,p_expected_draft_revision integer,
+  p_expected_workshop_revision bigint,p_issue jsonb,p_live jsonb
+) returns jsonb
+language plpgsql security invoker set search_path=''
+as $bridge$
+declare
+  v_actor text; v_role text; v_job text:=upper(trim(coalesce(p_job_card,'')));
+  v_key text; v_hash text; v_receipt public.zukait_stock_request_receipts%rowtype;
+  v_state jsonb; v_rev bigint; v_draft jsonb; v_stock jsonb; v_candidate jsonb;
+  v_commit jsonb; v_result jsonb; v_expected_lines jsonb; v_issue_lines jsonb;
+begin
+  select sc.user_id::text,sc.role into v_actor,v_role
+    from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+    where ss.token_hash=p_session_hash and ss.revoked_at is null
+      and sc.active=true and coalesce(sc.must_change,false)=false
+    for share of ss,sc;
+  if v_actor is null or v_role not in ('Manager','Supervisor') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+     or p_expected_draft_revision is null or p_expected_draft_revision<1
+     or p_expected_workshop_revision is null or p_expected_workshop_revision<0
+     or jsonb_typeof(p_issue) is distinct from 'object'
+     or jsonb_typeof(p_live) is distinct from 'array' then
+    raise exception 'INVALID_SUGGESTION_ISSUE' using errcode='22023';
+  end if;
+  v_key:='suggestion-bridge:'||p_request_id;
+  v_hash:=md5(jsonb_build_array(v_job,p_expected_draft_revision,p_issue)::text);
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-stock:'||v_key,0));
+  select * into v_receipt from public.zukait_stock_request_receipts where request_id=v_key;
+  if found then
+    if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_ISSUE_BRIDGE'
+       or v_receipt.fingerprint<>v_hash then
+      raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';
+    end if;
+    return v_receipt.result;
+  end if;
+  -- The workshop lock is acquired before the draft/stock locks. The same
+  -- authoritative job and revision are checked within this transaction.
+  select data,revision into v_state,v_rev from public.workshop_state where id='main' for update;
+  if not found or v_rev is distinct from p_expected_workshop_revision then
+    raise exception 'SUGGESTION_WORKSHOP_REVISION_CONFLICT' using errcode='23505';
+  end if;
+  v_draft:=public.zukait_stock_primary_suggestion(p_session_hash,'GET',v_job);
+  if (v_draft->>'revision')::integer is distinct from p_expected_draft_revision
+     or v_draft->>'publishedAt' is null or v_draft->>'issuedAt' is not null then
+    raise exception 'SUGGESTION_RESERVATION_CONFLICT' using errcode='23505';
+  end if;
+  if p_issue->>'id' is distinct from 'stock-issued:'||md5(v_job)
+     or p_issue->>'clientRequestId' is distinct from v_key
+     or p_issue->>'type' is distinct from 'issued'
+     or p_issue->>'department' is distinct from 'Painting'
+     or p_issue->>'jobCard' is distinct from v_job
+     or p_issue->>'createdBy' is distinct from v_actor
+     or p_issue->>'createdByRole' is distinct from v_role
+     or p_issue->'locked' is distinct from 'true'::jsonb
+     or p_issue ? 'voided'
+     or jsonb_typeof(p_issue->'lines') is distinct from 'array'
+     or jsonb_typeof(v_state#>'{consumables,issues}') is distinct from 'array'
+     then raise exception 'INVALID_SUGGESTION_ISSUE' using errcode='22023';
+  end if;
+  -- Verify exact material/brand/quantity/unit correspondence; the inventory
+  -- valuation is NOT copied to historical Job Card actual costing.
+  select jsonb_agg(jsonb_build_array(l.material_id,l.brand_id,r.reserved_qty,b.unit)
+    order by l.material_id,l.brand_id)
+    into v_expected_lines from public.zukait_stock_suggestion_draft_lines l
+    join public.zukait_stock_reservations r on r.id=l.reservation_id
+    join public.zukait_stock_balances b on b.material_id=l.material_id and b.brand_id=l.brand_id
+    where l.draft_id=v_draft->>'draftId' and r.status='reserved';
+  select jsonb_agg(jsonb_build_array(e->>'materialId',e->>'brandId',e->'quantity',e->>'unit')
+    order by e->>'materialId',e->>'brandId')
+    into v_issue_lines from jsonb_array_elements(p_issue->'lines') e;
+  if v_expected_lines is null or v_issue_lines is distinct from v_expected_lines then
+    raise exception 'SUGGESTION_ISSUE_LINES_MISMATCH' using errcode='23505';
+  end if;
+  if exists(select 1 from jsonb_array_elements(v_state#>'{consumables,issues}') i
+     where i->>'id'=p_issue->>'id' or i->>'clientRequestId'=v_key) then
+    raise exception 'SUGGESTION_LEGACY_REVIEW_REQUIRED' using errcode='23505';
+  end if;
+  v_stock:=public.zukait_stock_issue_suggestion_draft(
+    p_session_hash,'bridge-'||md5(v_key),v_draft->>'draftId',p_expected_draft_revision);
+  v_candidate:=jsonb_set(v_state,'{consumables,issues}',
+     (v_state#>'{consumables,issues}')||jsonb_build_array(p_issue),false);
+  v_commit:=public.zukait_commit_workshop_state_v2(v_rev,v_candidate,v_actor,p_live);
+  -- Throw, do not return a failure receipt: any stock write must roll back
+  -- if the workshop commit is rejected or fails.
+  if v_commit->>'ok' is distinct from 'true' then
+    raise exception 'SUGGESTION_WORKSHOP_COMMIT_FAILED' using errcode='23505';
+  end if;
+  v_result:=jsonb_build_object('stock',v_stock,'issue',p_issue,'serverRevision',v_commit->'revision');
+  insert into public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
+    values(v_key,v_actor,'SUGGESTION_ISSUE_BRIDGE',v_hash,v_result);
+  return v_result;
+end
+$bridge$;
+revoke all on function public.zukait_stock_commit_primary_issue(text,text,text,integer,bigint,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.zukait_stock_commit_primary_issue(text,text,text,integer,bigint,jsonb,jsonb) to service_role;
 commit;
