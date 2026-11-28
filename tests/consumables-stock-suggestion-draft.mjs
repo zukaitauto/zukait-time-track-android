@@ -6,8 +6,8 @@ const db=new PGlite();
 try {
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
-    create table workshop_state(id text primary key,data jsonb not null);
-    insert into workshop_state values ('main','{"jobs":[{"no":"JC200"},{"no":"JC201","delivered":true},{"no":"JC202","department":"Mechanical"},{"no":"JC203"},{"no":"JC204"},{"no":"JC204"},{"no":"JC205","cancelled":true}],"consumables":{"issues":[{"jobCard":"JC203"}],"actuals":[]}}');
+    create table workshop_state(id text primary key,data jsonb not null,revision bigint not null default 0);
+    insert into workshop_state(id,data) values ('main','{"jobs":[{"no":"JC200"},{"no":"JC201","delivered":true},{"no":"JC202","department":"Mechanical"},{"no":"JC203"},{"no":"JC204"},{"no":"JC204"},{"no":"JC205","cancelled":true}],"consumables":{"issues":[{"jobCard":"JC203"}],"actuals":[]}}');
     create table staff_credentials(user_id text primary key,role text not null,active boolean default true,must_change boolean default false);
     create table staff_sessions(token_hash text primary key,user_id text references staff_credentials,revoked_at timestamptz);
     insert into staff_credentials(user_id,role) values ('s','Supervisor'),('other','Supervisor'),('m','Manager'),('a','Accountant');
@@ -125,6 +125,41 @@ try {
   await assert.rejects(primary('GET','ID001'),/INVALID_SUGGESTION_DRAFT/);
   await primary('SAVE','JC200','primary-cancel',1,[]);
   assert.deepEqual(await balance(),[11,0,55]);
+  // Isolated commit boundary stand-in: tests rollback, not production history encoding.
+  await db.exec(`
+    create function public.zukait_commit_workshop_state_v2(p_revision bigint,p_candidate jsonb,p_actor text,p_live jsonb)
+    returns jsonb language plpgsql as $stub$
+    begin
+      if p_live='[]'::jsonb then return '{"ok":false}'::jsonb; end if;
+      update public.workshop_state set data=p_candidate,revision=revision+1 where id='main' and revision=p_revision;
+      if not found then return '{"ok":false}'::jsonb;end if;
+      return jsonb_build_object('ok',true,'revision',p_revision+1);
+    end $stub$;
+  `);
+  const initialState=(await db.query("select data from workshop_state where id='main'")).rows[0].data;
+  const primaryIssue=await primary('SAVE','JC200','primary-issue-save',2,[line('clear',3)]);
+  await publish('primary-issue-publish',primaryIssue.revision,{draft:primaryIssue.draftId});
+  const issueId=(await db.query("select 'stock-issued:'||md5('JC200') id")).rows[0].id;
+  const issueRow={id:issueId,type:'issued',department:'Painting',jobCard:'JC200',
+    clientRequestId:'suggestion-bridge:bridge-1',createdBy:'s',createdByRole:'Supervisor',
+    locked:true,lines:[{...line('clear',3),unit:'Liter',no:1}]};
+  const bridge=async(row=issueRow,live=[{}],rev=0,request='bridge-1')=>
+    (await db.query('select public.zukait_stock_commit_primary_issue($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb) result',
+      ['s',request,'JC200',4,rev,JSON.stringify(row),JSON.stringify(live)])).rows[0].result;
+  await assert.rejects(bridge(issueRow,[{}],99),/SUGGESTION_WORKSHOP_REVISION_CONFLICT/);
+  await assert.rejects(bridge({...issueRow,lines:[{...issueRow.lines[0],quantity:4}]}),/SUGGESTION_ISSUE_LINES_MISMATCH/);
+  await assert.rejects(bridge(issueRow,[]),/SUGGESTION_WORKSHOP_COMMIT_FAILED/);
+  assert.deepEqual(await balance(),[11,3,55]);
+  assert.equal((await primary('GET','JC200')).revision,4);
+  assert.deepEqual((await db.query("select data from workshop_state where id='main'")).rows[0].data,initialState);
+  const result=await bridge();
+  assert.equal(result.serverRevision,1);
+  assert.deepEqual(await balance(),[8,0,40]);
+  assert.deepEqual(await bridge(),result);
+  assert.deepEqual(await balance(),[8,0,40]);
+  await assert.rejects(bridge({...issueRow,createdBy:'other'}),/REQUEST_ID_CONFLICT/);
+  const finalState=(await db.query("select data from workshop_state where id='main'")).rows[0].data;
+  assert.deepEqual(finalState,{...initialState,consumables:{...initialState.consumables,issues:[...initialState.consumables.issues,issueRow]}});
   await db.exec("update staff_sessions set revoked_at=now() where token_hash='s'");
   await assert.rejects(publish('publish1',1),/STOCK_FORBIDDEN/);
   await assert.rejects(issue('issue1',2),/STOCK_FORBIDDEN/);
