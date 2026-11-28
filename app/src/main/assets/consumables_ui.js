@@ -653,9 +653,12 @@ function consDraftLines(lines){
  const pairs=new Map();
  for(const row of lines){
   const materialId=String(row.materialId),brandId=String(row.brandId),quantity=Number(row.quantity);
-  if(!Number.isFinite(quantity)||quantity<=0)throw Error('Invalid material quantity');
-  const key=JSON.stringify([materialId,brandId]),sum=(pairs.get(key)?.quantity||0)+quantity;
-  pairs.set(key,{materialId,brandId,quantity:Math.round(sum*10000)/10000});
+  const ticks=Math.round(quantity*10000);
+  if(!Number.isFinite(quantity)||quantity<=0||!Number.isSafeInteger(ticks)||ticks<=0||Math.abs(quantity*10000-ticks)>0.000001)
+   throw Error('Enter a positive material quantity with at most four decimal places');
+  const key=JSON.stringify([materialId,brandId]),sum=Math.round((pairs.get(key)?.quantity||0)*10000)+ticks;
+  if(!Number.isSafeInteger(sum))throw Error('Material quantity too large');
+  pairs.set(key,{materialId,brandId,quantity:sum/10000});
  }
  return [...pairs.values()];
 }
@@ -735,7 +738,7 @@ window.consSaveSuggestionDraft=async function(){
   // A replay may confirm an older revision. Reload current server truth before
   // letting a user edit it again.
   d.busy=false;await consDraftLoad();
-  if(consDraftCurrent(d)&&d.loaded&&!d.blocked)consDraftStatus(d,'Draft saved. Available stock reserved; not published or issued.');
+  if(consDraftCurrent(d)&&d.loaded&&!d.blocked)consDraftStatus(d,d.published?'Saved request confirmed. Current draft is published or issued.':'Draft saved. Available stock reserved; not published or issued.');
  }catch(e){if(consDraftCurrent(d))consDraftStatus(d,'Unconfirmed save: '+String(e.message||e)+'. Retry exact save.');}
  finally{d.busy=false;if(consDraftCurrent(d)){consRenderRows();consDraftRefresh();}}
 };
