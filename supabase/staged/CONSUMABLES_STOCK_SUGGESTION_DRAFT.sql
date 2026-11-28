@@ -353,7 +353,7 @@ begin
   if v_actor is null or v_role not in ('Manager','Supervisor') then
     raise exception 'STOCK_FORBIDDEN' using errcode='42501';
   end if;
-  if p_operation is null or p_operation not in ('GET','SAVE') or v_job='' or
+  if p_operation is null or p_operation not in ('GET','SAVE','PUBLISH') or v_job='' or
      length(v_job)>36 or v_job='ID001' then
     raise exception 'INVALID_SUGGESTION_DRAFT' using errcode='22023';
   end if;
@@ -381,6 +381,20 @@ begin
      or (v_job_row->'mechanicalDelivery' is not null and v_job_row->'mechanicalDelivery'<>'null'::jsonb)
      then raise exception 'SUGGESTION_JOB_UNAVAILABLE' using errcode='22023';
   end if;
+  -- An issued draft may be reopened read-only if its exact bridged issue
+  -- remains present. Never mistake a historical list for a new reservation.
+  select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=v_id;
+  if found and (v_draft.job_card<>v_job or (v_draft.owner_id<>v_actor and v_role<>'Manager')) then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if v_draft.issued_at is not null and p_operation='GET' then
+    if not exists(select 1 from jsonb_array_elements(coalesce(v_state#>'{consumables,issues}','[]'::jsonb)) i
+      where i->>'id'='stock-issued:'||md5(v_job) and i->>'jobCard'=v_job
+        and i->>'type'='issued' and i->>'department'='Painting'
+        and i->'locked'='true'::jsonb and coalesce(i->>'voided','false')='false') then
+      raise exception 'SUGGESTION_LEGACY_REVIEW_REQUIRED' using errcode='23505';
+    end if;
+  else
   -- Do not reserve historical or previously saved legacy material lists.
   -- Migration/reconciliation must handle these explicitly, not infer issuance.
   if exists(select 1 from jsonb_array_elements(coalesce(v_state#>'{consumables,issues}','[]'::jsonb)) i
@@ -389,8 +403,13 @@ begin
      where upper(trim(coalesce(i->>'jobCard','')))=v_job and coalesce(i->>'voided','false')='false')
      then raise exception 'SUGGESTION_LEGACY_REVIEW_REQUIRED' using errcode='23505';
   end if;
+  end if;
   if p_operation='SAVE' then
     return public.zukait_stock_save_suggestion_draft(p_session_hash,p_request_id,v_id,v_job,p_expected_revision,p_lines);
+  end if;
+  if p_operation='PUBLISH' then
+    if p_lines is not null then raise exception 'INVALID_SUGGESTION_DRAFT' using errcode='22023'; end if;
+    return public.zukait_stock_publish_suggestion_draft(p_session_hash,p_request_id,v_id,p_expected_revision);
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-suggestion-draft:'||v_id,0));
   select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=v_id;
@@ -400,7 +419,8 @@ begin
   select jsonb_build_object('draftId',v_id,'jobCard',v_job,'revision',coalesce(v_draft.revision,0),
     'publishedAt',v_draft.published_at,'issuedAt',v_draft.issued_at,
     'lines',coalesce(jsonb_agg(jsonb_build_object('materialId',l.material_id,'brandId',l.brand_id,
-      'quantity',case when r.status='finalised' then r.actual_qty else r.reserved_qty end)
+      'reservationId',r.id,'quantity',case when r.status='finalised' then r.actual_qty else r.reserved_qty end,
+      'returnedQuantity',r.returned_qty,'remainingIssuedQuantity',case when r.status='finalised' then r.actual_qty-r.returned_qty else 0 end)
       order by l.material_id,l.brand_id),'[]'::jsonb))
     into v_result from public.zukait_stock_suggestion_draft_lines l
     join public.zukait_stock_reservations r on r.id=l.reservation_id where l.draft_id=v_id;
