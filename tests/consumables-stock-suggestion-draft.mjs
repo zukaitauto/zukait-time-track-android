@@ -138,7 +138,12 @@ try {
   `);
   const initialState=(await db.query("select data from workshop_state where id='main'")).rows[0].data;
   const primaryIssue=await primary('SAVE','JC200','primary-issue-save',2,[line('clear',3)]);
-  await publish('primary-issue-publish',primaryIssue.revision,{draft:primaryIssue.draftId});
+  await assert.rejects(primary('PUBLISH','JC200','unauthorized-publish',primaryIssue.revision,null,'other'),/STOCK_FORBIDDEN/);
+  await assert.rejects(primary('PUBLISH','JC200','stale-primary-publish',primaryIssue.revision-1),/SUGGESTION_REVISION_CONFLICT/);
+  const primaryPublished=await primary('PUBLISH','JC200','primary-issue-publish',primaryIssue.revision);
+  assert.equal(primaryPublished.revision,4);
+  assert.deepEqual(await primary('PUBLISH','JC200','primary-issue-publish',primaryIssue.revision),primaryPublished);
+  assert.deepEqual(await balance(),[11,3,55]);
   const issueId=(await db.query("select 'stock-issued:'||md5('JC200') id")).rows[0].id;
   const issueRow={id:issueId,type:'issued',department:'Painting',jobCard:'JC200',
     clientRequestId:'suggestion-bridge:bridge-1',createdBy:'s',createdByRole:'Supervisor',
@@ -175,6 +180,14 @@ try {
   assert.equal(Number(returned.remainingIssuedQuantity),2);
   assert.equal(Number(returned.returnCredit),5);
   assert.deepEqual(await balance(),[9,0,45]);
+  const recovered=await primary('GET','JC200');
+  assert.ok(recovered.issuedAt);
+  assert.equal(recovered.lines[0].reservationId,returnId);
+  assert.equal(Number(recovered.lines[0].quantity),3);
+  assert.equal(Number(recovered.lines[0].returnedQuantity),1);
+  assert.equal(Number(recovered.lines[0].remainingIssuedQuantity),2);
+  await assert.rejects(primary('GET','JC200',null,null,null,'other'),/STOCK_FORBIDDEN/);
+  await assert.rejects(primary('SAVE','JC200','issued-edit',5,[line('clear',4)]),/SUGGESTION_LEGACY_REVIEW_REQUIRED/);
   assert.deepEqual(await returnMaterial(),returned);
   assert.deepEqual(await balance(),[9,0,45]);
   await assert.rejects(returnMaterial('return-1',2),/REQUEST_ID_CONFLICT/);
