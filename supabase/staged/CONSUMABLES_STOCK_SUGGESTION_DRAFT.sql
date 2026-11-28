@@ -661,4 +661,96 @@ end
 $receipt$;
 revoke all on function public.zukait_stock_primary_issue_receipt(text,text,text,integer,text,text) from public,anon,authenticated;
 grant execute on function public.zukait_stock_primary_issue_receipt(text,text,text,integer,text,text) to service_role;
+-- STAGED actual-material commit boundary. For a primary stock-linked list,
+-- final usage must match physical issued minus physically returned quantity.
+-- Legacy actual pricing is prepared by the server's existing costing rules.
+-- No inventory movement is repeated here; differences require an explicit
+-- physical stock transaction, never an implicit return or historical repricing.
+create or replace function public.zukait_stock_commit_primary_actual(
+ p_session_hash text,p_request_id text,p_job_card text,p_expected_workshop_revision bigint,
+ p_actual jsonb,p_live jsonb
+) returns jsonb language plpgsql security invoker set search_path=''
+as $actual$
+declare
+ v_actor text; v_role text; v_job text:=upper(trim(coalesce(p_job_card,'')));
+ v_key text; v_id text; v_hash text; v_receipt public.zukait_stock_request_receipts%rowtype;
+ v_state jsonb; v_rev bigint; v_draft public.zukait_stock_suggestion_drafts%rowtype;
+ v_expected jsonb; v_reported jsonb; v_candidate jsonb; v_commit jsonb; v_result jsonb;
+begin
+ select sc.user_id::text,sc.role into v_actor,v_role
+ from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+ where ss.token_hash=p_session_hash and ss.revoked_at is null
+ and sc.active=true and coalesce(sc.must_change,false)=false for share of ss,sc;
+ if v_actor is null or v_role not in ('Manager','Supervisor') then
+   raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+ end if;
+ if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+ or v_job='' or length(v_job)>36 or v_job='ID001'
+ or p_expected_workshop_revision is null or p_expected_workshop_revision<0
+ or jsonb_typeof(p_actual) is distinct from 'object'
+ or jsonb_typeof(p_live) is distinct from 'array' then
+   raise exception 'INVALID_SUGGESTION_ACTUAL' using errcode='22023';
+ end if;
+ v_key:='suggestion-actual:'||p_request_id;
+ v_hash:=md5(jsonb_build_array(v_job,p_actual)::text);
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-stock:'||v_key,0));
+ select * into v_receipt from public.zukait_stock_request_receipts where request_id=v_key;
+ if found then
+   if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_ACTUAL'
+      or v_receipt.fingerprint<>v_hash then raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';end if;
+   return v_receipt.result;
+ end if;
+ select data,revision into v_state,v_rev from public.workshop_state where id='main' for update;
+ if not found or v_rev is distinct from p_expected_workshop_revision then
+   raise exception 'SUGGESTION_WORKSHOP_REVISION_CONFLICT' using errcode='23505';
+ end if;
+ -- Revalidate the authoritative open job and the bridged issue.
+ perform public.zukait_stock_primary_suggestion(p_session_hash,'GET',v_job);
+ v_id:='primary:'||md5(v_job);
+ select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=v_id for update;
+ if not found or v_draft.issued_at is null or (v_draft.owner_id<>v_actor and v_role<>'Manager') then
+   raise exception 'SUGGESTION_RESERVATION_CONFLICT' using errcode='23505';
+ end if;
+ if jsonb_typeof(v_state#>'{consumables,actuals}') is distinct from 'array'
+ or p_actual->>'id' is distinct from 'stock-actual:'||md5(v_job)
+ or p_actual->>'clientRequestId' is distinct from v_key
+ or p_actual->>'department' is distinct from 'Painting'
+ or p_actual->>'jobCard' is distinct from v_job
+ or p_actual->>'createdBy' is distinct from v_actor
+ or p_actual->>'createdByRole' is distinct from v_role
+ or p_actual->'locked' is distinct from 'true'::jsonb or p_actual ? 'voided'
+ or jsonb_typeof(p_actual->'lines') is distinct from 'array' then
+   raise exception 'INVALID_SUGGESTION_ACTUAL' using errcode='22023';
+ end if;
+ if exists(select 1 from jsonb_array_elements(v_state#>'{consumables,actuals}') a
+   where upper(trim(coalesce(a->>'jobCard','')))=v_job or a->>'id'=p_actual->>'id'
+      or a->>'clientRequestId'=v_key)
+ or exists(select 1 from jsonb_array_elements(v_state#>'{consumables,issues}') i
+   where upper(trim(coalesce(i->>'jobCard','')))=v_job and coalesce(i->>'voided','false')='false'
+   and i->>'id' is distinct from 'stock-issued:'||md5(v_job)) then
+   raise exception 'SUGGESTION_ACTUAL_REVIEW_REQUIRED' using errcode='23505';
+ end if;
+ select jsonb_agg(jsonb_build_array(l.material_id,l.brand_id,r.actual_qty-r.returned_qty,b.unit)
+  order by l.material_id,l.brand_id) into v_expected
+ from public.zukait_stock_suggestion_draft_lines l
+ join public.zukait_stock_reservations r on r.id=l.reservation_id
+ join public.zukait_stock_balances b on b.material_id=l.material_id and b.brand_id=l.brand_id
+ where l.draft_id=v_id and r.status='finalised';
+ select jsonb_agg(jsonb_build_array(e->>'materialId',e->>'brandId',e->'actualQuantity',e->>'unit')
+   order by e->>'materialId',e->>'brandId') into v_reported from jsonb_array_elements(p_actual->'lines') e;
+ if v_expected is null or v_reported is distinct from v_expected then
+   raise exception 'SUGGESTION_ACTUAL_QUANTITY_MISMATCH' using errcode='23505';
+ end if;
+ v_candidate:=jsonb_set(v_state,'{consumables,actuals}',
+    (v_state#>'{consumables,actuals}')||jsonb_build_array(p_actual),false);
+ v_commit:=public.zukait_commit_workshop_state_v2(v_rev,v_candidate,v_actor,p_live);
+ if v_commit->>'ok' is distinct from 'true' then raise exception 'SUGGESTION_WORKSHOP_COMMIT_FAILED' using errcode='23505';end if;
+ v_result:=jsonb_build_object('actual',p_actual,'serverRevision',v_commit->'revision');
+ insert into public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
+ values(v_key,v_actor,'SUGGESTION_ACTUAL',v_hash,v_result);
+ return v_result;
+end
+$actual$;
+revoke all on function public.zukait_stock_commit_primary_actual(text,text,text,bigint,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.zukait_stock_commit_primary_actual(text,text,text,bigint,jsonb,jsonb) to service_role;
 commit;
