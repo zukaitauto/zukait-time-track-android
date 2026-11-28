@@ -6,6 +6,8 @@ const db=new PGlite();
 try {
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
+    create table workshop_state(id text primary key,data jsonb not null);
+    insert into workshop_state values ('main','{"jobs":[{"no":"JC200"},{"no":"JC201","delivered":true},{"no":"JC202","department":"Mechanical"},{"no":"JC203"},{"no":"JC204"},{"no":"JC204"},{"no":"JC205","cancelled":true}],"consumables":{"issues":[{"jobCard":"JC203"}],"actuals":[]}}');
     create table staff_credentials(user_id text primary key,role text not null,active boolean default true,must_change boolean default false);
     create table staff_sessions(token_hash text primary key,user_id text references staff_credentials,revoked_at timestamptz);
     insert into staff_credentials(user_id,role) values ('s','Supervisor'),('other','Supervisor'),('m','Manager'),('a','Accountant');
@@ -101,6 +103,27 @@ try {
   assert.deepEqual(await balance(),[11,0,55]);
   assert.deepEqual(await balance('hardener'),[1,0,5]);
   assert.deepEqual(await issue('multi-issue',2,{draft:'multi'}),multiIssue);
+  assert.deepEqual(await balance(),[11,0,55]);
+  const primary=async(operation,job,request=null,revision=null,lines=null,session='s')=>
+    (await db.query('select public.zukait_stock_primary_suggestion($1,$2,$3,$4,$5,$6::jsonb) result',
+      [session,operation,job,request,revision,lines===null?null:JSON.stringify(lines)])).rows[0].result;
+  const before=await primary('GET','jc200');
+  assert.equal(before.revision,0);
+  assert.deepEqual(before.lines,[]);
+  const saved=await primary('SAVE','JC200','primary-save',0,[line('clear',2)]);
+  assert.equal(saved.draftId,before.draftId);
+  assert.equal(saved.revision,1);
+  assert.deepEqual(await balance(),[11,2,55]);
+  assert.equal((await primary('GET','jc200')).revision,1);
+  assert.deepEqual(await primary('SAVE','jc200','primary-save',0,[line('clear',2)]),saved);
+  await assert.rejects(primary('SAVE','JC200','primary-stale',0,[line('clear',3)]),/SUGGESTION_REVISION_CONFLICT/);
+  await assert.rejects(primary('GET','JC200',null,null,null,'other'),/STOCK_FORBIDDEN/);
+  assert.equal((await primary('GET','JC200',null,null,null,'m')).revision,1);
+  for(const no of ['JC201','JC202','JC204','JC205','JC999'])
+    await assert.rejects(primary('GET',no),/SUGGESTION_JOB_UNAVAILABLE/);
+  await assert.rejects(primary('GET','JC203'),/SUGGESTION_LEGACY_REVIEW_REQUIRED/);
+  await assert.rejects(primary('GET','ID001'),/INVALID_SUGGESTION_DRAFT/);
+  await primary('SAVE','JC200','primary-cancel',1,[]);
   assert.deepEqual(await balance(),[11,0,55]);
   await db.exec("update staff_sessions set revoked_at=now() where token_hash='s'");
   await assert.rejects(publish('publish1',1),/STOCK_FORBIDDEN/);
