@@ -1,0 +1,157 @@
+-- STAGED ONLY: internal server-side draft reservation foundation.
+-- Requires compact stock foundation and command RPC. Do not install in production
+-- before the authenticated job-card workflow, publish/issue lifecycle and QA are complete.
+-- The calling server must independently authorize the open Painting job card and
+-- provide a stable draft ID. Never expose this RPC directly to a browser.
+begin;
+create table if not exists public.zukait_stock_suggestion_drafts (
+  draft_id text primary key check (length(draft_id) between 1 and 100),
+  job_card text not null check (length(job_card) between 1 and 36),
+  owner_id text not null,
+  revision integer not null default 0 check (revision>=0),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.zukait_stock_suggestion_draft_lines (
+  draft_id text not null references public.zukait_stock_suggestion_drafts(draft_id),
+  material_id text not null,
+  brand_id text not null,
+  reservation_id uuid not null unique references public.zukait_stock_reservations(id),
+  primary key(draft_id,material_id,brand_id)
+);
+alter table public.zukait_stock_suggestion_drafts enable row level security;
+alter table public.zukait_stock_suggestion_draft_lines enable row level security;
+revoke all on public.zukait_stock_suggestion_drafts,public.zukait_stock_suggestion_draft_lines from public,anon,authenticated;
+grant select,insert,update,delete on public.zukait_stock_suggestion_drafts,public.zukait_stock_suggestion_draft_lines to service_role;
+
+create or replace function public.zukait_stock_save_suggestion_draft(
+  p_session_hash text,p_request_id text,p_draft_id text,p_job_card text,
+  p_expected_revision integer,p_lines jsonb
+) returns jsonb
+language plpgsql security invoker set search_path=''
+as $fn$
+declare
+  v_actor text; v_role text;
+  v_job text:=upper(trim(coalesce(p_job_card,'')));
+  v_draft public.zukait_stock_suggestion_drafts%rowtype;
+  v_receipt public.zukait_stock_request_receipts%rowtype;
+  v_key text; v_hash text; v_child text;
+  v_row record; v_res public.zukait_stock_reservations%rowtype;
+  v_reply jsonb; v_result jsonb;
+begin
+  select sc.user_id::text,sc.role into v_actor,v_role
+    from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+    where ss.token_hash=p_session_hash and ss.revoked_at is null
+      and sc.active=true and coalesce(sc.must_change,false)=false;
+  if v_actor is null or v_role not in ('Manager','Supervisor') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+     or p_draft_id is null or p_draft_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+     or v_job='' or length(v_job)>36 or p_expected_revision is null or p_expected_revision<0
+     or p_lines is null or jsonb_typeof(p_lines)<>'array' then
+    raise exception 'INVALID_SUGGESTION_DRAFT' using errcode='22023';
+  end if;
+  if jsonb_array_length(p_lines)>50 or octet_length(p_lines::text)>16384 then
+    raise exception 'INVALID_SUGGESTION_DRAFT' using errcode='22023';
+  end if;
+  -- Explicit numeric validation before casts or rounding; unknown fields rejected.
+  if exists(select 1 from jsonb_array_elements(p_lines) e
+    where jsonb_typeof(e)<>'object' or not (e ?& array['materialId','brandId','quantity'])
+       or e - 'materialId' - 'brandId' - 'quantity' <> '{}'::jsonb
+       or jsonb_typeof(e->'materialId')<>'string' or jsonb_typeof(e->'brandId')<>'string'
+       or length(trim(e->>'materialId')) not between 1 and 120
+       or length(trim(e->>'brandId')) not between 1 and 120
+       or jsonb_typeof(e->'quantity')<>'number') then
+    raise exception 'INVALID_SUGGESTION_LINE' using errcode='22023';
+  end if;
+  if exists(select 1 from jsonb_array_elements(p_lines) e
+     where (e->>'quantity')::numeric<=0 or (e->>'quantity')::numeric>=100000000000000
+       or round((e->>'quantity')::numeric,4)<>(e->>'quantity')::numeric)
+     or exists(select 1 from jsonb_array_elements(p_lines) e
+       group by e->>'materialId',e->>'brandId' having count(*)>1) then
+    raise exception 'INVALID_SUGGESTION_LINE' using errcode='22023';
+  end if;
+  v_key:='suggestion-draft:'||p_request_id;
+  v_hash:=md5(jsonb_build_array(p_draft_id,v_job,p_expected_revision,p_lines)::text);
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-stock:'||v_key,0));
+  select * into v_receipt from public.zukait_stock_request_receipts where request_id=v_key;
+  if found then
+    if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_DRAFT' or v_receipt.fingerprint<>v_hash then
+      raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';
+    end if;
+    return v_receipt.result;
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-suggestion-draft:'||p_draft_id,0));
+  insert into public.zukait_stock_suggestion_drafts(draft_id,job_card,owner_id)
+    values(p_draft_id,v_job,v_actor) on conflict(draft_id) do nothing;
+  select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=p_draft_id for update;
+  if v_draft.job_card<>v_job or (v_draft.owner_id<>v_actor and v_role<>'Manager') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if v_draft.revision<>p_expected_revision then
+    raise exception 'SUGGESTION_REVISION_CONFLICT' using errcode='23505';
+  end if;
+  -- Deterministic pair order. Existing single-item RPC handles locking, audit,
+  -- weighted-average cost lots and quantity changes. Any error rolls back ALL lines.
+  for v_row in
+    with desired as (
+      select e->>'materialId' material_id,e->>'brandId' brand_id,(e->>'quantity')::numeric qty
+      from jsonb_array_elements(p_lines) e
+    ), existing as (
+      select material_id,brand_id,reservation_id
+      from public.zukait_stock_suggestion_draft_lines where draft_id=p_draft_id
+    )
+    select coalesce(d.material_id,x.material_id) material_id,
+      coalesce(d.brand_id,x.brand_id) brand_id,d.qty,x.reservation_id
+    from desired d full join existing x using(material_id,brand_id)
+    order by 1,2
+  loop
+    v_child:='suggestion-line:'||md5(jsonb_build_array(v_key,v_row.material_id,v_row.brand_id)::text);
+    if v_row.reservation_id is not null then
+      select * into v_res from public.zukait_stock_reservations where id=v_row.reservation_id for update;
+      if not found or v_res.job_card<>v_job or v_res.status<>'reserved'
+         or v_res.material_id<>v_row.material_id or v_res.brand_id<>v_row.brand_id then
+        raise exception 'SUGGESTION_RESERVATION_CONFLICT' using errcode='23505';
+      end if;
+    end if;
+    if v_row.qty is not null and not exists(
+      select 1 from public.zukait_stock_material_keys m
+      join public.zukait_stock_brand_keys b on b.brand_id=v_row.brand_id
+      where m.material_id=v_row.material_id and m.active and b.active
+        and m.department in ('Painting','Both')
+        and (m.unit<>'Piece' or trunc(v_row.qty)=v_row.qty)
+    ) then
+      raise exception 'INVALID_SUGGESTION_STOCK_PAIR' using errcode='22023';
+    end if;
+    if v_row.qty is null then
+      perform public.zukait_stock_command(p_session_hash,v_child,'CANCEL',
+        jsonb_build_object('reservationId',v_row.reservation_id));
+      delete from public.zukait_stock_suggestion_draft_lines
+        where draft_id=p_draft_id and reservation_id=v_row.reservation_id;
+    elsif v_row.reservation_id is null then
+      v_reply:=public.zukait_stock_command(p_session_hash,v_child,'RESERVE',
+        jsonb_build_object('materialId',v_row.material_id,'brandId',v_row.brand_id,
+          'jobCard',v_job,'quantity',v_row.qty));
+      insert into public.zukait_stock_suggestion_draft_lines(draft_id,material_id,brand_id,reservation_id)
+        values(p_draft_id,v_row.material_id,v_row.brand_id,(v_reply->>'reservationId')::uuid);
+    elsif v_res.reserved_qty<>v_row.qty then
+      perform public.zukait_stock_command(p_session_hash,v_child,'CHANGE',
+        jsonb_build_object('reservationId',v_row.reservation_id,'quantity',v_row.qty));
+    end if;
+  end loop;
+  update public.zukait_stock_suggestion_drafts set revision=revision+1,updated_at=now()
+    where draft_id=p_draft_id returning * into v_draft;
+  select jsonb_build_object('draftId',p_draft_id,'jobCard',v_job,'revision',v_draft.revision,
+    'lines',coalesce(jsonb_agg(jsonb_build_object('materialId',l.material_id,'brandId',l.brand_id,
+      'reservationId',l.reservation_id,'quantity',r.reserved_qty)
+      order by l.material_id,l.brand_id),'[]'::jsonb))
+    into v_result from public.zukait_stock_suggestion_draft_lines l
+    join public.zukait_stock_reservations r on r.id=l.reservation_id where l.draft_id=p_draft_id;
+  insert into public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
+    values(v_key,v_actor,'SUGGESTION_DRAFT',v_hash,v_result);
+  return v_result;
+end
+$fn$;
+revoke all on function public.zukait_stock_save_suggestion_draft(text,text,text,text,integer,jsonb) from public,anon,authenticated;
+grant execute on function public.zukait_stock_save_suggestion_draft(text,text,text,text,integer,jsonb) to service_role;
+commit;
