@@ -112,3 +112,17 @@ await mw.zukaitSaveManagerFullEdit();assert.equal(editBody.action,'manager_job_f
 assert.equal(serverData.jobs[0].email,detailPatch.email);assert.equal(serverData.jobs[0].workDescription,detailPatch.workDescription);assert.equal(serverData.jobs[0].jobIntakeOdometer,123456.5);
 fullDom.window.close();
 console.log('Complete Manager form routes correctly and saves date, customer, odometer and work fields; invalid or non-Manager writes rejected and stale snapshot protections retained.');
+
+// Staff full details permit linked identity and expanded information only before delivery.
+for(const role of ['Supervisor','Receptionist']){
+ const start=clone(initial);start.jobs[0].receptionNo='RC-LINKED';
+ const req={...request,operation:'PRE_DELIVERY_FULL_EDIT',patch:{model:'Corolla',customer:'New Customer',email:'qa@example.invalid',workDescription:'Repair door',promiseDate:'2026-12-01'}};
+ const out=jobEditTransition(start,{id:'staff',role},req,100);
+ assert.equal(out.ok,true);assert.equal(out.job.model,'Corolla');assert.equal(out.job.workDescription,'Repair door');assert.deepEqual(out.data.assign,start.assign);assert.deepEqual(out.data.consumables,start.consumables);
+ for(const delivered of [{delivered:true},{status:'Delivered'},{deliveredAt:1000},{deliveryDate:'2026-11-20'}]){const closed=clone(start);Object.assign(closed.jobs[0],delivered);assert.equal(jobEditTransition(closed,{id:'staff',role},req,100).code,'job_edit_manager_required');}
+ const invoiced=clone(start);invoiced.jobs[0].finalInvoiceAmount=20;assert.equal(jobEditTransition(invoiced,{id:'staff',role},{...req,patch:{amount:30}},100).code,'job_edit_invoice_authoritative');
+ assert.equal(jobEditTransition(start,{id:'staff',role},{...req,patch:{jobType:'INSURANCE',insuranceCompany:'QA'}},100).code,'job_edit_protected_fields');
+ assert.equal(jobEditTransition(start,{id:'staff',role},{...req,patch:{deliveredAt:1000}},100).code,'job_edit_protected_fields');
+ assert.equal(jobEditTransition(start,{id:'staff',role},{...req,expectedEditRevision:99},100).code,'job_edit_conflict');
+}
+console.log('PASS: staff full details before delivery, linked correction, stale/delivered denial and protected financial fields.');

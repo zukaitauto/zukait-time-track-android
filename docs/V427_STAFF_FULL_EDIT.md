@@ -1,0 +1,4 @@
+# V427 pre-delivery Job Card full detail correction
+- Supervisor and Receptionist: full vehicle/customer/work/date/location details before delivery, including linked Reception records. Server rechecks locked authoritative status and revision; delivered status/date also blocks edits. Manager original full edit unchanged.
+- Preserve finalized invoice corrections, insurance classification requiring Manager, renumbering, employee allocations/timings, delivery/QC and existing ownership links. Manual input does not imply an ownership change.
+- New service-role-only RPCs use existing atomic linked/direct and compact projection transaction pattern, with additional exact state-scope guard. No live data or schema deployment. QA must test both legacy and compact paths, linked/direct, actor roles, delivery races, audit, invoice protection and status-only delivered markers before release.

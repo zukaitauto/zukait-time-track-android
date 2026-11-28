@@ -21,7 +21,7 @@ import { createMechanicalInspectionStorage } from './extensions/mechanical_inspe
 import { subletTransition } from './sublet_rules.js';
 import {accountantApi,accountantError} from './accountant/api.js';
 import {insuranceProjection,insuranceLpoTransition} from './insurance_management_rules.js';
-import { jobEditTransition, jobEditProjection,jobViewProjection,jobViewWithIntakeDescription, preserveJobEditAuthority, optionalJobAmount } from "./job_edit_rules.js";
+import { jobEditTransition, jobEditProjection,jobViewProjection,jobViewWithIntakeDescription, preserveJobEditAuthority, optionalJobAmount, staffFullEditAllowed } from "./job_edit_rules.js";
 import { preserveJobTypeAuthority } from "./job_type_authority.js";
 import "./paint_order_rules.js";
 const paintOrderRules = (globalThis as any).zukaitPaintOrderRules;
@@ -67,7 +67,7 @@ function receptionistRequestAllowed(action: string, body: any) {
   if (action === "vehicle_master_customer_role") return Object.keys(body).every(k => ["action","rc_no","customer_role"].includes(k));
   if(action==='estimate_delete_draft')return Object.keys(body).every(k=>['action','estimate_id','request_id','reception_no'].includes(k));
   if(action==='reception_estimate')return Object.keys(body).every(k=>['action','command'].includes(k))&&['GET','ALLOCATE','SAVE'].includes(body.command?.operation);
-  if (action === "job_card_edit") return ["GET","EDIT"].includes(body.operation) && Object.keys(body).every(k => ["action","operation","jobCard","patch","reason","expectedEditRevision"].includes(k));
+  if (action === "job_card_edit") return ["GET","EDIT","PRE_DELIVERY_FULL_EDIT"].includes(body.operation) && Object.keys(body).every(k => ["action","operation","jobCard","patch","reason","expectedEditRevision"].includes(k));
   if (action === "receptionist_delivery_list") return Object.keys(body).every(k => k === "action");
   if (action === "reception_dashboard") return Object.keys(body).every(k =>
     ["action","section","search","month","from","to","page","missing_only","dated_only","checklist_status","company_filter"].includes(k));
@@ -1925,7 +1925,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "job_card_edit") {
       if (!["Manager","Supervisor","Receptionist"].includes(String(user.role))) return reply({ok:false,code:"job_edit_forbidden"},403);
-      if (!["GET","EDIT"].includes(body.operation) || JSON.stringify(body).length>10000) return reply({ok:false,code:"job_edit_invalid_fields"},400);
+      if (!["GET","EDIT","PRE_DELIVERY_FULL_EDIT"].includes(body.operation) || JSON.stringify(body).length>16000) return reply({ok:false,code:"job_edit_invalid_fields"},400);
       if (Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
           Deno.env.get("ZUKAIT_COMPACT_JOB_NOTES_ENABLED") !== "false") {
         const saved = await saveWorkshopJobNotes({admin,user,body,transition:jobEditTransition});
@@ -1939,13 +1939,25 @@ Deno.serve(async (req: Request) => {
         if(readError)throw readError;
         const job=((current.jobs??current.data?.jobs)||[]).find(j=>String(j.no).trim().toUpperCase()===String(body.jobCard).trim().toUpperCase());
         if(!job||job.deleted||job.archived||job.cancelled||job.no==="ID001")return reply({ok:false,code:"job_not_available"},404);
-        return reply({ok:true,job:await jobViewWithIntakeDescription(admin,job),invoice_locked:job.finalInvoiceAmount!=null&&job.finalInvoiceAmount!==""});
+        return reply({ok:true,job:await jobViewWithIntakeDescription(admin,job),invoice_locked:job.finalInvoiceAmount!=null&&job.finalInvoiceAmount!=="",full_details:staffFullEditAllowed(job,user)});
       }
       for(let attempt=0;attempt<8;attempt++){
         const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
         if(readError)throw readError;
         const result=jobEditTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},/forbidden|manager_required/.test(result.code)?403:409);
+        if(body.operation==="PRE_DELIVERY_FULL_EDIT"){
+          const compact=Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")==="https://pjknotnjkufadqavcmii.supabase.co"&&Deno.env.get("ZUKAIT_COMPACT_MANAGER_EDIT_ENABLED")!=="false";
+          const {data:saved,error:staffError}=await admin.rpc(compact?"zukait_staff_full_job_edit_compact":"zukait_staff_full_job_edit",{
+            p_expected_revision:Number(current.revision||0),p_data:result.data,p_actor_id:user.id,p_job_card:body.jobCard,p_reason:body.reason,
+            p_live:computeLiveStatus(result.data,Number(current.revision||0)+1,user.id)});
+          if(staffError){const code=String(staffError.message||"").match(/job_edit_[a-z_]+|reception_[a-z_]+/)?.[0];
+            if(staffError.code==="57014")return reply({ok:false,code:"job_edit_timeout"},503);
+            return reply({ok:false,code:code||"job_edit_unavailable"},/forbidden|manager_required/.test(code||"")?403:409);}
+          if(saved?.ok)return reply({ok:true,job:jobViewProjection(saved.job||result.job),server_revision:saved.revision});
+          if(saved?.code==="conflict")continue;
+          return reply({ok:false,code:"job_edit_unavailable"},503);
+        }
         const directEdit=Boolean(result.job.directReceptionJob)&&user.role==="Manager";
         const {data:committed,error}=await admin.rpc(directEdit?"zukait_manager_full_job_edit":"zukait_commit_workshop_state_v2",directEdit
           ?{p_expected_revision:Number(current.revision||0),p_data:result.data,p_actor_id:user.id,p_job_card:body.jobCard,p_reason:body.reason,p_live:computeLiveStatus(result.data,Number(current.revision||0)+1,user.id)}

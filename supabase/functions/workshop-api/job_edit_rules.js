@@ -3,6 +3,8 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const fields=['make','model','year','reg','vin','customer','mobile','notes','color','colorCode','jobType','insuranceCompany','claimNo','amount'];
 const fullFields=['receptionLocation','receptionLocationDate','createdAt','vehicle','brand','insurance','customerName','customerMobile','vinNumber','chassis','claimNumber','promiseDate','email','customerAddress','creditAccount','intakeOdometer','intakeOdometerUnit','jobIntakeOdometer','jobIntakeOdometerUnit','invoiceDate','workDescription','deliveredAt','deliveryDate'];
 const calendarDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
+export const closedDelivery=j=>Boolean(j?.delivered)||String(j?.status||'').trim().toUpperCase()==='DELIVERED'||Boolean(j?.deliveryDate)||(Number(j?.deliveredAt)||0)>0;
+export const staffFullEditAllowed=(job,user)=>['Supervisor','Receptionist'].includes(user?.role)&&!closedDelivery(job);
 const identity=['make','model','year','reg','vin','customer','mobile','jobType','insuranceCompany','claimNo'];
 const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 function canonical(v){return Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;}
@@ -49,12 +51,16 @@ export function jobEditTransition(data,user,request,now){
  if(!['Manager','Supervisor','Receptionist'].includes(user?.role))return error('job_edit_forbidden');
  const old=(data.jobs||[]).find(j=>String(j?.no)===String(request.jobCard));
  if(!old||old.no==='ID001'||old.deleted||old.archived||old.cancelled||String(old.status).toUpperCase()==='CANCELLED')return error('job_not_available');
- if(old.delivered&&user.role!=='Manager')return error('job_edit_manager_required');
+ if(closedDelivery(old)&&user.role!=='Manager')return error('job_edit_manager_required');
  if(Number(request.expectedEditRevision)!==Number(old.editRevision||0))return error('job_edit_conflict');
  const patch=request.patch;
- const full=request.operation==='FULL_EDIT'&&user.role==='Manager';
+ const managerFull=request.operation==='FULL_EDIT'&&user.role==='Manager';
+ const staffFull=request.operation==='PRE_DELIVERY_FULL_EDIT'&&staffFullEditAllowed(old,user);
+ if(request.operation==='PRE_DELIVERY_FULL_EDIT'&&!staffFull)return error('job_edit_forbidden');
+ const full=managerFull||staffFull;
  if(!patch||typeof patch!=='object'||Array.isArray(patch)||Object.keys(patch).some(k=>!fields.includes(k)&&!(full&&fullFields.includes(k))))return error('job_edit_invalid_fields');
- if(full&&!same(old,request.expectedJob))return error('job_edit_conflict');
+ if(staffFull&&(Object.keys(patch).some(k=>['deliveredAt','deliveryDate','vehicle','brand','insurance','customerName','customerMobile','vinNumber','chassis','claimNumber','intakeOdometer','intakeOdometerUnit'].includes(k))||('invoiceDate' in patch&&old.finalInvoiceAmount!=null&&old.finalInvoiceAmount!=='')||('jobType' in patch&&String(patch.jobType).toUpperCase()==='INSURANCE'&&String(old.jobType||'').toUpperCase()!=='INSURANCE')))return error('job_edit_protected_fields');
+ if(managerFull&&!same(old,request.expectedJob))return error('job_edit_conflict');
  const reason=String(request.reason||'').trim();if(!reason||reason.length>2000)return error('job_edit_reason_required');
  const next={...old};
  for(const [k,v] of Object.entries(patch)){
@@ -68,7 +74,7 @@ export function jobEditTransition(data,user,request,now){
   }else if(k==='amount'){
    const parsed=optionalJobAmount(v);if(!parsed.ok)return error('job_edit_invalid_amount');
    if(old.finalInvoiceAmount!=null&&old.finalInvoiceAmount!==''&&parsed.value!==Number(old.finalInvoiceAmount)){
-    if(!full||parsed.value===null)return error('job_edit_invoice_authoritative');
+    if(!managerFull||parsed.value===null)return error('job_edit_invoice_authoritative');
     next.finalInvoiceAmount=parsed.value;next.invoiceAmount=parsed.value;
     const audit={operation:'FINAL_INVOICE_CORRECTION',by:user.id,name:user.name||user.id,at:now,from:Number(old.finalInvoiceAmount),to:parsed.value,reason};
     next.financialAudit=[...(old.financialAudit||[]),audit];next.qcWorkflow={...(old.qcWorkflow||{}),revision:Number(old.qcWorkflow?.revision||0)+1,history:[...(old.qcWorkflow?.history||[]),audit]};
@@ -112,7 +118,7 @@ export function jobEditTransition(data,user,request,now){
  if('claimNo' in patch)next.claimNumber=next.claimNo;
  next.editRevision=Number(old.editRevision||0)+1;
  const candidate=copy(data),index=candidate.jobs.findIndex(j=>String(j.no)===String(old.no));candidate.jobs[index]=next;
- if(full){
+ if(managerFull){
   const assignments=(data.assign||[]).filter(a=>a.job===old.no&&!a.cancelled);
   const expected=request.expectedAssignments;
   if(!Array.isArray(expected)||!same(assignments.map(a=>({id:a.id,suggested:a.suggested})),expected))return error('job_edit_conflict');
@@ -136,11 +142,11 @@ export function preserveJobEditAuthority(candidate,current,user){
   if('receptionLocation' in old)j.receptionLocation=copy(old.receptionLocation);else delete j.receptionLocation;
   if('receptionLocationDate' in old)j.receptionLocationDate=copy(old.receptionLocationDate);else delete j.receptionLocationDate;
   // Dedicated edits survive stale snapshot saves; all delivered details are Manager-only.
-  if(Number(j.editRevision||0)!==Number(old.editRevision||0)||!['Manager','Supervisor'].includes(user?.role)||(old.delivered&&user.role!=='Manager')){
+  if(Number(j.editRevision||0)!==Number(old.editRevision||0)||!['Manager','Supervisor'].includes(user?.role)||(closedDelivery(old)&&user.role!=='Manager')){
    for(const k of protectedFields){if(k in old)j[k]=copy(old[k]);else delete j[k];}
   }
   const parsed=optionalJobAmount(j.amount);if(!parsed.ok)j.amount=old.amount;
-  if(old.delivered&&user?.role!=='Manager')for(const k of ['delivered','deliveredAt','deliveredBy','deliveredByName','deliveryDate','status','createdAt']){if(k in old)j[k]=copy(old[k]);else delete j[k];}
+  if(closedDelivery(old)&&user?.role!=='Manager')for(const k of ['delivered','deliveredAt','deliveredBy','deliveredByName','deliveryDate','status','createdAt']){if(k in old)j[k]=copy(old[k]);else delete j[k];}
   if(old.finalInvoiceAmount!=null&&old.finalInvoiceAmount!=='')j.amount=Number(old.finalInvoiceAmount);
   const changed=fields.some(k=>JSON.stringify(j[k])!==JSON.stringify(old[k]));
   if(changed){j.editRevision=Number(old.editRevision||0)+1;(candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_SNAPSHOT_EDIT',before:jobEditProjection(old),after:jobEditProjection(j),by:user.id,at:Date.now()});}

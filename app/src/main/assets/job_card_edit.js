@@ -2,8 +2,12 @@
 const actor=()=>typeof me!=='undefined'?me:window.me;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields=[['make','Make'],['model','Model'],['year','Year'],['reg','Registration Number'],['vin','VIN / Chassis'],['customer','Customer'],['mobile','Contact'],['color','Vehicle Color'],['colorCode','Paint Color Code'],['claimNo','Claim Number'],['insuranceCompany','Insurance Company'],['notes','Job Notes'],['amount','Cash Amount (OMR) — optional']];
+const detailFields=[['jobIntakeOdometer','Intake Odometer','number'],['jobIntakeOdometerUnit','Odometer Unit'],['email','Email','email'],['customerAddress','Customer Address','textarea'],['creditAccount','Credit Account / Reference'],['createdAt','Job Created Date','date'],['promiseDate','Promise Date','date'],['invoiceDate','Invoice Date','date'],['workDescription','Work Description','textarea']];
+const closedDelivery=j=>Boolean(j?.delivered)||String(j?.status||'').trim().toUpperCase()==='DELIVERED'||Boolean(j?.deliveryDate)||(Number(j?.deliveredAt)||0)>0;
+const fieldValue=(j,k)=>{if(k==='createdAt')return j.createdAt?jobDateInput(j.createdAt):'';if(k==='jobIntakeOdometer')return j.jobIntakeOdometer??j.intakeOdometer??j.odometer??'';if(k==='jobIntakeOdometerUnit')return j.jobIntakeOdometerUnit||j.jobIntakeUnit||j.intakeOdometerUnit||j.odometerUnit||'KM';return j[k]??'';};
+function jobDateInput(v){const n=typeof v==='number'?v:Date.parse(v);return Number.isFinite(n)?new Date(n+14400000).toISOString().slice(0,10):'';}
 const linked=new Set(['make','model','year','reg','vin','customer','mobile','jobType','insuranceCompany','claimNo']);
-const messages={job_edit_manager_required:'Only Manager can edit a delivered Job Card.',job_edit_conflict:'This Job Card changed. Reopen Edit Job Card to use the latest details.',job_edit_invoice_authoritative:'The final invoice owns this amount. Use Invoice Entry to correct it.',job_edit_linked_identity:'Correct linked vehicle details in the Reception Checklist.',job_edit_invalid_amount:'Enter an amount from 0 to 1,000,000 OMR with up to three decimal places.',job_edit_invalid_fields:'The server rejected one or more Job Card fields. Check the values, especially the VIN / Chassis, and reopen the form before retrying.',job_edit_unavailable:'The workshop database could not confirm this edit. Check the current Job Card before retrying; do not assume it was saved.',job_not_available:'This Job Card is no longer available for editing. Reload the list.',job_edit_forbidden:'Your login cannot edit Job Cards.',job_edit_reason_required:'Enter a reason for this change.'};
+const messages={job_edit_manager_required:'Only Manager can edit a delivered Job Card.',job_edit_protected_fields:'This correction requires Manager authorization (final invoice, delivery, or new insurance classification).',job_edit_timeout:'The server did not confirm the correction. Reopen the Job Card before retrying.',job_edit_invalid_location_date:'Select a valid movement date.',job_edit_conflict:'This Job Card changed. Reopen Edit Job Card to use the latest details.',job_edit_invoice_authoritative:'The final invoice owns this amount. Use Invoice Entry to correct it.',job_edit_linked_identity:'Correct linked vehicle details in the Reception Checklist.',job_edit_invalid_amount:'Enter an amount from 0 to 1,000,000 OMR with up to three decimal places.',job_edit_invalid_fields:'The server rejected one or more Job Card fields. Check the values, especially the VIN / Chassis, and reopen the form before retrying.',job_edit_unavailable:'The workshop database could not confirm this edit. Check the current Job Card before retrying; do not assume it was saved.',job_not_available:'This Job Card is no longer available for editing. Reload the list.',job_edit_forbidden:'Your login cannot edit Job Cards.',job_edit_reason_required:'Enter a reason for this change.'};
 let draft=null,busy=false,loadId=0;
 async function api(body){
  if(!navigator.onLine)throw Error('Connect to the server to edit a Job Card.');
@@ -22,11 +26,19 @@ async function open(no,options={}){
    return window.editJobManager(no,{workDescription:details.job?.workDescription});
   }
   const result=await api({operation:'GET',jobCard:no});if(id!==loadId)return;
-  const j=result.job;if(j.delivered&&actor()?.role!=='Manager')throw Error(messages.job_edit_manager_required);
-  draft={job:j,locked:result.invoice_locked};
+  const j=result.job;if(closedDelivery(j)&&actor()?.role!=='Manager')throw Error(messages.job_edit_manager_required);
+  const full=result.full_details===true&&['Supervisor','Receptionist'].includes(actor()?.role);
+  draft={job:j,locked:result.invoice_locked,full,actorId:actor()?.id,token:window.zukaitAuth?.getToken?.()};
   if(!j.make||!j.model){const n=window.zukaitNormalizeVehicle?.(j.make||'',j.model||'',j.vehicle||'');if(n){j.make=j.make||n.make;j.model=j.model||n.model;}}
-  const input=([key,label])=>'<label>'+esc(key==='amount'&&String(j.jobType||'').toUpperCase()==='INSURANCE'?'Approx. Repair Amount (OMR)':label)+'<input id="jce-'+key+'" '+(key==='amount'?'type="number" min="0" max="1000000" step="0.001" inputmode="decimal" ':'')+'value="'+esc(j[key])+'"'+(j.receptionNo&&linked.has(key)||key==='amount'&&result.invoice_locked?' readonly':'')+'></label>';
-  openModal('<section class="jce-form jce-view jce-editor"><header class="jce-view-header"><div><small>ZUKAIT INTERNATIONAL LLC</small><h3>Edit Job Card · '+esc(j.no)+'</h3><div>'+esc([j.make,j.model].filter(Boolean).join(' ')||j.vehicle||'')+'</div></div></header>'+(j.receptionNo?'<p>Vehicle identity is linked to '+esc(j.receptionNo)+'. Correct it in Reception Checklist.</p>':'')+(result.invoice_locked?'<p>Final invoice amount is authoritative. Use Invoice Entry for a correction.</p>':'')+'<form id="jce-form"><section class="jce-view-section"><h4>Vehicle, Customer & Payment</h4><div class="grid">'+fields.map(input).join('')+'<label>Job Type<select id="jce-jobType"'+(j.receptionNo?' disabled':'')+'>'+['Cash','Credit','Insurance'].map(t=>'<option'+(t.toUpperCase()===String(j.jobType||'').toUpperCase()?' selected':'')+'>'+t+'</option>').join('')+'</select></label></div></section><label>Reason for Change<textarea id="jce-reason" maxlength="2000" required></textarea></label><button type="submit">Save Changes</button>'+(typeof options.movement==='function'?'<button type="button" id="jce-location-action">Change Vehicle Location</button>':'')+'<button type="button" id="jce-cancel">Cancel</button></form></section>');
+  const input=([key,label,type])=>{
+   const value=full?fieldValue(j,key):j[key],locked=(!full&&j.receptionNo&&linked.has(key))||(['amount','invoiceDate'].includes(key)&&result.invoice_locked);
+   const attrs=' id="jce-'+key+'"'+(locked?' readonly':'');
+   const control=type==='textarea'?'<textarea'+attrs+' maxlength="'+(key==='workDescription'?10000:2000)+'">'+esc(value)+'</textarea>':
+     '<input'+attrs+' '+(key==='amount'?'type="number" min="0" max="1000000" step="0.001" inputmode="decimal" ':type==='number'?'type="number" min="0" max="100000000" step="any" ':type==='date'||type==='email'?'type="'+type+'" ':'')+'value="'+esc(value)+'">';
+   return '<label>'+esc(key==='amount'&&String(j.jobType||'').toUpperCase()==='INSURANCE'?'Approx. Repair Amount (OMR)':label)+control+'</label>';
+  };
+  const location=full?'<section class="jce-view-section"><h4>Vehicle Location</h4><div class="grid"><label>Location<select id="jce-receptionLocation"><option value="VIW"'+(j.receptionLocation!=='VWC'?' selected':'')+'>In Workshop</option><option value="VWC"'+(j.receptionLocation==='VWC'?' selected':'')+'>With Customer</option></select></label><label id="jce-location-date-label" hidden>Movement date<input id="jce-receptionLocationDate" type="date" max="'+jobDateInput(Date.now())+'" value="'+jobDateInput(Date.now())+'"></label></div></section>':'';
+  openModal('<section class="jce-form jce-view jce-editor"><header class="jce-view-header"><div><small>ZUKAIT INTERNATIONAL LLC</small><h3>'+ (full?'Full Edit':'Edit Job Card')+' · '+esc(j.no)+'</h3><div>'+esc([j.make,j.model].filter(Boolean).join(' ')||j.vehicle||'')+'</div></div></header>'+(j.receptionNo?'<p>Vehicle identity is linked to '+esc(j.receptionNo)+(full?'. Corrections save through the audited linked-record transaction.':'. Correct it in Reception Checklist.')+'</p>':'')+(result.invoice_locked?'<p>Final invoice amount is authoritative. Use Invoice Entry for a correction.</p>':'')+'<form id="jce-form"><section class="jce-view-section"><h4>Vehicle, Customer & Payment</h4><div class="grid">'+fields.map(input).join('')+'<label>Job Type<select id="jce-jobType"'+(!full&&j.receptionNo?' disabled':'')+'>'+['Cash','Credit','Insurance'].map(t=>'<option'+(t.toUpperCase()===String(j.jobType||'').toUpperCase()?' selected':'')+'>'+t+'</option>').join('')+'</select></label></div></section>'+(full?'<section class="jce-view-section"><h4>Additional Job Card Details</h4><div class="grid">'+detailFields.map(input).join('')+'</div></section>':'')+location+'<label>Reason for Change<textarea id="jce-reason" maxlength="2000" required></textarea></label><button type="submit">Save Changes</button>'+(!full&&typeof options.movement==='function'?'<button type="button" id="jce-location-action">Change Vehicle Location</button>':'')+'<button type="button" id="jce-cancel">Cancel</button></form></section>');
   document.querySelector('.jce-editor')?.closest('.modal-box')?.classList.add('jce-view-modal');
   window.zukaitVehicleAutocomplete?.attach?.(document.getElementById('jce-form'),undefined,{make:document.getElementById('jce-make'),model:document.getElementById('jce-model')});
   const editType=document.getElementById('jce-jobType');
@@ -37,6 +49,7 @@ async function open(no,options={}){
       if(field)field.closest('label').hidden=!visible;
     }
   };
+  if(full){const locationSelect=document.getElementById('jce-receptionLocation');locationSelect.onchange=()=>{const changed=locationSelect.value!==(j.receptionLocation||'VIW');document.getElementById('jce-location-date-label').hidden=!changed;document.getElementById('jce-receptionLocationDate').required=changed;};}
   editType.addEventListener('change',updateInsuranceVisibility);
   updateInsuranceVisibility();
   const locationAction=document.getElementById('jce-location-action');if(locationAction)locationAction.onclick=()=>{if(busy)return;draft=null;loadId++;closeModal();options.movement();};
@@ -47,20 +60,23 @@ async function open(no,options={}){
 async function save(){
  if(busy||!draft)return;
  const current=draft,patch={},j=current.job;
- for(const key of [...fields.map(x=>x[0]),'jobType']){
-  if(j.receptionNo&&(linked.has(key)||key==='jobType')||key==='amount'&&current.locked)continue;
+ if(current.actorId!==actor()?.id||current.token!==window.zukaitAuth?.getToken?.())return alert('Session changed. Reopen Job Card.');
+ for(const key of [...fields.map(x=>x[0]),...(current.full?detailFields.map(x=>x[0]):[]),'jobType']){
+  if(!current.full&&j.receptionNo&&(linked.has(key)||key==='jobType')||['amount','invoiceDate'].includes(key)&&current.locked)continue;
   const raw=String(document.getElementById('jce-'+key)?.value||'').trim(),value=key==='amount'?(raw===''?null:raw):raw;
   // Job type and VIN have canonical casing; a casing-only difference is not an edit.
-  const unchanged=['jobType','vin'].includes(key)
-   ?String(value??'').toUpperCase()===String(j[key]??'').toUpperCase()
-   :String(value??'')===String(j[key]??'');
-  if(!unchanged)patch[key]=value;
+  const baseline=current.full?fieldValue(j,key):j[key];
+  const unchanged=['jobType','vin','jobIntakeOdometerUnit'].includes(key)
+   ?String(value??'').toUpperCase()===String(baseline??'').toUpperCase()
+   :String(value??'')===String(baseline??'');
+  if(!unchanged){if(key==='createdAt'){if(!raw)return alert('Job created date cannot be cleared.');patch[key]=Date.parse(raw+'T12:00:00+04:00');}else if(key==='jobIntakeOdometer')patch[key]=raw===''?null:Number(raw);else patch[key]=value;}
  }
+ if(current.full){const loc=document.getElementById('jce-receptionLocation').value;if(loc!==(j.receptionLocation||'VIW')){patch.receptionLocation=loc;patch.receptionLocationDate=document.getElementById('jce-receptionLocationDate').value;if(!patch.receptionLocationDate)return alert('Enter a movement date.');}}
  if(!Object.keys(patch).length)return alert('No changes were made.');
  const reason=String(document.getElementById('jce-reason')?.value||'').trim();if(!reason)return alert(messages.job_edit_reason_required);
  busy=true;const button=document.querySelector('#jce-form button[type=submit]');if(button)button.disabled=true;
  try{
-  await api({operation:'EDIT',jobCard:j.no,expectedEditRevision:Number(j.editRevision||0),patch,reason});
+  await api({operation:current.full?'PRE_DELIVERY_FULL_EDIT':'EDIT',jobCard:j.no,expectedEditRevision:Number(j.editRevision||0),patch,reason});
   draft=null;closeModal();await window.zukaitCloud?.pull?.(true);window.dispatchEvent(new Event('zukait:state-updated'));await window.zukaitReceptionDashboard?.showJobs?.();
  }catch(e){alert(e.message);}finally{busy=false;if(button)button.disabled=false;}
 }
