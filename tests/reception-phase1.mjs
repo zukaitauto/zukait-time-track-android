@@ -310,7 +310,11 @@ if (process.env.ZUKAIT_RECEPTION_QA_HTML)
 await w.zukaitReception.open();
 await click("new");
 const form=w.document.getElementById("rc-form");
+const profileControls=[...form.querySelectorAll(".rc-customer-profile-lookup input")];
+assert.equal(profileControls.length,2,"Master lookup has exactly two local input controls");
+assert.ok(profileControls.every(input=>!input.name),"Master lookup controls cannot enter the intake payload");
 assert.deepEqual([...form.querySelectorAll(".rc-create-sections .rc-grid input,.rc-create-sections .rc-grid select")]
+  .filter(x=>!x.closest(".rc-customer-profile-lookup"))
   .map(x=>x.name),
   ["registration","make","model","year","odometer_unit","odometer",
    "vin","customer","contact","claim","customer_role"]);
