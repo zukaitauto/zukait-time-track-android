@@ -199,7 +199,27 @@ try {
   const returnAudit=(await db.query("select action,actor_id,note,physical_delta from zukait_stock_movements where reservation_id=$1 and action='RETURN' order by id",[returnId])).rows;
   assert.deepEqual(returnAudit.map(x=>[x.actor_id,x.note,Number(x.physical_delta)]),
     [['s','Unused material returned',1],['m','Unused material verified by Manager',2]]);
-  await db.exec("update workshop_state set data=jsonb_set(data,'{consumables,actuals}','[{\"jobCard\":\"JC200\",\"locked\":true}]'::jsonb) where id='main'");
+  const actualId=(await db.query("select 'stock-actual:'||md5('JC200') id")).rows[0].id;
+  const actualRow={id:actualId,clientRequestId:'suggestion-actual:actual-1',jobCard:'JC200',
+    department:'Painting',createdBy:'s',createdByRole:'Supervisor',locked:true,
+    actualAt:1700000000000,totalCost:0,lines:[{materialId:'clear',brandId:'brand',unit:'Liter',
+      issuedQuantity:3,actualQuantity:0,priceId:'legacy-price',unitPriceSnapshot:8,lineCost:0}]};
+  const finishActual=async(row=actualRow,live=[{}],rev=1,session='s')=>
+    (await db.query('select public.zukait_stock_commit_primary_actual($1,$2,$3,$4,$5::jsonb,$6::jsonb) result',
+      [session,'actual-1','JC200',rev,JSON.stringify(row),JSON.stringify(live)])).rows[0].result;
+  await assert.rejects(finishActual(actualRow,[{}],1,'other'),/STOCK_FORBIDDEN/);
+  await assert.rejects(finishActual({...actualRow,lines:[{...actualRow.lines[0],actualQuantity:1}]}),/SUGGESTION_ACTUAL_QUANTITY_MISMATCH/);
+  await assert.rejects(finishActual(actualRow,[]),/SUGGESTION_WORKSHOP_COMMIT_FAILED/);
+  assert.deepEqual(await balance(),[11,0,55]);
+  assert.deepEqual((await db.query("select data from workshop_state where id='main'")).rows[0].data,finalState);
+  const actual=await finishActual();
+  assert.equal(actual.serverRevision,2);
+  assert.deepEqual(await finishActual(),actual);
+  assert.deepEqual(await balance(),[11,0,55]);
+  assert.deepEqual((await db.query("select data from workshop_state where id='main'")).rows[0].data,
+    {...finalState,consumables:{...finalState.consumables,actuals:[actualRow]}});
+  await assert.rejects(finishActual({...actualRow,totalCost:1}),/REQUEST_ID_CONFLICT/);
+
   await assert.rejects(returnMaterial('after-actual',1),/SUGGESTION_ACTUAL_REVIEW_REQUIRED/);
   await db.exec("update staff_sessions set revoked_at=now() where token_hash='s'");
   await assert.rejects(publish('publish1',1),/STOCK_FORBIDDEN/);
