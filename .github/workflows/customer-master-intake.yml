@@ -1,0 +1,23 @@
+name: Customer Master intake QA
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/assets/v2/features/insurance/reception.js'
+      - 'app/src/main/assets/session_privacy.js'
+      - 'supabase/staged/CUSTOMER_MASTER_*.sql'
+      - 'tests/customer-master-intake.mjs'
+      - '.github/workflows/customer-master-intake.yml'
+permissions:
+  contents: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: node tests/customer-master-intake.mjs
+      - run: node tests/reception-direct-job.mjs
+      - run: node tests/reception-dashboard-client.mjs
