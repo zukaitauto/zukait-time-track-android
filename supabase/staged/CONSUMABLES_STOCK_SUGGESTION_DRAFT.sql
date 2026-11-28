@@ -330,4 +330,83 @@ end
 $issue$;
 revoke all on function public.zukait_stock_issue_suggestion_draft(text,text,text,integer) from public,anon,authenticated;
 grant execute on function public.zukait_stock_issue_suggestion_draft(text,text,text,integer) to service_role;
+-- Primary-list boundary for the future Supervisor screen. A deterministic
+-- server-side ID prevents two devices from independently reserving the same list.
+-- Only the authoritative legacy job section is inspected, inside this transaction.
+-- Measure the state-row lock and JSON lookup under real QA load before enabling.
+create or replace function public.zukait_stock_primary_suggestion(
+  p_session_hash text,p_operation text,p_job_card text,
+  p_request_id text default null,p_expected_revision integer default null,p_lines jsonb default null
+) returns jsonb
+language plpgsql security invoker set search_path=''
+as $primary$
+declare
+  v_actor text; v_role text;
+  v_job text:=upper(trim(coalesce(p_job_card,'')));
+  v_id text; v_state jsonb; v_matches jsonb; v_job_row jsonb;
+  v_draft public.zukait_stock_suggestion_drafts%rowtype; v_result jsonb;
+begin
+  select sc.user_id::text,sc.role into v_actor,v_role
+    from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+    where ss.token_hash=p_session_hash and ss.revoked_at is null
+      and sc.active=true and coalesce(sc.must_change,false)=false;
+  if v_actor is null or v_role not in ('Manager','Supervisor') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if p_operation is null or p_operation not in ('GET','SAVE') or v_job='' or
+     length(v_job)>36 or v_job='ID001' then
+    raise exception 'INVALID_SUGGESTION_DRAFT' using errcode='22023';
+  end if;
+  v_id:='primary:'||md5(v_job);
+  -- Lock the same authoritative row legacy writers update; no full snapshot
+  -- is sent through the API, and no workshop_state history is generated here.
+  select data into v_state from public.workshop_state where id='main' for share;
+  if not found or jsonb_typeof(v_state->'jobs') is distinct from 'array' then
+    raise exception 'SUGGESTION_JOB_UNAVAILABLE' using errcode='22023';
+  end if;
+  select jsonb_agg(j) into v_matches from jsonb_array_elements(v_state->'jobs') j
+    where upper(trim(coalesce(j->>'no','')))=v_job;
+  if coalesce(jsonb_array_length(v_matches),0)<>1 then
+    raise exception 'SUGGESTION_JOB_UNAVAILABLE' using errcode='22023';
+  end if;
+  v_job_row:=v_matches->0;
+  if coalesce(v_job_row->>'deleted','false')<>'false'
+     or coalesce(v_job_row->>'archived','false')<>'false'
+     or coalesce(v_job_row->>'cancelled','false')<>'false'
+     or coalesce(v_job_row->>'delivered','false')<>'false'
+     or upper(coalesce(v_job_row->>'status','')) in ('DELIVERED','CANCELLED','CLOSED','ARCHIVED')
+     or upper(coalesce(v_job_row->>'department',''))='MECHANICAL'
+     or coalesce(v_job_row->>'mechanicalJob','false')<>'false'
+     or nullif(v_job_row->>'mechanicalChecklistId','') is not null
+     or (v_job_row->'mechanicalDelivery' is not null and v_job_row->'mechanicalDelivery'<>'null'::jsonb)
+     then raise exception 'SUGGESTION_JOB_UNAVAILABLE' using errcode='22023';
+  end if;
+  -- Do not reserve historical or previously saved legacy material lists.
+  -- Migration/reconciliation must handle these explicitly, not infer issuance.
+  if exists(select 1 from jsonb_array_elements(coalesce(v_state#>'{consumables,issues}','[]'::jsonb)) i
+     where upper(trim(coalesce(i->>'jobCard','')))=v_job and coalesce(i->>'voided','false')='false')
+     or exists(select 1 from jsonb_array_elements(coalesce(v_state#>'{consumables,actuals}','[]'::jsonb)) i
+     where upper(trim(coalesce(i->>'jobCard','')))=v_job and coalesce(i->>'voided','false')='false')
+     then raise exception 'SUGGESTION_LEGACY_REVIEW_REQUIRED' using errcode='23505';
+  end if;
+  if p_operation='SAVE' then
+    return public.zukait_stock_save_suggestion_draft(p_session_hash,p_request_id,v_id,v_job,p_expected_revision,p_lines);
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-suggestion-draft:'||v_id,0));
+  select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=v_id;
+  if found and (v_draft.job_card<>v_job or (v_draft.owner_id<>v_actor and v_role<>'Manager')) then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  select jsonb_build_object('draftId',v_id,'jobCard',v_job,'revision',coalesce(v_draft.revision,0),
+    'publishedAt',v_draft.published_at,'issuedAt',v_draft.issued_at,
+    'lines',coalesce(jsonb_agg(jsonb_build_object('materialId',l.material_id,'brandId',l.brand_id,
+      'quantity',case when r.status='finalised' then r.actual_qty else r.reserved_qty end)
+      order by l.material_id,l.brand_id),'[]'::jsonb))
+    into v_result from public.zukait_stock_suggestion_draft_lines l
+    join public.zukait_stock_reservations r on r.id=l.reservation_id where l.draft_id=v_id;
+  return v_result;
+end
+$primary$;
+revoke all on function public.zukait_stock_primary_suggestion(text,text,text,text,integer,jsonb) from public,anon,authenticated;
+grant execute on function public.zukait_stock_primary_suggestion(text,text,text,text,integer,jsonb) to service_role;
 commit;
