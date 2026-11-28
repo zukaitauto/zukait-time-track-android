@@ -1851,9 +1851,9 @@
               ...(current.record.job_card ? {reason:String(f.get("reason") || "").trim()} : {}),
             }
           : {}),
-      },undefined,customerLink);
+      },customerLink?String(f.get("customer_role")||"CUSTOMER"):undefined,customerLink);
       if (r) {
-        if(!current?.record)
+        if(!current?.record&&!customerLink)
           await recordVisitCustomerRole(r.record.rc_no,String(f.get('customer_role')||'CUSTOMER'));
         if (r.record.job_card) { try { await window.zukaitCloud?.pull?.(true); } catch (_) {} }
         await view(r.record.rc_no);
