@@ -340,6 +340,11 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
     const command=String(body.command||'').toUpperCase();
     if(invoiceEnabled&&command==='PURCHASE')return bad('purchase_invoice_required',409);
     if(!allowedCommands.has(command))return bad('stock_unknown_command');
+    // While the isolated draft pilot owns painting reservations, prevent generic
+    // client commands from modifying or bypassing its reservation lifecycle.
+    // The internal, session-validated draft RPC still uses the ledger primitive.
+    if(suggestionDraftsEnabled&&['RESERVE','CHANGE','CANCEL','FINALISE','RETURN'].includes(command))
+      return bad('stock_suggestion_workflow_required',409);
     if(managerActions.has(command)&&!['Manager','Accountant'].includes(user.role))return bad('manager_only',403);
     if(command==='MECHANICAL_ISSUE'||command==='MECHANICAL_RETURN') {
       if(!['Manager','Mechanical Supervisor'].includes(user.role))return bad('mechanical_stock_forbidden',403);
