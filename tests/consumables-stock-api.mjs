@@ -283,7 +283,7 @@ console.log('Production counted stock protection PASS: opening state, bounded RP
   for(const data of [{...save.data,actorId:'m'},{...save.data,draftId:'fake'},{...save.data,expectedRevision:-1},{...save.data,expectedRevision:0.5},{...save.data,lines:[...save.data.lines,...save.data.lines]},{...save.data,lines:[{...save.data.lines[0],quantity:-1}]},{...save.data,lines:[{...save.data.lines[0],quantity:'5'}]}])
     assert.equal((await consumablesStockApi(db,S,{...save,data},opt)).status,400);
   assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_PUBLISH',jobCard:'JC200'},opt)).status,423);
-  assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_ISSUE',jobCard:'JC200'},opt)).status,400);
+  assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_ISSUE',jobCard:'JC200'},opt)).status,423);
   assert.equal(calls.length,0);
   assert.equal((await consumablesStockApi(db,S,get,opt)).status,200);
   assert.deepEqual(calls.at(-1),{fn:'zukait_stock_primary_suggestion',args:{p_session_hash:'staff-session',p_operation:'GET',p_job_card:'JC200',p_request_id:null,p_expected_revision:null,p_lines:null}});
@@ -351,4 +351,48 @@ console.log('Production counted stock protection PASS: opening state, bounded RP
   response={data:{jobCard:'JC999',reservationId:id,remainingIssuedQuantity:3}};
   assert.equal((await consumablesStockApi(db,M,ret,opts)).status,503);
   console.log('Suggestion lifecycle: independent gates, scoped publication, validated return and receipts PASS');
+ }
+
+ // Issue is assembled on the server and only the atomic bridge may post it.
+ {
+  const calls=[];
+  const jobCard='JC200',requestId='issue-1',draftId='primary:0123456789abcdef0123456789abcdef';
+  const state={jobs:[{no:jobCard,vehicle:'Camry'}],assign:[{job:jobCard,emp:'p',assignedBy:'s'}],users:[{id:'p',department:'Painter'}],
+    consumables:{schemaVersion:1,materials:[{id:'clear',unit:'Liter',category:'Consumable',department:'Painting'}],brands:[{id:'brand'}],prices:[],issues:[],actuals:[],audit:[]}};
+  const remote={draftId,jobCard,revision:2,publishedAt:'2026-11-28T12:00:00Z',lines:[{materialId:'clear',brandId:'brand',quantity:5}]};
+  let receipt=null,loseResponse=true;
+  const db={
+   async rpc(fn,args){
+    calls.push({fn,args});
+    if(fn==='zukait_stock_primary_issue_receipt')return {data:receipt};
+    if(fn==='zukait_stock_primary_suggestion')return {data:remote};
+    if(fn==='zukait_stock_commit_primary_issue'){
+      assert.equal(args.p_issue.id,'stock-issued:0123456789abcdef0123456789abcdef');
+      assert.equal(args.p_issue.createdBy,'s');assert.equal(args.p_issue.mainPainterId,'p');
+      assert.equal(args.p_issue.clientRequestId,'suggestion-bridge:issue-1');
+      assert.equal(args.p_issue.lines[0].quantity,5);assert.equal(args.p_expected_workshop_revision,10);
+      assert.deepEqual(args.p_live,[{revision:11}]);
+      receipt={issue:args.p_issue,stock:{jobCard,issuedAt:'2026-11-28T12:05:00Z',revision:3},serverRevision:11};
+      if(loseResponse){loseResponse=false;throw Error('Lost response after commit');}
+      return {data:receipt};
+    }
+    throw Error('unexpected RPC');
+   },
+   from(table){assert.equal(table,'workshop_state');return {select(){return this},eq(){return this},async single(){return {data:{revision:10,data:state}}}}}
+  };
+  const opt={enabled:true,writesEnabled:true,suggestionDraftsEnabled:true,suggestionLifecycleEnabled:true,suggestionIssueEnabled:true,
+    sessionHash:'staff-session',computeLiveStatus:(candidate,revision)=>{assert.equal(candidate.consumables.issues.length,1);assert.deepEqual(candidate.consumables.actuals,[]);return [{revision}]}};
+  const issue={operation:'SUGGESTION_ISSUE',jobCard,requestId,data:{expectedRevision:2,colourCode:'040',mainPainterId:'p'}};
+  assert.equal((await consumablesStockApi(db,S,issue,{...opt,suggestionIssueEnabled:false})).status,423);
+  assert.equal((await consumablesStockApi(db,E,issue,opt)).status,403);
+  assert.equal((await consumablesStockApi(db,S,{...issue,data:{...issue.data,quantity:100}},opt)).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await consumablesStockApi(db,S,{...issue,data:{...issue.data,mainPainterId:'fake'}},opt)).status,409);
+  const result=await consumablesStockApi(db,S,issue,opt);
+  assert.equal(result.status,200);
+  assert.equal(result.body.receipt.serverRevision,11);
+  assert.deepEqual(await consumablesStockApi(db,S,issue,opt),result);
+  assert.equal(calls.filter(x=>x.fn==='zukait_stock_commit_primary_issue').length,1);
+  assert.deepEqual(state.consumables.issues,[]);
+  console.log('Physical issue API: authenticated server-owned issue, atomic posting, exact receipt recovery PASS');
  }
