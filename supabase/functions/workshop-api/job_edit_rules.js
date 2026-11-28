@@ -3,7 +3,7 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const fields=['make','model','year','reg','vin','customer','mobile','notes','color','colorCode','jobType','insuranceCompany','claimNo','amount'];
 const fullFields=['receptionLocation','receptionLocationDate','createdAt','vehicle','brand','insurance','customerName','customerMobile','vinNumber','chassis','claimNumber','promiseDate','email','customerAddress','creditAccount','intakeOdometer','intakeOdometerUnit','jobIntakeOdometer','jobIntakeOdometerUnit','invoiceDate','workDescription','deliveredAt','deliveryDate'];
 const calendarDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00Z'))&&new Date(v+'T12:00:00Z').toISOString().slice(0,10)===v;
-export const closedDelivery=j=>Boolean(j?.delivered)||String(j?.status||'').trim().toUpperCase()==='DELIVERED'||Boolean(j?.deliveryDate)||(Number(j?.deliveredAt)||0)>0;
+export const closedDelivery=j=>Boolean(j?.delivered)||String(j?.status||'').trim().toUpperCase()==='DELIVERED'||Boolean(j?.deliveryDate)||(Number(j?.deliveredAt)||0)>0||(typeof j?.deliveredAt==='string'&&Number.isFinite(Date.parse(j.deliveredAt))&&Date.parse(j.deliveredAt)>0&&j.deliveredAt!=='0');
 export const staffFullEditAllowed=(job,user)=>['Supervisor','Receptionist'].includes(user?.role)&&!closedDelivery(job);
 const identity=['make','model','year','reg','vin','customer','mobile','jobType','insuranceCompany','claimNo'];
 const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));

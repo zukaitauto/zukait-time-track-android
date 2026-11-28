@@ -126,3 +126,26 @@ for(const role of ['Supervisor','Receptionist']){
  assert.equal(jobEditTransition(start,{id:'staff',role},{...req,expectedEditRevision:99},100).code,'job_edit_conflict');
 }
 console.log('PASS: staff full details before delivery, linked correction, stale/delivered denial and protected financial fields.');
+
+// Exercise the real staff editor with the server capability enabled, and a delivery race.
+const staffDom=new JSDOM('<div id="modal"></div>',{url:'https://qa.invalid',runScripts:'outside-only'}),sw=staffDom.window;
+let staffData=clone(initial),staffCalls=[],staffAlerts=[];staffData.jobs[0].receptionNo='RC-FULL-STAFF';staffData.jobs[0].jobType='CASH';
+sw.me={id:'staff',role:'Receptionist'};sw.zukaitAuth={getToken:()=>'staff-token'};sw.openModal=h=>sw.document.getElementById('modal').innerHTML=h;sw.closeModal=()=>{};sw.alert=m=>staffAlerts.push(m);sw.zukaitReceptionDashboard={showJobs:async()=>{}};
+sw.fetch=async(_url,args)=>{const b=JSON.parse(args.body);staffCalls.push(b);const r=b.operation==='GET'?{ok:true,job:staffData.jobs[0],full_details:true,invoice_locked:false}:jobEditTransition(staffData,sw.me,b,Date.now());if(r.data)staffData=r.data;return {ok:r.ok,json:async()=>r};};
+sw.eval(fs.readFileSync('app/src/main/assets/job_card_edit.js','utf8'));
+for(const role of ['Receptionist','Supervisor']){
+ sw.me.role=role;await sw.zukaitJobEdit.open('JC1');
+ assert.match(sw.document.querySelector('.jce-editor h3').textContent,/Full Edit/);
+ assert.equal(sw.document.querySelector('#jce-model').readOnly,false);
+ assert.ok(sw.document.querySelector('#jce-workDescription'));assert.ok(sw.document.querySelector('#jce-receptionLocation'));
+ sw.document.querySelector('#jce-model').value=role==='Receptionist'?'Corolla':'Yaris';
+ sw.document.querySelector('#jce-workDescription').value='QA '+role;
+ sw.document.querySelector('#jce-reason').value='QA correction';await sw.zukaitJobEdit.save();
+ assert.equal(staffCalls.at(-1).operation,'PRE_DELIVERY_FULL_EDIT');
+ assert.equal(staffData.jobs[0].workDescription,'QA '+role);
+}
+await sw.zukaitJobEdit.open('JC1');sw.document.querySelector('#jce-notes').value='Late edit';sw.document.querySelector('#jce-reason').value='QA delivery race';
+staffData.jobs[0].delivered=true;staffData.jobs[0].status='Delivered';
+await sw.zukaitJobEdit.save();assert.match(staffAlerts.at(-1),/Only Manager/);assert.notEqual(staffData.jobs[0].notes,'Late edit');
+staffDom.window.close();
+console.log('PASS: real staff full edit UI and delivery-after-opening denial.');

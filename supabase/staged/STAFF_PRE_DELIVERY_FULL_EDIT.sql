@@ -342,7 +342,7 @@ begin
  select x into next_job from jsonb_array_elements(p_data->'jobs') x where x->>'no'=p_job_card;
  if old_job is null or next_job is null then raise exception 'reception_job_not_found'; end if;
  if coalesce(old_job->>'delivered','false')='true' or upper(trim(coalesce(old_job->>'status','')))='DELIVERED'
-    or nullif(old_job->>'deliveryDate','') is not null or coalesce(nullif(old_job->>'deliveredAt','')::numeric,0)>0 then raise exception 'job_edit_manager_required';end if;
+    or nullif(old_job->>'deliveryDate','') is not null or coalesce(old_job->>'deliveredAt','') not in ('','0','false') then raise exception 'job_edit_manager_required';end if;
  if coalesce(old_job->>'cancelled','false')='true' or coalesce(old_job->>'archived','false')='true' or coalesce(old_job->>'deleted','false')='true' or p_job_card='ID001' or upper(coalesce(old_job->>'status','')) in ('CANCELLED','ARCHIVED','DELETED') then raise exception 'job_not_available';end if;
  if (snapshot.data-'jobs'-'jobEdits') is distinct from (p_data-'jobs'-'jobEdits') or
     (select jsonb_agg(x order by ord) from jsonb_array_elements(snapshot.data->'jobs') with ordinality a(x,ord) where x->>'no'<>p_job_card)
@@ -419,7 +419,7 @@ begin
  select x into next_job from jsonb_array_elements(p_data->'jobs') x where x->>'no'=p_job_card;
  if old_job is null or next_job is null then raise exception 'reception_job_not_found'; end if;
  if coalesce(old_job->>'delivered','false')='true' or upper(trim(coalesce(old_job->>'status','')))='DELIVERED'
-    or nullif(old_job->>'deliveryDate','') is not null or coalesce(nullif(old_job->>'deliveredAt','')::numeric,0)>0 then raise exception 'job_edit_manager_required';end if;
+    or nullif(old_job->>'deliveryDate','') is not null or coalesce(old_job->>'deliveredAt','') not in ('','0','false') then raise exception 'job_edit_manager_required';end if;
  if coalesce(old_job->>'cancelled','false')='true' or coalesce(old_job->>'archived','false')='true' or coalesce(old_job->>'deleted','false')='true' or p_job_card='ID001' or upper(coalesce(old_job->>'status','')) in ('CANCELLED','ARCHIVED','DELETED') then raise exception 'job_not_available';end if;
  if (snapshot.data-'jobs'-'jobEdits') is distinct from (p_data-'jobs'-'jobEdits') or
     (select jsonb_agg(x order by ord) from jsonb_array_elements(snapshot.data->'jobs') with ordinality a(x,ord) where x->>'no'<>p_job_card)

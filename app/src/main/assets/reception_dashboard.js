@@ -24,6 +24,7 @@
   const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const role=()=>window.me?.role||"";
   const writable=()=>["Manager","Supervisor"].includes(role());
+  const canEditRow=row=>role()==='Manager'||(['Supervisor','Receptionist'].includes(role())&&!row.delivered&&String(row.status||'').trim().toUpperCase()!=='DELIVERED'&&!row.delivered_date);
   let screen="home",section="checklists",page=0,filters={search:"",month:"",from:"",to:"",missing_only:false,dated_only:false,checklist_status:"all",company_filter:"all"};
   let companyOptions=[{value:'all',label:'All companies / job types'},{value:'cash',label:'Cash'},{value:'credit',label:'Credit'},{value:'insurance',label:'All insurance'}];
   const companyOptionsHtml=()=>companyOptions.map(x=>'<option value="'+safe(x.value)+'"'+(String(filters.company_filter||'all')===String(x.value)?' selected':'')+'>'+safe(x.label)+'</option>').join('');
@@ -215,7 +216,7 @@
       '<div class="rdb-row-content"><b>'+title+' · '+safe(row.vehicle||"Vehicle not recorded")+
       '</b>'+locationBadge(row.location)+'<small>'+safe(row.registration||"Registration not recorded")+' · '+(row.insurance_company?'<span class="rdb-insurer">'+safe(row.insurance_company)+'</span>':safe(row.job_type||''))+
       (row.rc_no&&isJob?' · '+safe(row.rc_no):'')+'</small><small>'+safe(date.replace(/(\d{4})-(\d{2})-(\d{2})/g,'$3-$2-$1'))+'</small><span class="rdb-state '+(String(row.status).toUpperCase()==='WAITING'?'waiting':String(row.status).toUpperCase()==='APPROVED'?'approved':'neutral')+'">'+safe(row.delivered?'Delivered':row.status==='WAITING'?'Approval Waiting':row.status||'Status not recorded')+'</span>'+(section==='checklists'&&isJob?'<button type="button" data-rdb="open-job" data-job="'+safe(row.job_card)+'">'+(row.delivered?'Delivered · JC ':'JC Opened · ')+safe(row.job_card)+'</button>':'')+age+promise+'</div>'+
-      '<div class="rdb-row-actions">'+open+(section==='checklists'&&!isJob?'<button type="button" data-rdb="link-existing" data-rc="'+safe(row.rc_no)+'">Link Existing Job Card</button>':'')+(section==='checklists'&&row.manually_linked&&role()==='Manager'?'<button type="button" data-rdb="correct-existing" data-rc="'+safe(row.rc_no)+'" data-job="'+safe(row.job_card)+'">Correct Link</button>':'')+deliver+(isJob&&(!row.delivered||role()==='Manager')?'<button type="button" data-rdb="edit-job" data-job="'+safe(row.job_card)+'">Full Edit</button>':'')+'</div></div>';
+      '<div class="rdb-row-actions">'+open+(section==='checklists'&&!isJob?'<button type="button" data-rdb="link-existing" data-rc="'+safe(row.rc_no)+'">Link Existing Job Card</button>':'')+(section==='checklists'&&row.manually_linked&&role()==='Manager'?'<button type="button" data-rdb="correct-existing" data-rc="'+safe(row.rc_no)+'" data-job="'+safe(row.job_card)+'">Correct Link</button>':'')+deliver+(isJob&&canEditRow(row)?'<button type="button" data-rdb="edit-job" data-job="'+safe(row.job_card)+'">Full Edit</button>':'')+'</div></div>';
   }
   // Each Delivery Follow-up vehicle occupies one compact row; no changes to saved records.
   function followupTableHtml(){
@@ -225,7 +226,7 @@
       const canEdit=isJob&&!row.delivered&&writable();
       const promise=canEdit?'<div class="rdb-followup-date"><input type="date" aria-label="Promise date for JC '+jc+'" data-rdb-promise="'+jc+'" value="'+date+'"><button type="button" data-rdb="promise" data-job="'+jc+'" data-original="'+date+'">Save</button></div>':safe(row.promise_date||'No date');
       const actions='<div class="rdb-followup-actions"><button type="button" data-rdb="open" data-rc="" data-job="'+jc+'">View Job Card</button>'+
-       (isJob&&(!row.delivered||role()==='Manager')?'<button type="button" data-rdb="edit-job" data-job="'+jc+'">Full Edit</button>':'')+'</div>';
+       (isJob&&canEditRow(row)?'<button type="button" data-rdb="edit-job" data-job="'+jc+'">Full Edit</button>':'')+'</div>';
       return '<tr><td class="rdb-followup-index">'+safe(index+1+page*50)+'</td>'+
        '<td><strong>JC '+jc+'</strong><span class="rdb-followup-vehicle">'+safe(row.vehicle||'Vehicle not recorded')+'</span></td>'+
        '<td>'+safe(row.registration||'—')+'</td><td>'+safe(row.insurance_company||row.job_type||'—')+'</td>'+
@@ -250,7 +251,7 @@
         ?'<input type="date" aria-label="Promise date for JC '+jc+'" data-rdb-promise="'+jc+'" value="'+safe(row.promise_date)+'"><button type="button" data-rdb="promise" data-job="'+jc+'" data-original="'+safe(row.promise_date)+'">Save</button>'
         :safe(date(row.promise_date));
       const actions='<button type="button" data-rdb="open" data-rc="" data-job="'+jc+'">View</button>'+
-        ((!row.delivered||role()==='Manager')?'<button type="button" data-rdb="edit-job" data-job="'+jc+'">Full Edit</button>':'');
+        (canEditRow(row)?'<button type="button" data-rdb="edit-job" data-job="'+jc+'">Full Edit</button>':'');
       return '<tr>'+cells.map(cell=>'<td>'+safe(cell)+'</td>').join('')+'<td>'+status+'</td><td>'+
         (Number.isInteger(row.days_open)?row.days_open:'—')+'</td><td>'+promise+'</td><td>'+actions+'</td></tr>';
     });
