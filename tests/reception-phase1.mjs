@@ -143,7 +143,7 @@ await w.zukaitReception.open();
 await click("new");
 assert.equal(w.document.querySelectorAll("#rc-form input[required]").length, 2);
 assert.equal(
-  w.document.querySelectorAll("#rc-form input[type=checkbox]").length,
+  w.document.querySelectorAll("#rc-form input[type=checkbox]:not(.rc-customer-profile-lookup input)").length,
   9,
 );
 assert.equal(

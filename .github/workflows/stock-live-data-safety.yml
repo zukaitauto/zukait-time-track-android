@@ -75,7 +75,19 @@ jobs:
           const heldV426=request.releaseScope==='standard' && request.versionName==='V426' &&
             request.versionCode===389 && request.approvedForStaff===false && request.approvedAt===null &&
             request.publishNonce===null && request.productionBackendChanges===true && request.backendDeploymentRequired===true;
-          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426))
+          // V427 adds Reception masters and audited pre-delivery corrections, not Stock activation.
+          const heldV427=request.releaseScope==='standard' && request.versionName==='V427' &&
+            request.versionCode===390 && request.approvedForStaff===false && request.approvedAt===null &&
+            request.publishNonce===null && request.ownerPublicationRequested===false &&
+            request.productionBackendChanges===true && request.backendDeploymentRequired===true &&
+            request.releasePreparation?.productionBackendStatus==='NOT_DEPLOYED' &&
+            JSON.stringify(request.releasePreparation?.stagedSql)===JSON.stringify([
+              'supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql',
+              'supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql',
+              'supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql',
+              'supabase/staged/VEHICLE_MASTER_HISTORY.sql',
+              'supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql']);
+          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427))
             throw Error('Unexpected Stock backend activation or release scope');
           const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
           if(!html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'))
