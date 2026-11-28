@@ -9,7 +9,9 @@ create table if not exists public.zukait_stock_suggestion_drafts (
   job_card text not null check (length(job_card) between 1 and 36),
   owner_id text not null,
   revision integer not null default 0 check (revision>=0),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  published_at timestamptz,
+  published_by text
 );
 create table if not exists public.zukait_stock_suggestion_draft_lines (
   draft_id text not null references public.zukait_stock_suggestion_drafts(draft_id),
@@ -88,6 +90,9 @@ begin
   if v_draft.job_card<>v_job or (v_draft.owner_id<>v_actor and v_role<>'Manager') then
     raise exception 'STOCK_FORBIDDEN' using errcode='42501';
   end if;
+  if v_draft.published_at is not null then
+    raise exception 'SUGGESTION_DRAFT_PUBLISHED' using errcode='23505';
+  end if;
   if v_draft.revision<>p_expected_revision then
     raise exception 'SUGGESTION_REVISION_CONFLICT' using errcode='23505';
   end if;
@@ -154,4 +159,81 @@ end
 $fn$;
 revoke all on function public.zukait_stock_save_suggestion_draft(text,text,text,text,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.zukait_stock_save_suggestion_draft(text,text,text,text,integer,jsonb) to service_role;
+-- Internal transition only. The final workflow must call this in the SAME
+-- transaction as publishing the legacy suggestion list; never as a separate
+-- browser request. Publishing freezes the draft, without stock movements.
+create or replace function public.zukait_stock_publish_suggestion_draft(
+  p_session_hash text,p_request_id text,p_draft_id text,p_expected_revision integer
+) returns jsonb
+language plpgsql security invoker set search_path=''
+as $publish$
+declare
+  v_actor text; v_role text;
+  v_draft public.zukait_stock_suggestion_drafts%rowtype;
+  v_receipt public.zukait_stock_request_receipts%rowtype;
+  v_key text; v_hash text; v_result jsonb;
+begin
+  select sc.user_id::text,sc.role into v_actor,v_role
+    from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+    where ss.token_hash=p_session_hash and ss.revoked_at is null
+      and sc.active=true and coalesce(sc.must_change,false)=false;
+  if v_actor is null or v_role not in ('Manager','Supervisor') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}
+     or p_draft_id is null or p_draft_id !~ '^[a-zA-Z0-9_.:-]{1,100}
+     or p_expected_revision is null or p_expected_revision<1 then
+    raise exception 'INVALID_SUGGESTION_DRAFT' using errcode='22023';
+  end if;
+  v_key:='suggestion-draft:'||p_request_id;
+  v_hash:=md5(jsonb_build_array(p_draft_id,p_expected_revision)::text);
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-stock:'||v_key,0));
+  select * into v_receipt from public.zukait_stock_request_receipts where request_id=v_key;
+  if found then
+    if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_PUBLISH'
+       or v_receipt.fingerprint<>v_hash then
+      raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';
+    end if;
+    return v_receipt.result;
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-suggestion-draft:'||p_draft_id,0));
+  select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=p_draft_id for update;
+  if not found or (v_draft.owner_id<>v_actor and v_role<>'Manager') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if v_draft.published_at is not null then
+    raise exception 'SUGGESTION_DRAFT_PUBLISHED' using errcode='23505';
+  end if;
+  if v_draft.revision<>p_expected_revision then
+    raise exception 'SUGGESTION_REVISION_CONFLICT' using errcode='23505';
+  end if;
+  -- Lock reservations in deterministic order and reject incomplete or closed lines.
+  perform r.id from public.zukait_stock_suggestion_draft_lines l
+    join public.zukait_stock_reservations r on r.id=l.reservation_id
+    where l.draft_id=p_draft_id order by l.material_id,l.brand_id for update of r;
+  if not found or exists(
+    select 1 from public.zukait_stock_suggestion_draft_lines l
+    join public.zukait_stock_reservations r on r.id=l.reservation_id
+    where l.draft_id=p_draft_id and
+      (r.status<>'reserved' or r.reserved_qty<=0 or r.job_card<>v_draft.job_card
+       or r.material_id<>l.material_id or r.brand_id<>l.brand_id)
+  ) then
+    raise exception 'SUGGESTION_RESERVATION_CONFLICT' using errcode='23505';
+  end if;
+  update public.zukait_stock_suggestion_drafts set published_at=now(),published_by=v_actor,
+      revision=revision+1,updated_at=now()
+    where draft_id=p_draft_id returning * into v_draft;
+  select jsonb_build_object('draftId',p_draft_id,'jobCard',v_draft.job_card,
+    'revision',v_draft.revision,'publishedAt',v_draft.published_at,'publishedBy',v_actor,
+    'lines',jsonb_agg(jsonb_build_object('materialId',l.material_id,'brandId',l.brand_id,
+      'reservationId',l.reservation_id,'quantity',r.reserved_qty) order by l.material_id,l.brand_id))
+    into v_result from public.zukait_stock_suggestion_draft_lines l
+    join public.zukait_stock_reservations r on r.id=l.reservation_id where l.draft_id=p_draft_id;
+  insert into public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
+    values(v_key,v_actor,'SUGGESTION_PUBLISH',v_hash,v_result);
+  return v_result;
+end
+$publish$;
+revoke all on function public.zukait_stock_publish_suggestion_draft(text,text,text,integer) from public,anon,authenticated;
+grant execute on function public.zukait_stock_publish_suggestion_draft(text,text,text,integer) to service_role;
 commit;
