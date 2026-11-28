@@ -263,3 +263,39 @@ for(const data of [null,[{physical:0}]]){
  assert.equal((await consumablesStockApi(broken,M,{operation:'LIST'},countedOpts)).status,503);
 }
 console.log('Production counted stock protection PASS: opening state, bounded RPC, no unsafe fallback');
+
+ // Draft reservation route is disabled by default, only uses server-derived
+ // draft identity, and never allows caller-controlled publication/issue.
+ {
+  const calls=[];
+  let response={data:{draftId:'primary:abc',jobCard:'JC200',revision:1,lines:[]},error:null};
+  const db={async rpc(fn,args){calls.push({fn,args});return response}};
+  const opt={enabled:true,writesEnabled:true,suggestionDraftsEnabled:true,sessionHash:'staff-session'};
+  const get={operation:'SUGGESTION_GET',jobCard:'jc200'};
+  const save={operation:'SUGGESTION_SAVE',jobCard:'JC200',requestId:'save-1',data:{expectedRevision:0,lines:[{materialId:'clear',brandId:'brand',quantity:5}]}};
+  assert.equal((await consumablesStockApi(db,S,get,{...opt,suggestionDraftsEnabled:false})).status,423);
+  assert.equal((await consumablesStockApi(db,S,save,{...opt,writesEnabled:false})).status,423);
+  assert.equal((await consumablesStockApi(db,S,get,{...opt,sessionHash:''})).status,401);
+  for(const actor of [E,MS,{role:'Accountant'}])assert.equal((await consumablesStockApi(db,actor,get,opt)).status,403);
+  assert.equal((await consumablesStockApi(db,S,{...get,jobCard:'ID001'},opt)).status,400);
+  assert.equal((await consumablesStockApi(db,S,{...get,jobCard:'JC/200'},opt)).status,400);
+  assert.equal((await consumablesStockApi(db,S,{...get,data:{}},opt)).status,400);
+  for(const data of [{...save.data,actorId:'m'},{...save.data,draftId:'fake'},{...save.data,expectedRevision:-1},{...save.data,expectedRevision:0.5},{...save.data,lines:[...save.data.lines,...save.data.lines]},{...save.data,lines:[{...save.data.lines[0],quantity:-1}]},{...save.data,lines:[{...save.data.lines[0],quantity:'5'}]}])
+    assert.equal((await consumablesStockApi(db,S,{...save,data},opt)).status,400);
+  assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_PUBLISH',jobCard:'JC200'},opt)).status,400);
+  assert.equal((await consumablesStockApi(db,S,{operation:'SUGGESTION_ISSUE',jobCard:'JC200'},opt)).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await consumablesStockApi(db,S,get,opt)).status,200);
+  assert.deepEqual(calls.at(-1),{fn:'zukait_stock_primary_suggestion',args:{p_session_hash:'staff-session',p_operation:'GET',p_job_card:'JC200',p_request_id:null,p_expected_revision:null,p_lines:null}});
+  assert.equal((await consumablesStockApi(db,S,save,opt)).status,200);
+  assert.deepEqual(calls.at(-1),{fn:'zukait_stock_primary_suggestion',args:{p_session_hash:'staff-session',p_operation:'SAVE',p_job_card:'JC200',p_request_id:'save-1',p_expected_revision:0,p_lines:save.data.lines}});
+  assert.equal((await consumablesStockApi(db,M,{...save,data:{expectedRevision:1,lines:[]}},opt)).status,200);
+  for(const [message,status,code] of [['STOCK_FORBIDDEN',403,'stock_forbidden'],['SUGGESTION_JOB_UNAVAILABLE',404,'suggestion_job_unavailable'],['INSUFFICIENT_STOCK',409,'insufficient_stock'],['SUGGESTION_REVISION_CONFLICT',409,'suggestion_revision_conflict'],['unexpected',503,'stock_suggestion_unavailable']]){
+    response={error:{message}};
+    const result=await consumablesStockApi(db,S,save,opt);
+    assert.equal(result.status,status);assert.equal(result.body.code,code);
+  }
+  response={data:{ok:true}};
+  assert.equal((await consumablesStockApi(db,S,save,opt)).status,503);
+  console.log('Primary suggestion draft API: default-off, scoped, validated and fail-closed PASS');
+ }
