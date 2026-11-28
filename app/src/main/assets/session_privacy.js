@@ -139,7 +139,7 @@
     // Transport loss, uncertain writes, cold startup and expired sessions
     // remain fail-closed behind the privacy screen.
     const backgroundRead=new Set(['revision','load','live_status','monthly_followup','reception_dashboard',
-      'reception_list','reception_get','receptionist_live_status','receptionist_delivery_list',
+      'reception_list','reception_get','receptionist_live_status','receptionist_delivery_list','customer_profile_search','customer_master_search','vehicle_master_history',
       'accountant_dashboard','accountant_report','notification_receipts']).has(apiAction);
     const lost=(temporaryServerResponse=false)=>{
       if(temporaryServerResponse&&backgroundRead&&!locked&&verifiedActor===actor&&

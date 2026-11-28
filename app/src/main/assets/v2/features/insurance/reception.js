@@ -294,6 +294,70 @@
       '<p class="rc-form-hint">This contact role applies to this visit only. ' +
       'It does not transfer ownership or alter previous customers and invoices.</p>';
   }
+  // Selection copies only confirmed contact fields into a new intake. Durable
+  // identity linking is a separate reviewed operation, never implied by copying.
+  const selectedCustomerLinks=new WeakMap();
+  function selectedCustomerLink(form){
+    const selected=selectedCustomerLinks.get(form);
+    if(!selected||user()?.role!=="Manager"||selected.actor!==user()?.id||selected.token!==window.zukaitAuth?.getToken?.()||
+       selected.generation!==window.zukaitSessionPrivacy?.generation||window.zukaitSessionPrivacy?.locked||
+       !selected.canSelect()||!selected.confirmed.checked||
+       String(form.elements.namedItem('customer')?.value||'').trim()!==selected.name||
+       String(form.elements.namedItem('contact')?.value||'').trim()!==selected.mobile)return null;
+    return {customer_id:selected.id,expected_name:selected.name,expected_mobile:selected.mobile};
+  }
+  function bindCustomerProfileLookup(form,canSelect=()=>true){
+    const name=form.elements.namedItem('customer'),mobile=form.elements.namedItem('contact');
+    if(!name||!mobile)return;
+    const box=document.createElement('section');box.className='rc-box rc-customer-profile-lookup';
+    box.style.cssText='grid-column:1/-1;background:#edf7f2;border:1px solid #c2e2d2';
+    box.innerHTML='<h4>Customer Master</h4><label>Find existing customer<input type="search" class="rc-profile-query" placeholder="Name, mobile or Customer ID" autocomplete="off" maxlength="80"></label><button type="button" class="rc-profile-search">Search</button><p class="rc-profile-message" role="status">Optional: search confirmed customer profiles, or enter contact details manually.</p><div class="rc-profile-results"></div>';
+    name.closest('label').before(box);
+    const query=box.querySelector('.rc-profile-query'),button=box.querySelector('.rc-profile-search'),message=box.querySelector('.rc-profile-message'),results=box.querySelector('.rc-profile-results');
+    let seq=0;
+    const linkBox=document.createElement('label');linkBox.className='rc-check';linkBox.hidden=true;
+    const linkCheck=document.createElement('input');linkCheck.type='checkbox';linkBox.append(linkCheck,document.createTextNode('Confirm permanent Customer ID link for this visit (Manager only).'));box.append(linkBox);
+    const forget=()=>{selectedCustomerLinks.delete(form);linkCheck.checked=false;linkBox.hidden=true;};
+    for(const field of [name,mobile])field.addEventListener('input',forget);
+    const clear=()=>{seq++;forget();results.replaceChildren();message.textContent='Optional: search confirmed customer profiles, or enter contact details manually.';};
+    query.addEventListener('input',clear);
+    query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();button.click();}});
+    button.addEventListener('click',async()=>{
+      const q=query.value.trim(),ticket=++seq,actor=user()?.id,role=user()?.role,token=window.zukaitAuth?.getToken?.(),generation=window.zukaitSessionPrivacy?.generation;
+      const valid=()=>ticket===seq&&form.isConnected&&query.value.trim()===q&&actor===user()?.id&&role===user()?.role&&token===window.zukaitAuth?.getToken?.()&&generation===window.zukaitSessionPrivacy?.generation&&!window.zukaitSessionPrivacy?.locked;
+      results.replaceChildren();
+      if(!canSelect()){message.textContent='Clear the linked checklist before selecting a different contact. Original approved details must be retained.';return;}
+      if(!['Manager','Supervisor','Receptionist'].includes(role)||window.zukaitSessionPrivacy?.locked)return;
+      if(q.length<3||q.length>80){message.textContent='Enter at least three characters.';return;}
+      message.textContent='Searching confirmed profiles…';
+      try{
+        const response=await apiAction({action:'customer_profile_search',query:q,page:0});
+        if(!valid())return;
+        if(response.available!==true){message.textContent='Customer profiles are not available yet. Continue with manual intake.';return;}
+        const rows=Array.isArray(response.rows)?response.rows:[];
+        message.textContent=rows.length?(response.has_more?'Refine your search for more precise results.':'Choose the correct customer explicitly.'):'No confirmed profiles found. Manual intake remains available.';
+        for(const row of rows){
+          const entry=document.createElement('div');entry.className='rc-box';
+          const info=document.createElement('p');info.textContent=[row.display_name,row.mobile,row.id].filter(Boolean).join(' · ');
+          const pick=document.createElement('button');pick.type='button';pick.textContent='Use contact details';
+          pick.addEventListener('click',()=>{
+            if(!valid()||!canSelect()||name.readOnly||name.disabled||mobile.readOnly||mobile.disabled)return;
+            const n=String(row.display_name||''),m=String(row.mobile||'');
+            if(!n)return;
+            if((name.value&&name.value!==n||mobile.value&&mobile.value!==m)&&!window.confirm('Replace the contact details in this new intake only?'))return;
+            name.value=n;mobile.value=m;
+            for(const field of [name,mobile]){field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}
+            results.replaceChildren();message.textContent='Contact copied. Confirm it for this visit. No permanent Customer ID link or ownership change has been saved.';
+            if(role==='Manager'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(row.id||''))){
+              selectedCustomerLinks.set(form,{id:String(row.id),name:n.trim(),mobile:m.trim(),actor,token,generation,confirmed:linkCheck,canSelect});
+              linkBox.hidden=false;
+            }
+          });
+          entry.append(info,pick);results.append(entry);
+        }
+      }catch(_){if(valid())message.textContent='Customer profile search unavailable. Continue with manual intake.';}
+    });
+  }
   async function recordVisitCustomerRole(rcNo,role){
     if(!rcNo||!role)return true;
     try {
@@ -731,6 +795,7 @@
     window.zukaitVehicleAutocomplete?.attach?.(form);
     const validateDirectVin=bindDirectVinValidation(form);
     let linkedChecklist=null,linkedApprovalValid=false,linkedApprovalMode='';
+    bindCustomerProfileLookup(form,()=>!linkedChecklist);
     const searchInput=document.getElementById('rc-direct-checklist-search');
     const searchResults=document.getElementById('rc-direct-checklist-results');
     const linkedIdentityChanged=()=>{
@@ -911,7 +976,7 @@
             insurance_id:Number(f.get('insurance_id')),
             reference:String(f.get('claim')||'').trim(),approval_date:String(f.get('approval_date')||''),
             evidence:String(f.get('evidence')||'').trim(),approval_confirmed:f.has('approval_confirmed')
-          }: {})}, String(f.get('customer_role') || 'CUSTOMER'));
+          }: {})}, String(f.get('customer_role') || 'CUSTOMER'),selectedCustomerLink(form));
         if(out){
           const promise=String(f.get('promise_date')||'');
           if(promise&&window.zukaitReceptionDashboard?.savePromise){
@@ -1313,7 +1378,7 @@
     type.addEventListener("change", applyType);
     applyType();
     bindInspection(form);
-    if(!no)bindVehicleLookup(form);
+    if(!no){bindVehicleLookup(form);bindCustomerProfileLookup(form);}
     window.zukaitVehicleAutocomplete?.attach?.(form);
     // Track an in-memory form baseline. Never persist unsaved customer details
     // to localStorage or interfere with the existing server request journal.
@@ -1668,15 +1733,15 @@
       }catch(x){error(x)}
     };
   }
-  async function mutate(command, customerRole) {
+  async function mutate(command, customerRole, customerLink) {
     if (busy) return null;
     const key = retryKey();
     const encoded = JSON.stringify(command);
     let request = savedRequest(key);
-    if (request && (request.encoded !== encoded || (customerRole && request.customerRole !== customerRole)))
+    if (request && (request.encoded !== encoded || (customerRole && request.customerRole !== customerRole) || (customerLink && JSON.stringify(request.customerLink)!==JSON.stringify(customerLink))))
       throw Error("Confirm the saved Reception action before submitting a different change.");
     if (!request) {
-      request = { encoded, request_id: uid(), customerRole };
+      request = { encoded, request_id: uid(), customerRole, ...(customerLink?{customerLink}: {}) };
       // Persist before transport; storage failure must not send an unrecoverable write.
       localStorage.setItem(key, JSON.stringify(request));
       if (localStorage.getItem(key) !== JSON.stringify(request))
@@ -1687,7 +1752,7 @@
       let result = request.created;
       if (!result) {
         result = await call({ ...command, request_id: request.request_id });
-        if (request.customerRole) {
+        if (request.customerRole||request.customerLink) {
           request.created = { job_card: result.job_card, record: result.record?.rc_no ? { rc_no: result.record.rc_no } : undefined };
           localStorage.setItem(key, JSON.stringify(request));
         }
@@ -1702,6 +1767,14 @@
         } catch (error) {
           throw Error("Job Card saved. Retry the pending contact-role save. " + error.message);
         }
+      }
+      if(request.customerLink){
+        if(retryKey()!==key||user()?.role!=="Manager")throw Error("Intake saved. Manager must confirm the pending Customer ID link.");
+        const rcNo=result.record?.rc_no;
+        const source=rcNo?{source_kind:"RECEPTION",source_id:rcNo}:{source_kind:"DIRECT_JOB",source_id:result.job_card||command.job_card};
+        try{
+          await apiAction({action:"customer_confirm_visit",...source,...request.customerLink,request_id:request.request_id,reason:"Explicit Manager confirmation at Reception intake"});
+        }catch(e){throw Error("Intake saved. Customer ID linkage is not confirmed. Use Confirm Saved Action; do not create another intake. "+String(e.message||e));}
       }
       clearRequest(key, request);
       return result;
@@ -1765,6 +1838,7 @@
     try {
       if (!phase2Enabled && (current?.record?.job_type || f.get("job_type")) !== "INSURANCE")
         throw Error("Cash checklist saving requires the V305 backend. No data was sent.");
+      const customerLink=current?.record?null:selectedCustomerLink(e.target);
       const r = await mutate({
         operation: current ? "EDIT" : "CREATE",
         insurance_id: (current?.record.job_type || f.get("job_type")) === "INSURANCE" ? Number(f.get("insurance_id")) : null,
@@ -1777,9 +1851,9 @@
               ...(current.record.job_card ? {reason:String(f.get("reason") || "").trim()} : {}),
             }
           : {}),
-      });
+      },customerLink?String(f.get("customer_role")||"CUSTOMER"):undefined,customerLink);
       if (r) {
-        if(!current?.record)
+        if(!current?.record&&!customerLink)
           await recordVisitCustomerRole(r.record.rc_no,String(f.get('customer_role')||'CUSTOMER'));
         if (r.record.job_card) { try { await window.zukaitCloud?.pull?.(true); } catch (_) {} }
         await view(r.record.rc_no);

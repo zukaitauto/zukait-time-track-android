@@ -22,6 +22,12 @@ w.fetch=async(_url,args)=>{
    {vehicle_id:"qa-vehicle-two",make:"Nissan",model:"Patrol",identity_status:"PROVISIONAL",visits:1}
   ]};
  }
+ if(body.action==="vehicle_master_history"){
+  assert.equal(body.vehicle_id,"qa-vehicle-one");
+  const rows=body.section==="ownership"?[{customer_id:"qa-customer",customer_name:"QA Owner",valid_from:"2026-10-01",valid_until:null}]:
+   [{source_kind:body.section==="checklists"?"RECEPTION":"JOB_CARD",source_id:body.section==="checklists"?"RC0012":"JC120",job_type:"CASH",registration_display:"QA 123",recorded_at:"2026-11-25T08:00:00Z",visit_contact:"QA Visit Contact"}];
+  res={ok:true,available:true,vehicle:{vehicle_id:"qa-vehicle-one",make:"Toyota",model:"Camry",year:2024,identity_status:"VIN_VERIFIED"},rows,has_more:body.section==="repairs"&&body.page===0};
+ }
  if(body.action==="customer_master_search"){
   assert.equal(body.query,"QA Customer");assert.equal(body.source,"direct-jobs");assert.equal(body.page,0);
   res={ok:true,available:true,has_more:false,rows:[{customer:"QA Customer",mobile:"90000000",vehicle:"Toyota Camry 2024",registration:"QA 123",job_card:"JC120"}]};
@@ -69,6 +75,14 @@ for(const key of ["vehicle-master","customer-master"]){
   assert.match(result.textContent,/Camry/);assert.match(result.textContent,/Patrol/);
   assert.match(result.textContent,/VIN verified/);assert.match(result.textContent,/Identity not verified/);
   assert.equal(result.querySelectorAll("article").length,2,"A reused plate retains both physical candidates");
+  await click('[data-rdb="vehicle-history"][data-id="qa-vehicle-one"]');
+  assert.equal(commands.at(-1).section,"repairs");assert.match(w.document.querySelector("#rdb-history-results").textContent,/JC120/);
+  assert.doesNotMatch(w.document.querySelector("#rdb-history-summary").textContent,/Patrol/);
+  await click('[data-rdb="history-next"]');assert.equal(commands.at(-1).page,1);
+  await click('[data-rdb="history-tab"][data-tab="checklists"]');assert.equal(commands.at(-1).section,"checklists");assert.match(w.document.querySelector("#rdb-history-results").textContent,/RC0012/);
+  await click('[data-rdb="history-tab"][data-tab="registrations"]');assert.match(w.document.querySelector("#rdb-history-results").textContent,/QA 123/);
+  await click('[data-rdb="history-tab"][data-tab="ownership"]');assert.match(w.document.querySelector("#rdb-history-results").textContent,/QA Owner/);
+  await click('[data-rdb="history-back"]');assert.equal(commands.at(-1).action,"vehicle_master_candidates");assert.equal(w.document.querySelectorAll("#rdb-master-results article").length,2);
  }else{
   assert.equal(commands.at(-1).action,"customer_master_search");
   assert.equal(commands.at(-1).query,"QA Customer");

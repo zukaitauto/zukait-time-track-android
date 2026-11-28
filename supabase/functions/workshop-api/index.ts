@@ -60,6 +60,8 @@ function receptionistRequestAllowed(action: string, body: any) {
   if (action === "vehicle_lookup") return Object.keys(body).every(k => ["action","registration"].includes(k));
   if (action === "vehicle_master_candidates") return Object.keys(body).every(k => ["action","registration"].includes(k));
   if (action === "customer_master_search") return Object.keys(body).every(k => ["action","source","query","page"].includes(k));
+  if (action === "vehicle_master_history") return Object.keys(body).every(k => ["action","vehicle_id","section","page"].includes(k));
+  if (action === "customer_profile_search") return Object.keys(body).every(k => ["action","query","page"].includes(k));
   if (action === "vehicle_master_verify") return Object.keys(body).every(k => ["action","registration","vehicle_id","vin"].includes(k));
   if (action === "vehicle_master_direct_job_role") return Object.keys(body).every(k => ["action","request_id","customer_role"].includes(k));
   if (action === "vehicle_master_customer_role") return Object.keys(body).every(k => ["action","rc_no","customer_role"].includes(k));
@@ -1418,8 +1420,11 @@ Deno.serve(async (req: Request) => {
     // its server-side promise-date revision guards and permission checks remain unchanged.
     // Accountant leave changes are allowed only through the audited command handler;
     // generic workshop save and Manager operations remain forbidden for Accountant users.
-    // Deny customer-directory access before dispatch to other role-specific modules.
     if(action==="customer_master_search"&&!["Manager","Supervisor","Receptionist"].includes(String(user.role)))
+      return reply({ok:false,code:"reception_forbidden"},403);
+    if(action==="vehicle_master_history"&&!["Manager","Supervisor","Receptionist"].includes(String(user.role)))return reply({ok:false,code:"vehicle_history_forbidden"},403);
+    if(action==="customer_confirm_visit"&&user.role!=="Manager")return reply({ok:false,code:"customer_master_manager_required"},403);
+    if(action==="customer_profile_search"&&!["Manager","Supervisor","Receptionist"].includes(String(user.role)))
       return reply({ok:false,code:"reception_forbidden"},403);
     if (user.role === 'Accountant' || action.startsWith('accountant_')) {
       try {const result=await accountantApi(admin,user,body,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,Date.now(),{computeLiveStatus,coalesceContextReads:Deno.env.get('ZUKAIT_ACCOUNTANT_COALESCE_READS')==='true'||(Deno.env.get('SUPABASE_URL')?.replace(/\/$/,'')==='https://pjknotnjkufadqavcmii.supabase.co'&&Deno.env.get('ZUKAIT_ACCOUNTANT_COALESCE_READS')!=='false'),contextProject:Deno.env.get('SUPABASE_URL')||''});return reply(result.body,result.status);}
@@ -1496,6 +1501,52 @@ Deno.serve(async (req: Request) => {
       return reply({ok:true,available:true,verified:data===true});
     }
 
+    if (action === "customer_confirm_visit") {
+      if(user.role!=="Manager")return reply({ok:false,code:"customer_master_manager_required"},403);
+      const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+      if(Object.keys(body).some(k=>!["action","source_kind","source_id","customer_id","expected_name","expected_mobile","request_id","reason"].includes(k))||
+        !["RECEPTION","DIRECT_JOB"].includes(body.source_kind)||typeof body.source_id!=="string"||body.source_id.trim().length<1||body.source_id.length>80||
+        !uuid(body.customer_id)||!uuid(body.request_id)||typeof body.expected_name!=="string"||body.expected_name.trim().length<1||body.expected_name.length>200||
+        typeof body.expected_mobile!=="string"||body.expected_mobile.length>80||typeof body.reason!=="string"||body.reason.trim().length<1||body.reason.length>500)
+        return reply({ok:false,code:"customer_master_invalid_confirmation"},400);
+      const {data:cap,error:capError}=await admin.rpc("zukait_reception_command",{p_actor_id:String(user.id),p_command:{operation:"CAPABILITIES"}});
+      if(capError)throw capError;
+      if(!cap?.allowed||cap.manager!==true)return reply({ok:false,code:"customer_master_manager_required"},403);
+      const {data,error}=await admin.rpc("zukait_customer_confirm_visit",{p_actor:String(user.id),p_source_kind:body.source_kind,p_source_id:body.source_id,
+        p_expected_name:body.expected_name,p_expected_mobile:body.expected_mobile,p_customer_id:body.customer_id,p_request_id:body.request_id,p_reason:body.reason});
+      if(error){
+        if(error.code==="42883"||error.code==="PGRST202")return reply({ok:false,code:"customer_master_not_ready"},503);
+        const code=String(error.message||"").match(/customer_master_[a-z_]+/)?.[0];
+        if(code)return reply({ok:false,code},code==="customer_master_manager_required"?403:409);
+        throw error;
+      }
+      return reply(data,data?.ok===true?200:409);
+    }
+    if (action === "customer_profile_search") {
+      if (!["Manager","Supervisor","Receptionist"].includes(String(user.role))) return reply({ok:false,code:"reception_forbidden"},403);
+      if(Object.keys(body).some(k=>!["action","query","page"].includes(k))||typeof body.query!=="string"||
+         body.query.trim().length<3||body.query.length>80||!Number.isInteger(body.page)||body.page<0||body.page>100)
+        return reply({ok:false,code:"customer_master_invalid_search"},400);
+      const {data:cap,error:capError}=await admin.rpc("zukait_reception_command",{p_actor_id:String(user.id),p_command:{operation:"CAPABILITIES"}});
+      if(capError)throw capError;
+      if(!cap?.allowed)return reply({ok:false,code:"reception_forbidden"},403);
+      const {data,error}=await admin.rpc("zukait_customer_profile_search",{p_actor:String(user.id),p_query:body.query.trim(),p_page:body.page});
+      if(error){if(error.code==="42883"||error.code==="PGRST202")return reply({ok:true,available:false,rows:[]});throw error;}
+      return reply({ok:true,available:true,...data});
+    }
+    if(action==="vehicle_master_history"){
+      if(!["Manager","Supervisor","Receptionist"].includes(String(user.role))||(body.section==="ownership"&&user.role!=="Manager"))return reply({ok:false,code:"vehicle_history_forbidden"},403);
+      if(Object.keys(body).some(k=>!["action","vehicle_id","section","page"].includes(k))||
+        typeof body.vehicle_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.vehicle_id)||
+        !["visits","repairs","checklists","registrations","ownership"].includes(body.section)||!Number.isInteger(body.page)||body.page<0||body.page>100)
+        return reply({ok:false,code:"vehicle_history_invalid_filter"},400);
+      const {data:cap,error:capError}=await admin.rpc("zukait_reception_command",{p_actor_id:String(user.id),p_command:{operation:"CAPABILITIES"}});
+      if(capError)throw capError;
+      if(!cap?.allowed)return reply({ok:false,code:"vehicle_history_forbidden"},403);
+      const {data,error}=await admin.rpc("zukait_vehicle_master_history",{p_actor:String(user.id),p_vehicle:body.vehicle_id,p_section:body.section,p_page:body.page});
+      if(error){if(error.code==="42883"||error.code==="PGRST202")return reply({ok:true,available:false,rows:[]});throw error;}
+      return reply({ok:true,available:true,...data});
+    }
     if (action === "vehicle_master_candidates") {
       // Read-only vehicle candidates. Never expose old owners, claims or invoices.
       // The private Vehicle Master schema is an optional separately gated migration.
