@@ -9,15 +9,30 @@ const element=id=>{if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',t
 const state={jobs:[{no:'JC1',vehicle:'Toyota Camry',reg:'REG1',status:'Open'},{no:'JC2',vehicle:'Lexus',status:'Open'}],assign:[]};
 const m=C.addMaterial(state,{name:'Clear coat',unit:'Liter',category:'Consumable',department:'Painting'},{id:'M1',role:'Manager'});
 const b=C.addBrand(state,{name:'Brand'},{id:'M1',role:'Manager'});
-let token='token1',revision=0,lines=[],timeout=false,last=null,denied=false;
+let token='token1',revision=0,lines=[],timeout=false,last=null,denied=false,publishedAt=null,issuedAt=null;const prompts=[];const lifecycleReceipts=new Map();
 const ctx={state,navigator:{onLine:true},users:[],me:{id:'S1',role:'Supervisor'},ZukaitConsumables:C,console,
  ZUKAIT_STOCK_SUGGESTION_DRAFT_QA:true,
  zukaitAuth:{getToken:()=>token},
  localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key)},
  zukaitCloud:{async stockRequest(body){
    const request=JSON.parse(JSON.stringify(body));requests.push(request);
-   const draft=()=>({draftId:'primary:one',jobCard:body.jobCard,revision,lines});
+   const draft=()=>({draftId:'primary:one',jobCard:body.jobCard,revision,lines,publishedAt,issuedAt});
    if(body.operation==='SUGGESTION_GET')return {ok:true,draft:draft()};
+   if(body.operation==='SUGGESTION_PUBLISH'||body.operation==='SUGGESTION_RETURN'){
+     if(lifecycleReceipts.has(body.requestId))return lifecycleReceipts.get(body.requestId);
+     let result;
+     if(body.operation==='SUGGESTION_PUBLISH'){
+       assert.equal(body.data.expectedRevision,revision);revision++;publishedAt='2026-11-28T12:00:00Z';
+       result={ok:true,draft:draft()};
+     }else{
+       const l=lines.find(x=>x.reservationId===body.data.reservationId);assert.ok(l);
+       l.returnedQuantity+=body.data.quantity;l.remainingIssuedQuantity-=body.data.quantity;
+       result={ok:true,receipt:{jobCard:body.jobCard,reservationId:l.reservationId}};
+     }
+     lifecycleReceipts.set(body.requestId,result);
+     if(timeout){timeout=false;throw Error('connection lost after lifecycle commit');}
+     return result;
+   }
    if(denied)return {ok:false,code:'insufficient_stock'};
    if(last?.id===body.requestId)return {ok:true,draft:last.draft};
    if(body.data.expectedRevision!==revision)return {ok:false,code:'suggestion_revision_conflict'};
@@ -26,7 +41,7 @@ const ctx={state,navigator:{onLine:true},users:[],me:{id:'S1',role:'Supervisor'}
    return {ok:true,draft:draft()};
  }},
  document:{head:{appendChild(){}},createElement(){return {}},getElementById(id){return ['supervisorView','managerView'].includes(id)?null:element(id)},querySelectorAll(){return []}},
- alert:x=>alerts.push(x),prompt:()=>null,confirm:()=>true,setTimeout:fn=>fn(),render(){},save(){throw Error('Legacy save must not run in draft pilot')},closeModal(){},openModal(html){ctx.modal=html}};
+ alert:x=>alerts.push(x),prompt:()=>prompts.shift()??null,confirm:()=>true,setTimeout:fn=>fn(),render(){},save(){throw Error('Legacy save must not run in draft pilot')},closeModal(){},openModal(html){ctx.modal=html}};
 ctx.window=ctx;vm.createContext(ctx);
 vm.runInContext('let me=window.me; delete window.me;',ctx);
 vm.runInContext(fs.readFileSync('app/src/main/assets/consumables_stock_core.js','utf8'),ctx);
@@ -76,3 +91,43 @@ assert.equal(storage.size,0);
 assert.equal(state.consumables.issues.length,0);
 assert.equal(state.consumables.actuals.length,0);
 console.log('Supervisor draft UI: recover, retry exact payload, rejection, cancellation, legacy preservation PASS');
+
+ctx.ZUKAIT_STOCK_SUGGESTION_LIFECYCLE_QA=true;
+await open();
+fill({consMaterial:m.id,consBrand:b.id,consQty:'4'});ctx.consAddLine();
+assert.equal(element('consDraftPublishBtn').disabled,true,'cannot publish unsaved edits');
+await ctx.consSaveSuggestionDraft();
+assert.equal(revision,3);
+assert.equal(element('consDraftPublishBtn').disabled,false);
+timeout=true;
+await ctx.consPublishSuggestionDraft();
+assert.equal(revision,4);
+assert.equal(storage.size,1);
+const publishRequest=requests.at(-1);
+await open();
+assert.match(element('consDraftPublishBtn').textContent,/RETRY PUBLICATION/);
+await ctx.consPublishSuggestionDraft();
+assert.deepEqual(requests.filter(x=>x.operation==='SUGGESTION_PUBLISH').at(-1),publishRequest);
+assert.equal(revision,4);
+assert.equal(storage.size,0);
+assert.equal(element('consDraftPublishBtn').disabled,true);
+issuedAt='2026-11-28T12:05:00Z';
+lines=[{...lines[0],reservationId:'res-1',returnedQuantity:0,remainingIssuedQuantity:4}];
+revision++;
+await open();
+assert.match(element('consDraftReturnActions').innerHTML,/Remaining: 4/);
+prompts.push('1.5','Unused material');
+timeout=true;
+await ctx.consReturnSuggestionLine(0);
+assert.equal(lines[0].remainingIssuedQuantity,2.5);
+assert.equal(storage.size,1);
+const returnRequest=requests.at(-1);
+await open();
+assert.match(element('consDraftReturnActions').innerHTML,/RETRY RETURN/);
+await ctx.consRetrySuggestionLifecycle();
+assert.deepEqual(requests.filter(x=>x.operation==='SUGGESTION_RETURN').at(-1),returnRequest);
+assert.equal(lines[0].remainingIssuedQuantity,2.5);
+assert.equal(storage.size,0);
+assert.match(element('consDraftReturnActions').innerHTML,/Remaining: 2.5/);
+assert.equal(state.consumables.issues.length,0,'test return controls never write legacy state');
+console.log('Supervisor lifecycle UI: publish and return reconnect and exact replay PASS');
