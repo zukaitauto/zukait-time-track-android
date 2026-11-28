@@ -160,6 +160,34 @@ try {
   await assert.rejects(bridge({...issueRow,createdBy:'other'}),/REQUEST_ID_CONFLICT/);
   const finalState=(await db.query("select data from workshop_state where id='main'")).rows[0].data;
   assert.deepEqual(finalState,{...initialState,consumables:{...initialState.consumables,issues:[...initialState.consumables.issues,issueRow]}});
+  const returnId=result.stock.lines[0].reservationId;
+  const returnMaterial=async(request='return-1',quantity=1,reason='Unused material returned',session='s',reservation=returnId)=>
+    (await db.query('select public.zukait_stock_return_primary_issue($1,$2,$3,$4::uuid,$5,$6) result',
+      [session,request,'JC200',reservation,quantity,reason])).rows[0].result;
+  await assert.rejects(returnMaterial('wrong-owner',1,'Unused material returned','other'),/STOCK_FORBIDDEN/);
+  await assert.rejects(returnMaterial('wrong-reservation',1,'Unused material returned','s',first.lines[0].reservationId),/SUGGESTION_RESERVATION_CONFLICT/);
+  await assert.rejects(returnMaterial('too-many',4),/RETURN_EXCEEDS_ACTUAL/);
+  await assert.rejects(returnMaterial('bad-precision',0.00001),/INVALID_SUGGESTION_RETURN/);
+  await assert.rejects(returnMaterial('no-reason',1,''),/INVALID_SUGGESTION_RETURN/);
+  assert.deepEqual(await balance(),[8,0,40]);
+  const returned=await returnMaterial();
+  assert.equal(Number(returned.returnedQuantity),1);
+  assert.equal(Number(returned.remainingIssuedQuantity),2);
+  assert.equal(Number(returned.returnCredit),5);
+  assert.deepEqual(await balance(),[9,0,45]);
+  assert.deepEqual(await returnMaterial(),returned);
+  assert.deepEqual(await balance(),[9,0,45]);
+  await assert.rejects(returnMaterial('return-1',2),/REQUEST_ID_CONFLICT/);
+  await assert.rejects(returnMaterial('too-many-again',3),/RETURN_EXCEEDS_ACTUAL/);
+  const remaining=await returnMaterial('return-2',2,'Unused material verified by Manager','m');
+  assert.equal(Number(remaining.remainingIssuedQuantity),0);
+  assert.deepEqual(await balance(),[11,0,55]);
+  assert.deepEqual((await db.query("select data from workshop_state where id='main'")).rows[0].data,finalState);
+  const returnAudit=(await db.query("select action,actor_id,note,physical_delta from zukait_stock_movements where reservation_id=$1 and action='RETURN' order by id",[returnId])).rows;
+  assert.deepEqual(returnAudit.map(x=>[x.actor_id,x.note,Number(x.physical_delta)]),
+    [['s','Unused material returned',1],['m','Unused material verified by Manager',2]]);
+  await db.exec("update workshop_state set data=jsonb_set(data,'{consumables,actuals}','[{\"jobCard\":\"JC200\",\"locked\":true}]'::jsonb) where id='main'");
+  await assert.rejects(returnMaterial('after-actual',1),/SUGGESTION_ACTUAL_REVIEW_REQUIRED/);
   await db.exec("update staff_sessions set revoked_at=now() where token_hash='s'");
   await assert.rejects(publish('publish1',1),/STOCK_FORBIDDEN/);
   await assert.rejects(issue('issue1',2),/STOCK_FORBIDDEN/);
