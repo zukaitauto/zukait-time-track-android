@@ -633,6 +633,7 @@ window.openConsumablesAdditional=function(){
 // Isolated QA pilot only. Production keeps the existing material workflow
 // until publish/issue/actual usage are integrated with one authoritative commit.
 const consDraftPilot=()=>window.ZUKAIT_STOCK_SUGGESTION_DRAFT_QA===true;
+const consDraftLifecycle=()=>consDraftPilot()&&window.ZUKAIT_STOCK_SUGGESTION_LIFECYCLE_QA===true;
 const consDraftOwner=()=>JSON.stringify([String(me?.id||''),role()]);
 const consDraftToken=()=>String(window.zukaitAuth?.getToken?.()||'');
 const consDraftKey=(owner,job)=>'zukait-suggestion-receipt-v1:'+JSON.stringify([owner,job]);
@@ -645,6 +646,20 @@ function consDraftRefresh(){
  if(btn){btn.disabled=!d.jc||!d.loaded||d.busy||d.blocked||d.published||(!d.pending&&!d.changed);
   btn.textContent=d.pending?'RETRY EXACT SAVE':'SAVE DRAFT & RESERVE';}
  if(reload)reload.disabled=!d.jc||d.busy||!!d.pending;
+ if(consDraftLifecycle()){
+  const publish=document.getElementById('consDraftPublishBtn'),returns=document.getElementById('consDraftReturnActions');
+  const lifecyclePending=d.pending&&d.pending.operation&&d.pending.operation!=='SUGGESTION_SAVE';
+  if(btn&&lifecyclePending)btn.disabled=true;
+  if(publish){publish.disabled=!d.jc||!d.loaded||d.busy||d.blocked||
+    (lifecyclePending?d.pending.operation!=='SUGGESTION_PUBLISH':!!d.pending||d.changed||d.published||!d.revision||!d.lines.length);
+    publish.textContent=lifecyclePending&&d.pending.operation==='SUGGESTION_PUBLISH'?'RETRY PUBLICATION':'PUBLISH MATERIALS';}
+  if(returns){
+   returns.innerHTML=lifecyclePending&&d.pending.operation==='SUGGESTION_RETURN'?
+    '<button class="green" onclick="consRetrySuggestionLifecycle()" '+(d.busy?'disabled':'')+'>RETRY RETURN</button>':
+    d.issued&&!d.pending&&d.loaded&&!d.blocked?d.lines.map((l,i)=>l.reservationId&&l.remainingIssuedQuantity>0?
+      '<div class="notice"><b>'+esc(C().ensureState(state).materials.find(m=>m.id===l.materialId)?.name||l.materialId)+'</b> · '+esc(C().ensureState(state).brands.find(b=>b.id===l.brandId)?.name||l.brandId)+'<small> Issued: '+esc(l.quantity)+' · Returned: '+esc(l.returnedQuantity)+' · Remaining: '+esc(l.remainingIssuedQuantity)+'</small><button class="secondary" onclick="consReturnSuggestionLine('+i+')" '+(d.busy?'disabled':'')+'>RETURN MATERIAL</button></div>':'').join(''):'';
+  }
+ }
  return true;
 }
 function consDraftCanEdit(){return !consDraftPilot()||draft.type!=='issued'||
@@ -666,22 +681,27 @@ function consDraftReadPending(d){
  const raw=window.localStorage.getItem(consDraftKey(d.owner,d.jobNo));
  if(raw===null)return null;
  const p=JSON.parse(raw);
- if(p.owner!==d.owner||p.jobCard!==d.jobNo||typeof p.requestId!=='string'||!p.requestId||
-    !Number.isSafeInteger(p.data?.expectedRevision)||!Array.isArray(p.data?.lines))throw Error('Saved reservation receipt requires review');
+ const op=p.operation||'SUGGESTION_SAVE';
+ const valid=op==='SUGGESTION_SAVE'?Number.isSafeInteger(p.data?.expectedRevision)&&Array.isArray(p.data?.lines):
+  consDraftLifecycle()&&(op==='SUGGESTION_PUBLISH'?Number.isSafeInteger(p.data?.expectedRevision):
+    op==='SUGGESTION_RETURN'&&typeof p.data?.reservationId==='string'&&Number.isFinite(p.data?.quantity)&&typeof p.data?.reason==='string');
+ if(p.owner!==d.owner||p.jobCard!==d.jobNo||typeof p.requestId!=='string'||!p.requestId||!valid)throw Error('Saved reservation receipt requires review');
  return p;
 }
 function consDraftApply(d,remote){
  if(!remote||remote.jobCard!==d.jobNo||!Number.isSafeInteger(remote.revision)||!Array.isArray(remote.lines))
   throw Error('Server draft not confirmed');
- d.revision=remote.revision;d.published=!!(remote.publishedAt||remote.issuedAt);
- d.lines=remote.lines.map(l=>({materialId:l.materialId,brandId:l.brandId,quantity:Number(l.quantity)}));
+ d.revision=remote.revision;d.published=!!(remote.publishedAt||remote.issuedAt);d.issued=!!remote.issuedAt;
+ d.lines=remote.lines.map(l=>({materialId:l.materialId,brandId:l.brandId,quantity:Number(l.quantity),
+   reservationId:l.reservationId,returnedQuantity:Number(l.returnedQuantity||0),
+   remainingIssuedQuantity:Number(l.remainingIssuedQuantity||0)}));
  d.changed=false;d.loaded=true;
 }
 async function consDraftLoad(){
  const d=draft;if(!consDraftPilot()||d.type!=='issued'||!d.jc||d.busy)return;
  d.jobNo=String(d.jc.job.no).trim().toUpperCase();d.owner=consDraftOwner();d.token=consDraftToken();
  d.statusNode=document.getElementById('consDraftSaveStatus');if(!d.statusNode)return;
- d.loaded=false;d.blocked=false;d.published=false;d.busy=true;d.lines=[];d.pending=null;d.changed=false;
+ d.loaded=false;d.blocked=false;d.published=false;d.issued=false;d.busy=true;d.lines=[];d.pending=null;d.changed=false;
  consRenderRows();consDraftStatus(d,'Loading saved reservation…');consDraftRefresh();
  try{
   if(!d.token||!String(me?.id||''))throw Error('Sign in to load reservation');
@@ -689,8 +709,9 @@ async function consDraftLoad(){
   if(d.pending){
    // A prior timeout may have committed. Recover the exact saved request, not
    // a second draft with a new request ID or a newer server revision.
-   d.lines=d.pending.data.lines.map(l=>({...l}));d.loaded=true;
-   consDraftStatus(d,'Previous save unconfirmed. Retry the exact request to reconcile stock.');
+   if(!d.pending.operation||d.pending.operation==='SUGGESTION_SAVE')d.lines=d.pending.data.lines.map(l=>({...l}));
+   d.loaded=true;
+   consDraftStatus(d,'Previous request unconfirmed. Retry the exact request to reconcile stock.');
   }else{
    const result=await consPurchaseApi({operation:'SUGGESTION_GET',jobCard:d.jobNo});
    if(!consDraftCurrent(d))return;
@@ -708,6 +729,7 @@ window.consReloadSuggestionDraft=function(){
 };
 window.consSaveSuggestionDraft=async function(){
  const d=draft;if(!consDraftPilot()||!consDraftCurrent(d)||!d.jc||!d.loaded||d.busy||d.blocked||d.published||(!d.pending&&!d.changed))return;
+ if(d.pending?.operation&&d.pending.operation!=='SUGGESTION_SAVE')return;
  if(navigator.onLine===false){consDraftStatus(d,'Offline. No new reservation submitted.');return;}
  if(!d.pending&&!confirm(d.lines.length?'Save draft and reserve available stock now?':'Remove all saved draft reservations?'))return;
  let pending=d.pending,wasPending=!!pending;
@@ -742,6 +764,63 @@ window.consSaveSuggestionDraft=async function(){
  }catch(e){if(consDraftCurrent(d))consDraftStatus(d,'Unconfirmed save: '+String(e.message||e)+'. Retry exact save.');}
  finally{d.busy=false;if(consDraftCurrent(d)){consRenderRows();consDraftRefresh();}}
 };
+// Lifecycle requests share the same durable per-job journal as draft saves.
+// An uncertain publish or return cannot be replaced by another request.
+async function consDraftLifecycleSend(operation,data){
+ const d=draft;if(!consDraftLifecycle()||!consDraftCurrent(d)||!d.loaded||d.busy||d.blocked)return;
+ if(navigator.onLine===false){consDraftStatus(d,'Offline. No new transaction submitted.');return;}
+ let p=d.pending,wasPending=!!p;
+ if(p&&p.operation!==operation)return;
+ try{
+  if(!p){
+   p={owner:d.owner,jobCard:d.jobNo,operation,requestId:'suggestion-'+Date.now()+'-'+Math.random().toString(36).slice(2),data};
+   window.localStorage.setItem(consDraftKey(d.owner,d.jobNo),JSON.stringify(p));
+   if(consDraftReadPending(d)?.requestId!==p.requestId)throw Error('Cannot preserve retry receipt');
+   d.pending=p;
+  }
+ }catch(e){consDraftStatus(d,String(e.message||e)+'. Nothing submitted.');return;}
+ d.busy=true;consDraftRefresh();consDraftStatus(d,'Confirming '+operation+' with server…');
+ try{
+  const response=await consPurchaseApi({operation:p.operation,jobCard:p.jobCard,requestId:p.requestId,data:p.data});
+  if(!consDraftCurrent(d))return;
+  if(!response?.ok){
+   const code=response?.code||'stock_suggestion_unconfirmed';
+   const rejected=['stock_invalid_suggestion','stock_invalid_suggestion_return','invalid_suggestion_return','return_exceeds_actual','piece_whole_required','suggestion_actual_review_required','suggestion_revision_conflict','suggestion_draft_published','suggestion_job_unavailable','suggestion_legacy_review_required','suggestion_reservation_conflict','stock_forbidden','stock_suggestion_not_enabled','stock_write_not_enabled'];
+   if(!wasPending&&rejected.includes(code)){
+    window.localStorage.removeItem(consDraftKey(d.owner,d.jobNo));d.pending=null;
+    d.loaded=false;d.blocked=true;consDraftStatus(d,'Not saved: '+code+'. Reload saved materials.');return;
+   }
+   throw Error(code);
+  }
+  if(operation==='SUGGESTION_PUBLISH'){
+   if(!response.draft?.publishedAt)throw Error('Publication not confirmed');
+  }else if(!response.receipt||response.receipt.jobCard!==d.jobNo||response.receipt.reservationId!==p.data.reservationId)
+   throw Error('Return not confirmed');
+  window.localStorage.removeItem(consDraftKey(d.owner,d.jobNo));d.pending=null;
+  d.busy=false;await consDraftLoad();
+  if(consDraftCurrent(d)&&d.loaded&&!d.blocked)consDraftStatus(d,operation==='SUGGESTION_PUBLISH'?'Publication confirmed. Stock remains reserved until issue.':'Return confirmed. Stock balance updated.');
+ }catch(e){if(consDraftCurrent(d))consDraftStatus(d,'Unconfirmed transaction: '+String(e.message||e)+'. Retry exact request.');}
+ finally{d.busy=false;if(consDraftCurrent(d)){consRenderRows();consDraftRefresh();}}
+}
+window.consPublishSuggestionDraft=function(){
+ const d=draft;
+ if(d.pending?.operation==='SUGGESTION_PUBLISH')return consDraftLifecycleSend('SUGGESTION_PUBLISH');
+ if(!consDraftLifecycle()||d.pending||d.changed||d.published||!d.revision||!d.lines.length)return;
+ if(confirm('Publish this saved material list? Available stock will not be deducted again.'))return consDraftLifecycleSend('SUGGESTION_PUBLISH',{expectedRevision:d.revision});
+};
+window.consReturnSuggestionLine=function(i){
+ const d=draft,l=d.lines[i];
+ if(!consDraftLifecycle()||!consDraftCurrent(d)||d.pending||!d.loaded||d.blocked||d.busy||!d.issued||!l?.reservationId||!(l.remainingIssuedQuantity>0))return;
+ const raw=prompt('Quantity physically returned (maximum '+l.remainingIssuedQuantity+')');if(raw===null)return;
+ const quantity=Number(raw),ticks=Math.round(quantity*10000);
+ if(!Number.isSafeInteger(ticks)||ticks<=0||Math.abs(quantity*10000-ticks)>0.000001||quantity>l.remainingIssuedQuantity)return alert('Invalid return quantity');
+ const reason=prompt('Reason for returning unused material');if(reason===null)return;
+ if(reason.trim().length<5||reason.trim().length>240)return alert('Enter a return reason (5–240 characters).');
+ if(confirm('Confirm these materials physically returned to stock?'))return consDraftLifecycleSend('SUGGESTION_RETURN',{reservationId:l.reservationId,quantity,reason:reason.trim()});
+};
+window.consRetrySuggestionLifecycle=function(){
+ if(draft.pending?.operation==='SUGGESTION_RETURN')return consDraftLifecycleSend('SUGGESTION_RETURN');
+};
 window.openConsumablesEntry=function(type){
  if(!['Supervisor','Manager'].includes(role()))return;
  consCompactEntryStyle();
@@ -750,7 +829,7 @@ window.openConsumablesEntry=function(type){
  if(type==='additional')return openConsumablesAdditional();
  draft={type,jc:null,lines:[]};
  const pilot=type==='issued'&&consDraftPilot();
- const actions=pilot?'<div id="consDraftSaveStatus" class="notice" role="status">QA only — select an open Job Card. Publication and issuing not enabled.</div><div class="cons-entry-actions"><button id="consDraftReloadBtn" class="secondary" onclick="consReloadSuggestionDraft()" disabled>RELOAD SAVED</button><button id="consDraftSaveBtn" class="green" onclick="consSaveSuggestionDraft()" disabled>SAVE DRAFT & RESERVE</button></div>':'<div class="cons-entry-actions"><button class="secondary" onclick="openPaintingConsumables()">← BACK</button><button id="consFinishBtn" class="green" onclick="consFinishIssue()" disabled>FINISH</button></div>';
+ const actions=pilot?'<div id="consDraftSaveStatus" class="notice" role="status">QA only — select an open Job Card. Physical issuing is not enabled in this pilot.</div><div class="cons-entry-actions"><button id="consDraftReloadBtn" class="secondary" onclick="consReloadSuggestionDraft()" disabled>RELOAD SAVED</button><button id="consDraftSaveBtn" class="green" onclick="consSaveSuggestionDraft()" disabled>SAVE DRAFT & RESERVE</button></div>'+(consDraftLifecycle()?'<div class="cons-entry-actions"><button id="consDraftPublishBtn" class="blue" onclick="consPublishSuggestionDraft()" disabled>PUBLISH MATERIALS</button></div><div id="consDraftReturnActions"></div>':''):'<div class="cons-entry-actions"><button class="secondary" onclick="openPaintingConsumables()">← BACK</button><button id="consFinishBtn" class="green" onclick="consFinishIssue()" disabled>FINISH</button></div>';
  modal(names[type]||'Painting Consumables','<div class="cons-entry-shell">'+entryHeader(type)+lineEditor()+actions+'</div>');
 };
 window.consFindJC=function(type,showAll){
