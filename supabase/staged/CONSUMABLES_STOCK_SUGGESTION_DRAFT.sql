@@ -512,4 +512,97 @@ end
 $bridge$;
 revoke all on function public.zukait_stock_commit_primary_issue(text,text,text,integer,bigint,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.zukait_stock_commit_primary_issue(text,text,text,integer,bigint,jsonb,jsonb) to service_role;
+-- STAGED return boundary. A physically returned quantity reverses the original
+-- inventory cost lots, without rewriting the legacy issued list or actual costs.
+-- After Actual Materials exist, require a separate reconciliation workflow.
+create or replace function public.zukait_stock_return_primary_issue(
+  p_session_hash text,p_request_id text,p_job_card text,p_reservation_id uuid,
+  p_quantity numeric,p_reason text
+) returns jsonb
+language plpgsql security invoker set search_path=''
+as $return$
+declare
+  v_actor text; v_role text; v_job text:=upper(trim(coalesce(p_job_card,'')));
+  v_reason text:=trim(coalesce(p_reason,''));
+  v_key text; v_hash text; v_id text;
+  v_receipt public.zukait_stock_request_receipts%rowtype;
+  v_draft public.zukait_stock_suggestion_drafts%rowtype;
+  v_res public.zukait_stock_reservations%rowtype;
+  v_state jsonb; v_unit text; v_result jsonb;
+begin
+  select sc.user_id::text,sc.role into v_actor,v_role
+    from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+    where ss.token_hash=p_session_hash and ss.revoked_at is null
+      and sc.active=true and coalesce(sc.must_change,false)=false
+    for share of ss,sc;
+  if v_actor is null or v_role not in ('Manager','Supervisor') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+     or v_job='' or length(v_job)>36 or v_job='ID001'
+     or p_reservation_id is null or p_quantity is null
+     or p_quantity::text in ('NaN','Infinity','-Infinity')
+     or p_quantity<=0 or p_quantity>=100000000000000
+     or round(p_quantity,4)<>p_quantity or length(v_reason) not between 5 and 240 then
+    raise exception 'INVALID_SUGGESTION_RETURN' using errcode='22023';
+  end if;
+  v_key:='suggestion-return:'||p_request_id;
+  v_hash:=md5(jsonb_build_array(v_job,p_reservation_id,p_quantity,v_reason)::text);
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-stock:'||v_key,0));
+  select * into v_receipt from public.zukait_stock_request_receipts where request_id=v_key;
+  if found then
+    if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_RETURN'
+       or v_receipt.fingerprint<>v_hash then
+      raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';
+    end if;
+    return v_receipt.result;
+  end if;
+  select data into v_state from public.workshop_state where id='main' for share;
+  if not found or jsonb_typeof(v_state#>'{consumables,issues}') is distinct from 'array'
+     or jsonb_typeof(v_state#>'{consumables,actuals}') is distinct from 'array' then
+    raise exception 'SUGGESTION_JOB_UNAVAILABLE' using errcode='22023';
+  end if;
+  v_id:='primary:'||md5(v_job);
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-suggestion-draft:'||v_id,0));
+  select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=v_id for update;
+  if not found or v_draft.job_card<>v_job or (v_draft.owner_id<>v_actor and v_role<>'Manager') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if v_draft.issued_at is null or not exists(
+    select 1 from jsonb_array_elements(v_state#>'{consumables,issues}') i
+    where i->>'id'='stock-issued:'||md5(v_job) and i->>'jobCard'=v_job
+      and i->>'department'='Painting' and i->>'type'='issued'
+      and i->'locked'='true'::jsonb and coalesce(i->>'voided','false')='false'
+  ) then raise exception 'SUGGESTION_RESERVATION_CONFLICT' using errcode='23505'; end if;
+  if exists(select 1 from jsonb_array_elements(v_state#>'{consumables,actuals}') a
+    where upper(trim(coalesce(a->>'jobCard','')))=v_job and coalesce(a->>'voided','false')='false')
+    then raise exception 'SUGGESTION_ACTUAL_REVIEW_REQUIRED' using errcode='23505'; end if;
+  select r.* into v_res from public.zukait_stock_suggestion_draft_lines l
+    join public.zukait_stock_reservations r on r.id=l.reservation_id
+    where l.draft_id=v_id and l.reservation_id=p_reservation_id
+      and r.job_card=v_job and r.material_id=l.material_id and r.brand_id=l.brand_id
+    for update of r;
+  if not found or v_res.status<>'finalised' then
+    raise exception 'SUGGESTION_RESERVATION_CONFLICT' using errcode='23505';
+  end if;
+  select unit into v_unit from public.zukait_stock_balances
+    where material_id=v_res.material_id and brand_id=v_res.brand_id;
+  if v_unit='Piece' and trunc(p_quantity)<>p_quantity then
+    raise exception 'PIECE_WHOLE_REQUIRED' using errcode='22023';
+  end if;
+  if p_quantity>v_res.actual_qty-v_res.returned_qty then
+    raise exception 'RETURN_EXCEEDS_ACTUAL' using errcode='22023';
+  end if;
+  v_result:=public.zukait_stock_command(p_session_hash,'suggestion-return-line:'||md5(v_key),'RETURN',
+    jsonb_build_object('reservationId',p_reservation_id,'quantity',p_quantity,'reason',v_reason));
+  select * into v_res from public.zukait_stock_reservations where id=p_reservation_id;
+  v_result:=v_result||jsonb_build_object('jobCard',v_job,'returnedQuantity',v_res.returned_qty,
+    'remainingIssuedQuantity',v_res.actual_qty-v_res.returned_qty,'returnCredit',v_res.return_credit);
+  insert into public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
+    values(v_key,v_actor,'SUGGESTION_RETURN',v_hash,v_result);
+  return v_result;
+end
+$return$;
+revoke all on function public.zukait_stock_return_primary_issue(text,text,text,uuid,numeric,text) from public,anon,authenticated;
+grant execute on function public.zukait_stock_return_primary_issue(text,text,text,uuid,numeric,text) to service_role;
 commit;
