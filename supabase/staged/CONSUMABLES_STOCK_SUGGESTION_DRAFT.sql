@@ -625,4 +625,40 @@ end
 $return$;
 revoke all on function public.zukait_stock_return_primary_issue(text,text,text,uuid,numeric,text) from public,anon,authenticated;
 grant execute on function public.zukait_stock_return_primary_issue(text,text,text,uuid,numeric,text) to service_role;
+-- Scoped receipt recovery for the server issue API. Generated issue timestamps
+-- and live projections may change on retries; never regenerate a posted issue.
+create or replace function public.zukait_stock_primary_issue_receipt(
+  p_session_hash text,p_request_id text,p_job_card text,p_expected_revision integer,
+  p_colour_code text,p_main_painter_id text
+) returns jsonb
+language plpgsql security invoker set search_path=''
+as $receipt$
+declare
+  v_actor text; v_role text; v_key text;
+  v_receipt public.zukait_stock_request_receipts%rowtype;
+begin
+  select sc.user_id::text,sc.role into v_actor,v_role
+    from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+    where ss.token_hash=p_session_hash and ss.revoked_at is null
+      and sc.active=true and coalesce(sc.must_change,false)=false;
+  if v_actor is null or v_role not in ('Manager','Supervisor') then
+    raise exception 'STOCK_FORBIDDEN' using errcode='42501';
+  end if;
+  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$'
+     or p_expected_revision is null or p_expected_revision<1 or p_expected_revision>=2147483647
+     then raise exception 'INVALID_SUGGESTION_ISSUE' using errcode='22023'; end if;
+  v_key:='suggestion-bridge:'||p_request_id;
+  select * into v_receipt from public.zukait_stock_request_receipts where request_id=v_key;
+  if not found then return null; end if;
+  if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_ISSUE_BRIDGE'
+     or v_receipt.result#>>'{issue,jobCard}' is distinct from upper(trim(coalesce(p_job_card,'')))
+     or (v_receipt.result#>>'{stock,revision}')::integer is distinct from p_expected_revision+1
+     or coalesce(v_receipt.result#>>'{issue,colourCode}','') is distinct from coalesce(p_colour_code,'')
+     or coalesce(v_receipt.result#>>'{issue,mainPainterId}','') is distinct from coalesce(p_main_painter_id,'')
+     then raise exception 'REQUEST_ID_CONFLICT' using errcode='23505'; end if;
+  return v_receipt.result;
+end
+$receipt$;
+revoke all on function public.zukait_stock_primary_issue_receipt(text,text,text,integer,text,text) from public,anon,authenticated;
+grant execute on function public.zukait_stock_primary_issue_receipt(text,text,text,integer,text,text) to service_role;
 commit;
