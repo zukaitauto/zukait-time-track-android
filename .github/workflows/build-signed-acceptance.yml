@@ -17,6 +17,10 @@ on:
       - tests/paint-*.mjs
       - app/src/main/assets/paint_module.js
       - app/src/main/assets/offline_test.html
+      - app/src/main/assets/technician_workload.js
+      - app/src/main/assets/v2/features/spare-parts/**
+      - tests/technician-workload.mjs
+      - tests/parts-status-confirmation.mjs
       - app/src/main/assets/time_management*
       - app/src/main/assets/session_privacy.js
       - app/src/main/assets/cloud_sync.js
