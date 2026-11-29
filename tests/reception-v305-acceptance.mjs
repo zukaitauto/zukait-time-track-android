@@ -25,7 +25,7 @@ else if (request.remainingAcceptanceDeferral) {
 } else if (required.some(key=>actual.checks[key]?.passed!==true)) {
  assert.throws(()=>validate(request,actual),'Incomplete evidence must not validate under another release scope');
 } else assert.equal(validate(request,actual),true);
-const good={...request,v427AcceptanceDeferral:undefined,v426AcceptanceDeferral:undefined,v425AcceptanceDeferral:undefined,v424AcceptanceDeferral:undefined,v423AcceptanceDeferral:undefined,v422AcceptanceDeferral:undefined,v421AcceptanceDeferral:undefined,remainingAcceptanceDeferral:undefined,physicalDeviceDeferral:undefined,backupRestoreDeferral:undefined,ownerBackupRestoreWaiver:undefined,ownerBrowserBuildWaiver:undefined,approvedForStaff:true,sourceCommit:'a'.repeat(40),approvedAt:'2026-10-10T06:00:00Z',publishNonce:'fixture-only-nonce',signedAcceptanceRun:12345};
+const good={...request,v428AcceptanceDeferral:undefined,v427AcceptanceDeferral:undefined,v426AcceptanceDeferral:undefined,v425AcceptanceDeferral:undefined,v424AcceptanceDeferral:undefined,v423AcceptanceDeferral:undefined,v422AcceptanceDeferral:undefined,v421AcceptanceDeferral:undefined,remainingAcceptanceDeferral:undefined,physicalDeviceDeferral:undefined,backupRestoreDeferral:undefined,ownerBackupRestoreWaiver:undefined,ownerBrowserBuildWaiver:undefined,approvedForStaff:true,sourceCommit:'a'.repeat(40),approvedAt:'2026-10-10T06:00:00Z',publishNonce:'fixture-only-nonce',signedAcceptanceRun:12345};
 const complete={...actual,versionName:good.versionName,versionCode:good.versionCode,sourceCommit:good.sourceCommit,checks:Object.fromEntries(required.map(k=>[k,{passed:true,evidence:'docs/QA-'+k+'.md',verifiedBy:'QA Reviewer',verifiedAt:'2026-10-10T05:00:00Z'}]))};
 assert.equal(validate(good,complete),true,'Synthetic complete attestation must validate');
 for(const key of required) {
@@ -221,4 +221,11 @@ if(request.versionName==='V427'&&request.v427AcceptanceDeferral){
  }
  const badWaiver=structuredClone(request);badWaiver.v427AcceptanceDeferral.instruction='publish';assert.throws(()=>validate(badWaiver,actual));
  console.log('PASS: V427 owner deferral is exact-source, signed-artifact, production-readback and Stock-exclusion bound; no deferred check becomes a pass.');
+}
+
+if(request.v428AcceptanceDeferral){
+ assert.equal(validate(request,actual),true);
+ assert.throws(()=>validate({...request,v428AcceptanceDeferral:undefined},actual));
+ for(const key of required){const fake=structuredClone(actual);fake.checks[key].passed=true;assert.throws(()=>validate(request,fake),/must remain not passed/);}
+ for(const [key,value] of Object.entries({sourceCommit:'b'.repeat(40),signedAcceptanceRun:1,productionBackendChanges:true,phase2ActivationApproved:true,ownerPublicationRequested:false})){assert.throws(()=>validate({...request,[key]:value},{...actual,[key]:value}));}
 }

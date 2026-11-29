@@ -1,20 +1,19 @@
 {
-  "versionName": "V427",
-  "versionCode": 390,
-  "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
+  "versionName": "V428",
+  "versionCode": 391,
+  "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
   "checks": {
     "client_https_restart": {
       "passed": false,
-      "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-      "evidence": "Exact-source Reception run 46240146845 passed Chromium/WebKit browser tests, slow acknowledgement recovery and isolated transport self-tests. Actual client restart with real HTTPS fault/recovery has not been independently demonstrated.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "Not independently performed for V428; explicitly deferred by owner. Exact-source automated verification is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
-      "priorStatus": "PARTIAL_AUTOMATED_BROWSER_RECOVERY_VERIFIED",
       "ownerWaiver": {
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
+        "versionName": "V428",
+        "versionCode": 391,
+        "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+        "signedAcceptanceRun": 46248217371,
         "checks": [
           "client_https_restart",
           "physical_android",
@@ -24,25 +23,23 @@
           "pc_site_reconciled",
           "production_backend_smoke"
         ],
-        "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-        "recordedDate": "2026-11-29",
-        "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
+        "instruction": "Defer and publish",
+        "recordedDate": "2026-11-29"
       }
     },
     "physical_android": {
       "passed": false,
-      "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-      "evidence": "Owner stated physical testing will be performed after publication. Signed candidate 46240146842 / artifact 15300969790 exists; physical Android acceptance was not performed.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "Not independently performed for V428; explicitly deferred by owner. Exact-source automated verification is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
-      "priorStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "ownerWaiver": {
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
+        "versionName": "V428",
+        "versionCode": 391,
+        "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+        "signedAcceptanceRun": 46248217371,
         "checks": [
           "client_https_restart",
           "physical_android",
@@ -52,25 +49,23 @@
           "pc_site_reconciled",
           "production_backend_smoke"
         ],
-        "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-        "recordedDate": "2026-11-29",
-        "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
+        "instruction": "Defer and publish",
+        "recordedDate": "2026-11-29"
       }
     },
     "physical_safari": {
       "passed": false,
-      "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-      "evidence": "Manual device testing recorded as deferred. Automated WebKit acceptance in Reception run 46240146845 is not physical Safari acceptance.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "Not independently performed for V428; explicitly deferred by owner. Exact-source automated verification is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
-      "priorStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "ownerWaiver": {
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
+        "versionName": "V428",
+        "versionCode": 391,
+        "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+        "signedAcceptanceRun": 46248217371,
         "checks": [
           "client_https_restart",
           "physical_android",
@@ -80,25 +75,23 @@
           "pc_site_reconciled",
           "production_backend_smoke"
         ],
-        "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-        "recordedDate": "2026-11-29",
-        "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
+        "instruction": "Defer and publish",
+        "recordedDate": "2026-11-29"
       }
     },
     "full_data_preservation": {
       "passed": false,
-      "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-      "evidence": "docs/performance/V427_FULL_EDIT_TIMEOUT_VERIFICATION.md; QA rollback-only role saves preserved prior audit and unrelated state, 11 helper regressions passed, production SQL deployment revision 18262 unchanged. Manager live save JC 12176 revision 18265 reconciled VIW on 2026-11-29. Complete all-module production data-preservation reconciliation not performed.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "Not independently performed for V428; explicitly deferred by owner. Exact-source automated verification is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
-      "priorStatus": "PARTIAL_QA_AND_PRODUCTION_READBACK_VERIFIED",
       "ownerWaiver": {
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
+        "versionName": "V428",
+        "versionCode": 391,
+        "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+        "signedAcceptanceRun": 46248217371,
         "checks": [
           "client_https_restart",
           "physical_android",
@@ -108,40 +101,23 @@
           "pc_site_reconciled",
           "production_backend_smoke"
         ],
-        "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-        "recordedDate": "2026-11-29",
-        "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
+        "instruction": "Defer and publish",
+        "recordedDate": "2026-11-29"
       }
     },
     "fresh_backup_restored": {
       "passed": false,
-      "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-      "evidence": "docs/INSURANCE_V305_PRODUCTION_BACKUP_READINESS.md requires a fresh encrypted complete production export, hash, and isolated restore with preservation verification. No fresh restore evidence supplied for V427; existing production or populated QA must not be overwritten. Owner explicitly requested deferral on 2026-11-29; no restore was performed.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "Not independently performed for V428; explicitly deferred by owner. Exact-source automated verification is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
-      "ownerRequestedDeferral": {
-        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
-        "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish",
-        "recordedDate": "2026-11-29",
-        "scope": [
-          "fresh_backup_restored",
-          "time_management_timeout_investigation"
-        ],
-        "risk": "Fresh production recovery point and isolated restore not verified; Time Management timeout observed at 07:49:37 UTC remains unresolved. No existing data/history deletion or Stock activation authorized."
-      },
-      "priorStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "ownerWaiver": {
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
+        "versionName": "V428",
+        "versionCode": 391,
+        "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+        "signedAcceptanceRun": 46248217371,
         "checks": [
           "client_https_restart",
           "physical_android",
@@ -151,25 +127,23 @@
           "pc_site_reconciled",
           "production_backend_smoke"
         ],
-        "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-        "recordedDate": "2026-11-29",
-        "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
+        "instruction": "Defer and publish",
+        "recordedDate": "2026-11-29"
       }
     },
     "pc_site_reconciled": {
       "passed": false,
-      "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-      "evidence": "Exact signed build 46240146842 passed APK/web Reception asset parity and production asset validation; deployed PC website remains V426. Exact V427 HTTPS PC site reconciliation has not been independently completed.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "Not independently performed for V428; explicitly deferred by owner. Exact-source automated verification is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
-      "priorStatus": "PARTIAL_SIGNED_CANDIDATE_ASSET_PARITY_VERIFIED",
       "ownerWaiver": {
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
+        "versionName": "V428",
+        "versionCode": 391,
+        "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+        "signedAcceptanceRun": 46248217371,
         "checks": [
           "client_https_restart",
           "physical_android",
@@ -179,25 +153,23 @@
           "pc_site_reconciled",
           "production_backend_smoke"
         ],
-        "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-        "recordedDate": "2026-11-29",
-        "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
+        "instruction": "Defer and publish",
+        "recordedDate": "2026-11-29"
       }
     },
     "production_backend_smoke": {
       "passed": false,
-      "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-      "evidence": "workshop-api v162 runtime readback 62/62 files matched; final candidate has no changes to Edge runtime from e6b1d572c56440b33be503190b8065c43bc70bd4. Service-only SQL permissions verified; shared audit helpers deployed and matched QA. Production Manager JC 12176 saved and linked Reception location both VIW; Manager/Supervisor/Reception sessions observed. Full authenticated cross-role production acceptance not independently performed.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "Not independently performed for V428; explicitly deferred by owner. Exact-source automated verification is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
-      "priorStatus": "PARTIAL_PRODUCTION_MANAGER_SAVE_AND_ROLE_SESSIONS_VERIFIED",
       "ownerWaiver": {
-        "versionName": "V427",
-        "versionCode": 390,
-        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-        "signedAcceptanceRun": 46240146842,
+        "versionName": "V428",
+        "versionCode": 391,
+        "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+        "signedAcceptanceRun": 46248217371,
         "checks": [
           "client_https_restart",
           "physical_android",
@@ -207,37 +179,11 @@
           "pc_site_reconciled",
           "production_backend_smoke"
         ],
-        "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-        "recordedDate": "2026-11-29",
-        "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
+        "instruction": "Defer and publish",
+        "recordedDate": "2026-11-29"
       }
     }
-  },
-  "candidateEvidence": {
-    "signedAcceptanceRun": 46240146842,
-    "receptionVerificationRun": 46240146845,
-    "automatedChecksPassed": 8,
-    "signedArtifactId": 15300969790,
-    "publicationRef": "release/v427-approved-source",
-    "publicationRefSha": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-    "releaseHeld": false,
-    "ownerRequestedDeferrals": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "versionName": "V427",
-      "versionCode": 390,
-      "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-      "signedAcceptanceRun": 46240146842,
-      "authorizedBy": "Owner in this conversation",
-      "instruction": "differ that and publish",
-      "recordedDate": "2026-11-29",
-      "scope": [
-        "fresh_backup_restored",
-        "time_management_timeout_investigation"
-      ],
-      "risk": "Fresh production recovery point and isolated restore not verified; Time Management timeout observed at 07:49:37 UTC remains unresolved. No existing data/history deletion or Stock activation authorized."
-    },
-    "manualAcceptanceDeferredByOwner": true
   }
 }

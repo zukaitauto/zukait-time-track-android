@@ -2,27 +2,56 @@
   "versionName": "V428",
   "versionCode": 391,
   "releaseScope": "standard",
-  "approvedForStaff": false,
-  "ownerPublicationRequested": false,
-  "ownerRequestedImmediateRelease": false,
-  "ownerRequestedProceed": false,
+  "approvedForStaff": true,
+  "ownerPublicationRequested": true,
+  "ownerRequestedImmediateRelease": true,
+  "ownerRequestedProceed": true,
   "releaseHeldByOwner": false,
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "NOT_RUN",
-  "freshProductionBackupRestoreStatus": "NOT_RUN",
-  "productionAuthenticatedAcceptance": "NOT_RUN",
-  "reason": "V428 dashboard-only candidate: ID001 blue, approved leave grey, existing monthly follow-up directly below Job Card Search. Vehicle Master enhancements postponed. Await exact-source automated and signed acceptance evidence; no publication approval yet. Re-run the complete candidate verification suite after the Stock safety workflow correction; publication remains disabled until evidence is verified.",
+  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "reason": "Owner-authorized dashboard-only V428 release. All eight exact-source automated checks passed. Manual acceptance and fresh restore explicitly deferred; no database or backend deployment.",
   "previousPublishedRelease": {
     "versionName": "V427",
     "versionCode": 390,
     "releaseTag": "release-V427-architecture-v2",
     "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e"
   },
-  "sourceCommit": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null,
-  "approvedAt": null,
-  "publishNonce": null
+  "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+  "signedAcceptanceRun": 46248217371,
+  "verificationRun": 46248217474,
+  "approvedAt": "2026-11-29T09:59:23.655Z",
+  "publishNonce": "v428-owner-deferral-de7e5f65",
+  "receptionVerificationRun": 46248217369,
+  "accountantVerificationRun": 46248217420,
+  "v428AcceptanceDeferral": {
+    "versionName": "V428",
+    "versionCode": 391,
+    "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+    "signedAcceptanceRun": 46248217371,
+    "checks": [
+      "client_https_restart",
+      "physical_android",
+      "physical_safari",
+      "full_data_preservation",
+      "fresh_backup_restored",
+      "pc_site_reconciled",
+      "production_backend_smoke"
+    ],
+    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+    "authorizedBy": "Owner in this conversation",
+    "instruction": "Defer and publish",
+    "recordedDate": "2026-11-29"
+  },
+  "releasePreparation": {
+    "verifiedCandidate": {
+      "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47",
+      "automatedChecksPassed": 8,
+      "signedArtifactId": 15304299745,
+      "signedArtifactDigest": "sha256:d0bfdfae815206847d5cc866ecae5e785a2117669d4938362b884ecf38d5c782"
+    }
+  }
 }
