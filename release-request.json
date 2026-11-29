@@ -13,17 +13,17 @@
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
-  "reason": "Owner publication request retained; technical staff approval held until exact signed acceptance candidate and required release evidence are verified. Stock reservation remains excluded. Production backend and Manager save verified.",
+  "reason": "V427 signed candidate and all eight exact-source automated checks passed. Owner publication authorization recorded. Technical staff approval remains held until independent acceptance gates are resolved; stock reservation excluded.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
     "releaseTag": "release-V426-architecture-v2",
     "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8"
   },
-  "sourceCommit": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null,
-  "receptionVerificationRun": null,
+  "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
+  "signedAcceptanceRun": 46240146842,
+  "verificationRun": 46240146872,
+  "receptionVerificationRun": 46240146845,
   "approvedAt": null,
   "publishNonce": null,
   "releasePreparation": {
@@ -47,11 +47,18 @@
       "excludedFromV427": true
     },
     "verifiedCandidate": {
-      "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
-      "signedAcceptanceRun": 46233789848,
-      "receptionVerificationRun": 46233789885,
-      "verificationRun": 46233789969,
-      "automatedChecksPassed": 9
+      "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
+      "signedAcceptanceRun": 46240146842,
+      "verificationRun": 46240146872,
+      "receptionVerificationRun": 46240146845,
+      "automatedChecksPassed": 8,
+      "stockSafetyRun": 46240146852,
+      "connectionSafetyRun": 46240146835,
+      "androidBuildRun": 46240146869,
+      "mechanicalAccountingContractsRun": 46240146844,
+      "accountantVerificationRun": 46240146871,
+      "signedArtifactId": 15300969790,
+      "signedArtifactDigest": "sha256:16446310cf4971d3575af274336af0ed052f9b8da5bda02331358970088ebf69"
     },
     "manualDeviceTesting": "DEFERRED_BY_OWNER_NOT_PERFORMED",
     "productionBackendVerification": {
@@ -100,11 +107,13 @@
     },
     "publicationPreflight": {
       "ownerStaffApprovalRecorded": true,
-      "exactSourceSignedBuildPending": true,
+      "exactSourceSignedBuildPending": false,
       "independentAcceptanceGateStillPending": true,
       "technicalApprovalPending": true,
       "failedBuildCause": "Approved flag with no exact signed candidate; outdated Stock guard expected undeployed backend",
-      "stockGuardCorrected": true
+      "stockGuardCorrected": true,
+      "exactSourceSignedBuildVerified": true,
+      "namedPublicationRefNeedsUpdate": true
     },
     "fullEditTimeoutCorrection": {
       "pullRequest": 173,
