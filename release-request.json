@@ -12,7 +12,7 @@
   "phase2ActivationApproved": false,
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
-  "productionAuthenticatedAcceptance": "PENDING",
+  "productionAuthenticatedAcceptance": "LIVE_ROLE_SESSION_SMOKE_VERIFIED_FULL_WORKFLOW_PENDING",
   "reason": "Owner explicitly approved staff publication of verified V427 excluding deferred stock reservation. Workshop API v162 exact source readback verified. Independent acceptance requirements remain outstanding and have not been marked passed.",
   "previousPublishedRelease": {
     "versionName": "V426",
@@ -80,8 +80,23 @@
         "status": "PRESERVED_EXISTING_PRODUCTION_POLICY",
         "reason": "Six active Employee accounts require password change. Separate authentication-policy reconciliation is required; changing login behavior was not necessary for V427 Job Card fixes."
       },
-      "authenticatedProductionAcceptance": "NOT_RUN",
-      "freshBackupRestore": "NOT_VERIFIED"
+      "authenticatedProductionAcceptance": "LIVE_ROLE_SESSION_SMOKE_VERIFIED_FULL_WORKFLOW_PENDING",
+      "freshBackupRestore": "NOT_VERIFIED",
+      "liveRoleSessionSmoke": {
+        "checkedAt": "2026-11-29T07:09:22.528291Z",
+        "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
+        "managerAccountsSeen": 1,
+        "supervisorAccountsSeen": 2,
+        "receptionistAccountsSeen": 1,
+        "successfulWorkshopApiPostRequests": 493,
+        "successfulStaffAuthPostRequests": 9,
+        "observed5xx": 0,
+        "workshop401": 6,
+        "staffAuth403": 2,
+        "ownerReportedManagerSignIn": true,
+        "fullEditSaveAndCrossRoleDenial": "NOT_INDEPENDENTLY_VERIFIED",
+        "scope": "Aggregate live session and HTTP activity since deployment; no per-route or browser session access; no production Job Card changed."
+      }
     },
     "publicationPreflight": {
       "runtimeSourceDrift": false,
