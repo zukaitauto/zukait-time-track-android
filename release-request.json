@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "NOT_RUN",
   "freshProductionBackupRestoreStatus": "NOT_RUN",
   "productionAuthenticatedAcceptance": "NOT_RUN",
-  "reason": "V429 technician roster correction: ID001 CSS digits, duty-aware status palette and JC, ID001, idle, leave priority with stable ordering. Await exact-source verification.",
+  "reason": "V429 technician roster correction: ID001 CSS digits, duty-aware status palette and JC, ID001, idle, leave priority with stable ordering. Await exact-source verification. Trigger all applicable candidate checks after synchronizing Android and web metadata; standalone publication remains disabled.",
   "previousPublishedRelease": {
     "versionName": "V428",
     "versionCode": 391,
