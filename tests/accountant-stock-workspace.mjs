@@ -47,7 +47,7 @@ await click('opening');
 assert.equal(d.querySelector('#as-number'),null);
 assert.equal(d.querySelector('#as-supplier'),null);
 const os=d.querySelector('#as-search');os.value='Primer';os.dispatchEvent(new w.Event('input',{bubbles:true}));await click('opening-pair:0');d.querySelector('#as-qty').value='2';d.querySelector('#as-price').value='3';d.querySelector('#as-count').checked=true;d.querySelector('#as-reason').value='Physical count verified';
-await click('save-opening');assert.match(d.body.textContent,/Unconfirmed/);assert.equal(panel.blocked(),true);
+await click('save-opening');assert.equal(d.querySelector('#as-qty').value,'2');assert.equal(d.querySelector('#as-price').value,'3');assert.match(d.body.textContent,/Unconfirmed/);assert.equal(panel.blocked(),true);
 const before=calls.at(-1);assert.equal(before.command,'OPENING');assert.equal(before.data.quantity,2);
 retryRejected=true;await click('retry');assert.deepEqual(calls.at(-1),before);assert.match(d.body.textContent,/Unconfirmed/);assert.equal(w.localStorage.length,1,'A later rejection must not discard an uncertain original receipt');
  panel.reset();user={id:'A2',role:'Accountant'};await panel.open();assert.equal(d.querySelector('[data-as="retry"]'),null);panel.reset();user={id:'A1',role:'Accountant'};await panel.open();retryRejected=false;await click('retry');assert.deepEqual(calls.at(-1),before);assert.match(d.body.textContent,/Saved successfully/);
@@ -66,6 +66,8 @@ await click('purchase');await click('invoices');await click('cancel:0');d.queryS
 await click('purchase');await click('invoices');await click('header:0');
 d.querySelector('#as-supplier').value='Updated supplier';d.querySelector('#as-reason').value='Invoice correction';await click('save-edit');
 assert.match(d.body.textContent,/Server rejected transaction/);
+assert.equal(d.querySelector('#as-supplier').value,'Updated supplier');
+assert.equal(d.querySelector('#as-reason').value,'Invoice correction');
 assert.equal(w.localStorage.length,0,'A definitive invoice rejection must clear the retry request');
 panel.reset();assert.equal(d.querySelector('#as-dialog'),null);
 ready=false;await panel.open();await click('purchase');assert.ok(d.querySelector('#as-number'),'Purchase page opens even when write readiness is false');assert.match(d.querySelector('#as-status').textContent,/disabled|not ready/);await click('invoices');assert.match(d.body.textContent,/QA1/);panel.reset();
