@@ -13,13 +13,22 @@ const block=source.slice(start,source.indexOf('    if (action === "backup") {',s
 const {stripTypeScriptTypes}=await import('node:module');
 const stripBody=body=>{const text=stripTypeScriptTypes('async function fixture(){\n'+body+'\n}',{mode:'strip'});return text.slice(text.indexOf('{')+1,text.lastIndexOf('}'));};
 const code=stripBody(block);
+const activationSource=source.split('\n').find(line=>line.startsWith('const vehicleIndexLiveEnabled='));
+assert.ok(activationSource,'production activation helper present');
+const activationFor=env=>new Function('Deno',stripTypeScriptTypes(activationSource,{mode:'strip'})+';return vehicleIndexLiveEnabled;')({env:{get:key=>env[key]}});
+const flag='ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED';
+const prod='https://pjknotnjkufadqavcmii.supabase.co';
+assert.equal(activationFor({SUPABASE_URL:prod})(flag),true);
+assert.equal(activationFor({SUPABASE_URL:prod,[flag]:'false'})(flag),false);
+assert.equal(activationFor({})(flag),false);
+assert.equal(activationFor({[flag]:'true'})(flag),true);
 const preserve=['preservePaintPurchasingHistory','preserveConsumablesHistory','preserveOperationalHistory','reconcileAutoOvertime','preserveClosedSessions','preserveEstimateHistory','preserveLeaveAuthority','preserveManagerTimeAuthority','preserveAuthoritativeReopens','preserveJobTypeAuthority','preserveReceptionPromiseAuthority','preserveJobEditAuthority','preserveQcAuthority','reconcilePaintOrderCosts'];
-const args=['action','body','admin','user','reply','cloneValue','threeWayMerge','baseStateForRevision',...preserve,'validateConsumablesManagerCorrections','validatePaintManagerCorrections','paintOrderRules','computeLiveStatus','same','Date','id001AssignmentConflict','normalizeCompletedSessionStatuses','Deno','sharedWorkshopSections'];
+const args=['action','body','admin','user','reply','cloneValue','threeWayMerge','baseStateForRevision',...preserve,'validateConsumablesManagerCorrections','validatePaintManagerCorrections','paintOrderRules','computeLiveStatus','same','Date','id001AssignmentConflict','normalizeCompletedSessionStatuses','Deno','sharedWorkshopSections','vehicleIndexLiveEnabled','captureCommittedVehicleIntake','newSavedJobs','receptionIntakeRecords'];
 const run=new (Object.getPrototypeOf(async function(){}).constructor)(...args,code);
 async function scenario(mode,production=false){
  let reads=0,commits=0,at=0;const original={jobs:[{no:'QA1'}],users:[],assign:[],sublets:[],subletAudit:[]};
  const admin={from:table=>{assert.equal(table,'workshop_state');return {select:()=>({eq:()=>({single:async()=>{reads++;return {data:{revision:1,data:structuredClone(original)}}}})})}},rpc:async(name,params)=>{assert.equal(name,production?'zukait_commit_workshop_state_sections':'zukait_commit_workshop_state_v2');if(production){assert.deepEqual(params.p_sections,{});assert.deepEqual(params.p_removed,[]);assert.equal('p_data' in params,false);}assert.equal(params.p_expected_revision,1);commits++;if(mode==='slow')at+=6000;return {data:mode==='success'?{ok:true,revision:2}:{ok:false,code:'conflict'}}}};
- const result=await run('save',{expected_revision:1,data:original},admin,{id:'QA_MANAGER',role:'Manager'},(body,status=200)=>({body,status}),structuredClone,(_base,_current,proposed)=>proposed,async()=>original,...preserve.map(()=>x=>x),()=>null,()=>null,{validateNewOrders:()=>null},()=>[],(a,b)=>JSON.stringify(a)===JSON.stringify(b),{now:()=>at},()=>null,normalizeCompletedSessionStatuses,{env:{get:k=>production&&k==='SUPABASE_URL'?'https://pjknotnjkufadqavcmii.supabase.co':undefined}},sharedWorkshopSections);
+ const result=await run('save',{expected_revision:1,data:original},admin,{id:'QA_MANAGER',role:'Manager'},(body,status=200)=>({body,status}),structuredClone,(_base,_current,proposed)=>proposed,async()=>original,...preserve.map(()=>x=>x),()=>null,()=>null,{validateNewOrders:()=>null},()=>[],(a,b)=>JSON.stringify(a)===JSON.stringify(b),{now:()=>at},()=>null,normalizeCompletedSessionStatuses,{env:{get:k=>production&&k==='SUPABASE_URL'?'https://pjknotnjkufadqavcmii.supabase.co':undefined}},sharedWorkshopSections,activationFor(production?{SUPABASE_URL:prod}:{}),async()=>{},()=>[],()=>[]);
  return {result,reads,commits};
 }
 let r=await scenario('conflict');assert.equal(r.commits,3);assert.equal(r.reads,3);assert.equal(r.result.body.code,'conflict_busy');assert.equal(r.result.body.retryable,true);assert.equal(r.result.body.retry_after_ms,3000);
