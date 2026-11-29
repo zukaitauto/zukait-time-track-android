@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Owner explicitly requested V427 publication without unpublished stock reservation. Manual Android/PC acceptance deferred to owner; remaining production backend readback and data-preservation/release gates must be verified before staff publication.",
+  "reason": "Owner requested V427 publication excluding unpublished stock reservation. Tested workshop-api deployed and exact runtime readback verified; authenticated production acceptance, fresh backup restore and protected publication remain outstanding. Existing staff-auth policy preserved to avoid employee login disruption.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
@@ -30,7 +30,7 @@
     "integratedPR": 163,
     "verifiedPreVersionSource": "1cfa0d063bc6c142a4934e5c2134f2eafc20f945",
     "manualAcceptanceNotVerified": true,
-    "productionBackendStatus": "NOT_DEPLOYED",
+    "productionBackendStatus": "WORKSHOP_API_DEPLOYED_READBACK_VERIFIED",
     "stagedSql": [
       "supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql",
       "supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql",
@@ -53,6 +53,35 @@
       "verificationRun": 46233789969,
       "automatedChecksPassed": 9
     },
-    "manualDeviceTesting": "DEFERRED_BY_OWNER_NOT_PERFORMED"
+    "manualDeviceTesting": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+    "productionBackendVerification": {
+      "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
+      "verifiedAt": "2026-11-29T06:49:30.853084Z",
+      "edgeFunction": "workshop-api",
+      "previousVersion": 161,
+      "deployedVersion": 162,
+      "bundleSha256": "056098df97628f962ebff4472a31c2461da6e61f006a53f90499fc0053619652",
+      "exactRuntimeFiles": 62,
+      "requiredSqlFunctionsPresent": 17,
+      "exactV427SqlBodies": 12,
+      "serviceRoleOnlyFunctionsVerified": 17,
+      "workshopRevisionBefore": 18259,
+      "workshopRevisionAfter": 18259,
+      "stockReservationExcluded": true,
+      "unusedRepositoryModulesExcluded": [
+        "accountant/extensions/bill_contracts.js",
+        "accountant/extensions/payables_rules.js",
+        "accountant/extensions/supplier_contracts.js",
+        "accountant/extensions/supplier_reads.js",
+        "job_number_rules.js"
+      ],
+      "staffAuth": {
+        "version": 18,
+        "status": "PRESERVED_EXISTING_PRODUCTION_POLICY",
+        "reason": "Six active Employee accounts require password change. Separate authentication-policy reconciliation is required; changing login behavior was not necessary for V427 Job Card fixes."
+      },
+      "authenticatedProductionAcceptance": "NOT_RUN",
+      "freshBackupRestore": "NOT_VERIFIED"
+    }
   }
 }
