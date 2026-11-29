@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "NOT_RUN",
   "freshProductionBackupRestoreStatus": "NOT_RUN",
   "productionAuthenticatedAcceptance": "NOT_RUN",
-  "reason": "V428 dashboard-only candidate: ID001 blue, approved leave grey, existing monthly follow-up directly below Job Card Search. Vehicle Master enhancements postponed. Await exact-source automated and signed acceptance evidence; no publication approval yet.",
+  "reason": "V428 dashboard-only candidate: ID001 blue, approved leave grey, existing monthly follow-up directly below Job Card Search. Vehicle Master enhancements postponed. Await exact-source automated and signed acceptance evidence; no publication approval yet. Re-run the complete candidate verification suite after the Stock safety workflow correction; publication remains disabled until evidence is verified.",
   "previousPublishedRelease": {
     "versionName": "V427",
     "versionCode": 390,
