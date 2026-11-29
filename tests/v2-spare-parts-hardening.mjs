@@ -163,7 +163,7 @@ assert.match(main,/function spareConflictReason\(reason=''\)/,'Spare Parts must 
 for(const code of ['stale_spare_part_status','stale_spare_manager_correction','duplicate_active_spare_part']) assert.match(main,new RegExp(code),'Known 409 conflict '+code+' must have explicit recovery');
 assert.match(main,/async function recoverSpareConflict\(reason,event\)[\s\S]*await hydrateAuthoritativeLists\([^)]*\)/,'Recognized conflicts must refresh authoritative Spare Parts state');
 assert.match(main,/const conflictMessage=await recoverSpareConflict\(recoveryReason,event\)/,'Commit failure path must invoke Spare Parts conflict recovery');
-assert.match(main,/if\(!synced\.conflictMessage\)\{list\.items\[idx\]=previous;write\(rows\)\}/,'Status transition must not overwrite freshly hydrated server state after a recognized conflict');
+assert.match(main,/if\(!synced\.ok\)return \{ok:false/,'Status rejection must return without writing a stale optimistic snapshot');
 
 assert.match(main,/if\(!synced\.conflictMessage\)\{item\.quotationOffers=previous/,'Quotation add must not rollback over authoritative conflict refresh');
 assert.match(main,/if\(!synced\.conflictMessage\)\{const rollback=read\(\),old=rollback\.find/,'Quotation selection/save must preserve refreshed conflict state');
@@ -315,12 +315,12 @@ assert.match(mainModule,/if\(p\.to==='RETURNED'\)[\s\S]*delete item\.receivedQty
 assert.match(guard,/upper\(st\)='RECEIVED'[\s\S]*receivedQty[\s\S]*cur\.ordered_qty[\s\S]*spare_received_quantity_exceeds_ordered/,'Server must reject cumulative received quantity above ordered quantity');
 
 assert.match(mainModule,/if\(!item\|\|item\.syncConflict\|\|pendingTransition\(item\)\)return;[\s\S]*if\(to==='RECEIVED'\)/,'Purchaser receipt action must refuse a second local submission while the first transition is pending');
-assert.match(mainModule,/moved\.item\.revision=nextRevision[\s\S]*list\.items\[idx\]=moved\.item;[\s\S]*commitEvent/,'Receipt transition must mark the new revision locally before awaiting network commit');
+assert.match(mainModule,/write\(current\);statusSaveGeneration\+\+/,'Receipt transition publishes confirmed server state and invalidates older refreshes');
 assert.match(guard,/new\.event_type='SPARE_PART_STATUS_CHANGED'[\s\S]*new\.revision,0\)<=coalesce\(cur\.revision,0\)[\s\S]*stale_spare_part_status/,'Database must reject duplicate or stale status revisions, including concurrent receipt taps from separate devices');
 
 assert.match(mainModule,/function spareConflictReason\(reason=''\)[\s\S]*stale_spare_part_status[\s\S]*Latest Parts data has been refreshed/,'Stale receipt/status conflicts must be classified as recoverable authoritative refreshes');
 assert.match(mainModule,/async function recoverSpareConflict\(reason,event\)[\s\S]*await hydrateAuthoritativeLists\([^)]*\)[\s\S]*return message/,'Recognized Spare Parts conflicts must hydrate authoritative server state before returning control');
-assert.match(mainModule,/if\(!synced\.ok&&!synced\.queued\)\{if\(!synced\.conflictMessage\)\{list\.items\[idx\]=previous;write\(rows\)\}/,'A recognized stale receipt conflict must not roll the refreshed authoritative item back to the losing local snapshot');
+assert.match(mainModule,/if\(!synced\.ok\)return \{ok:false/,'A stale receipt conflict must return without overwriting refreshed state');
 
 const offlineQueue=fs.readFileSync('app/src/main/assets/v2/core/offline_queue.js','utf8');
 const workshopApi=api;
@@ -333,15 +333,15 @@ assert.match(mainModule,/function reconcileSyncMarkers[\s\S]*state==='conflict'\
 assert.match(offlineQueue,/function pending\(\)\{return read\(\)\.filter\(x=>x\.syncState!=='synced'&&x\.syncState!=='conflict'&&x\.syncState!=='superseded'\)\}/,'Quarantined conflict events must never be retried by the offline queue');
 
 assert.match(mainModule,/function pendingTransition\(item\)\{return !!\(item\?\.pendingSync&&item\?\.pendingEventId\)\}/,'A queued offline Spare Parts transition must remain an explicit per-item lock');
-assert.match(mainModule,/async function transitionItem[\s\S]*if\(pendingTransition\(list\.items\[idx\]\)\)return \{ok:false,reason:'PENDING_SYNC'\}/,'A second status or receipt transition must be rejected while the first offline event is queued');
-assert.match(mainModule,/if\(synced\.queued\)\{list\.items\[idx\]\.pendingSync=true;list\.items\[idx\]\.pendingEventId=eventId;write\(rows\)\}/,'The first offline receipt must persist its event lock before another action can be attempted');
+assert.match(mainModule,/async function saveStatusTransition[\s\S]*if\(pendingTransition\(list\.items\[idx\]\)\)return \{ok:false,reason:'PENDING_SYNC'\}/,'A second status or receipt transition must be rejected while the first offline event is queued');
+assert.match(mainModule,/requireConfirmation:true/,'Status changes require confirmation rather than an optimistic queued receipt');
 assert.match(mainModule,/async function purchaserAdvance[\s\S]*if\(!item\|\|item\.syncConflict\|\|pendingTransition\(item\)\)return/,'Purchaser Receive Remaining must not create a chained offline receipt behind an unacknowledged receipt');
 
 assert.match(mainModule,/const KEY='zukait_v2_spare_parts_lists_v1'/,'Spare Parts live cache must use persistent storage across app restart');
 assert.match(mainModule,/function write\(v\)[\s\S]*localStorage\.setItem\(KEY,JSON\.stringify\(rows\)\)/,'Pending Spare Parts markers must persist with the cached item across restart');
 assert.match(offlineQueue,/const KEY='zukait_v2_event_queue_v1'/,'Offline event queue must use persistent storage across app restart');
 assert.match(offlineQueue,/function write\(rows\)\{localStorage\.setItem\(KEY,JSON\.stringify\(rows\|\|\[\]\)\)/,'Queued receipt event must persist across restart');
-assert.match(mainModule,/if\(synced\.queued\)\{list\.items\[idx\]\.pendingSync=true;list\.items\[idx\]\.pendingEventId=eventId;write\(rows\)\}/,'Offline receipt must persist the exact queued event id on its part before app shutdown');
+assert.match(mainModule,/requireConfirmation:true/,'Unconfirmed receipts must not become locally saved statuses');
 assert.match(mainModule,/function reconcileSyncMarkers[\s\S]*queueState\(item\.pendingEventId\)/,'After restart Spare Parts must reconcile the persisted part lock against the persisted queue event');
 
 assert.match(workshopApi,/if \(event\.actorId && String\(event\.actorId\) !== String\(user\.id\)\) return reply\(\{ok:false,code:"actor_mismatch"\},403\)/,'Queued V2 events must never commit under a different authenticated user');

@@ -13,9 +13,11 @@ const key='zukait_v2_spare_parts_lists_v1',store=new Map(),events=[],alerts=[];
 const initial={listNo:'PL-SUP',jobCard:'JC-SUP',items:[{id:'part',name:'Lamp',qty:2,status:'LISTED',revision:1,quoteAmount:15,purchaseAmount:20,supplier:'Existing supplier',invoiceNo:'INV-1'}]};
 store.set(key,JSON.stringify([initial]));
 let fail=false,queueFails=false,html='';
-const box={window:{me:{id:'SUP1',role:'Supervisor'},confirm:()=>true,prompt:()=> '1',zukaitCloud:{v2CommitEvent:async e=>{const result=authorize(e,box.window.me.role,(body,status)=>({...body,status}));if(!result.ok)throw {code:result.code};if(fail)throw {code:'TIMEOUT'};events.push(e);return {ok:true}}}},navigator:{onLine:true},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>{if(queueFails&&k==='zukait_v2_event_queue_v1')throw Error('storage full');store.set(k,v)}},alert:m=>alerts.push(m),Date,console};
+const box={window:{me:{id:'SUP1',role:'Supervisor'},confirm:()=>true,prompt:()=> '1',zukaitCloud:{v2CommitEvent:async e=>{const result=authorize(e,box.window.me.role,(body,status)=>({...body,status}));if(!result.ok)throw {code:result.code};if(fail)throw {code:'TIMEOUT'};events.push(e);return {ok:true,event_id:e.eventId,server_revision:e.serverRevision,server_time:new Date().toISOString()}}}},navigator:{onLine:true},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>{if(queueFails&&k==='zukait_v2_event_queue_v1')throw Error('storage full');store.set(k,v)}},alert:m=>alerts.push(m),Date,console};
 box.window.openModal=value=>{html=value};
 box.document={getElementById:()=>null,createElement:()=>({}),head:{appendChild:()=>{}},querySelectorAll:()=>[]};
+const initialRows=[{event_type:'SPARE_PART_LISTED',revision:1,server_time:'2026-11-28T05:00:00Z',payload:{partId:'part',listNo:'PL-SUP',jobCard:'JC-SUP',name:'Lamp',qty:2}},{event_type:'SPARE_PART_COMMERCIAL_UPDATED',revision:1,server_time:'2026-11-28T05:01:00Z',payload:{partId:'part',listNo:'PL-SUP',jobCard:'JC-SUP',quoteAmount:15,purchaseAmount:20,supplier:'Existing supplier'}},{event_type:'SPARE_PART_ITEM_EDITED',revision:1,server_time:'2026-11-28T05:02:00Z',payload:{partId:'part',listNo:'PL-SUP',jobCard:'JC-SUP',after:{invoiceNo:'INV-1'}}}];
+box.window.zukaitV2={reports:{page:async()=>({rows:[...initialRows,...events.map(e=>({event_id:e.eventId,event_type:e.type,revision:e.serverRevision,server_time:new Date().toISOString(),payload:e.payload}))],source:'server',nextCursor:null})}};
 vm.createContext(box);vm.runInContext(workflow,box);
 vm.runInContext(fs.readFileSync('app/src/main/assets/v2/core/offline_queue.js','utf8'),box);
 vm.runInContext(main,box);
@@ -45,8 +47,8 @@ for(const role of ['Denter','Employee','Accountant','Receptionist',''])for(const
  assert.equal(authorize({payload:{partId:'part',listNo:'PL-SUP',jobCard:'JC-SUP',from,to}},role,body=>body).ok,false);
 }
 store.set(key,JSON.stringify([initial]));fail=true;box.navigator.onLine=false;
-await click('ENQUIRY');assert.equal(part().pendingSync,true);assert.equal(api.queueState(part().pendingEventId),'pending');
-const pending=part().pendingEventId;await click('ORDERED');assert.equal(part().pendingEventId,pending);assert.equal(part().status,'ENQUIRY');
+await click('ENQUIRY');assert.equal(part().pendingSync,undefined);assert.equal(part().status,'LISTED');assert.equal(box.window.zukaitV2.queue.pending().length,0);
+await click('ORDERED');assert.equal(part().status,'LISTED');
 // Also exercise the complete API commit guard and authoritative history hydration.
 const entrySuite=fs.readFileSync('tests/v215-spare-parts-entry-regression.mjs','utf8');
 const prefix=entrySuite.slice(0,entrySuite.indexOf('\ntest('));
