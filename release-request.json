@@ -11,9 +11,9 @@
   "backendDeploymentRequired": true,
   "phase2ActivationApproved": false,
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "PENDING",
+  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
-  "reason": "V427 signed candidate and all eight exact-source automated checks passed. Owner publication authorization recorded. Technical staff approval remains held until independent acceptance gates are resolved; stock reservation excluded.",
+  "reason": "Owner requests immediate V427 publication and explicitly defers fresh backup restore and Time Management timeout investigation. Signed source and production Full Edit verified. The remaining independently required acceptance evidence is incomplete; technical approval is not granted.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
@@ -88,7 +88,7 @@
         "reason": "Six active Employee accounts require password change. Separate authentication-policy reconciliation is required; changing login behavior was not necessary for V427 Job Card fixes."
       },
       "authenticatedProductionAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
-      "freshBackupRestore": "NOT_VERIFIED",
+      "freshBackupRestore": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "liveRoleSessionSmoke": {
         "checkedAt": "2026-11-29T07:09:22.528291Z",
         "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
@@ -113,7 +113,7 @@
       "failedBuildCause": "Approved flag with no exact signed candidate; outdated Stock guard expected undeployed backend",
       "stockGuardCorrected": true,
       "exactSourceSignedBuildVerified": true,
-      "namedPublicationRefNeedsUpdate": true
+      "namedPublicationRefNeedsUpdate": false
     },
     "fullEditTimeoutCorrection": {
       "pullRequest": 173,
@@ -172,6 +172,21 @@
       "instruction": "publish",
       "scope": "V427 with merged Full Edit navigation and SQL fix; stock reservation excluded",
       "technicalApprovalPendingExactSignedBuild": true
+    },
+    "ownerRequestedDeferrals": {
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "versionName": "V427",
+      "versionCode": 390,
+      "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
+      "signedAcceptanceRun": 46240146842,
+      "authorizedBy": "Owner in this conversation",
+      "instruction": "differ that and publish",
+      "recordedDate": "2026-11-29",
+      "scope": [
+        "fresh_backup_restored",
+        "time_management_timeout_investigation"
+      ],
+      "risk": "Fresh production recovery point and isolated restore not verified; Time Management timeout observed at 07:49:37 UTC remains unresolved. No existing data/history deletion or Stock activation authorized."
     }
   }
 }
