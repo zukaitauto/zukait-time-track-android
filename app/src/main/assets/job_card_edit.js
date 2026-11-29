@@ -7,7 +7,7 @@ const closedDelivery=j=>Boolean(j?.delivered)||String(j?.status||'').trim().toUp
 const fieldValue=(j,k)=>{if(['createdAt','promiseDate','invoiceDate'].includes(k)){const v=j[k];return v?(/^\d{4}-\d{2}-\d{2}$/.test(String(v))?String(v):jobDateInput(v)):'';}if(k==='jobIntakeOdometer')return j.jobIntakeOdometer??j.intakeOdometer??j.odometer??'';if(k==='jobIntakeOdometerUnit')return j.jobIntakeOdometerUnit||j.jobIntakeUnit||j.intakeOdometerUnit||j.odometerUnit||'KM';return j[k]??'';};
 function jobDateInput(v){const n=typeof v==='number'?v:Date.parse(v);return Number.isFinite(n)?new Date(n+14400000).toISOString().slice(0,10):'';}
 const linked=new Set(['make','model','year','reg','vin','customer','mobile','jobType','insuranceCompany','claimNo']);
-const messages={job_edit_manager_required:'Only Manager can edit a delivered Job Card.',job_edit_protected_fields:'This correction requires Manager authorization (final invoice, delivery, or new insurance classification).',job_edit_timeout:'The server did not confirm the correction. Reopen the Job Card before retrying.',job_edit_invalid_location_date:'Select a valid movement date.',job_edit_conflict:'This Job Card changed. Reopen Edit Job Card to use the latest details.',job_edit_invoice_authoritative:'The final invoice owns this amount. Use Invoice Entry to correct it.',job_edit_linked_identity:'Correct linked vehicle details in the Reception Checklist.',job_edit_invalid_amount:'Enter an amount from 0 to 1,000,000 OMR with up to three decimal places.',job_edit_invalid_fields:'The server rejected one or more Job Card fields. Check the values, especially the VIN / Chassis, and reopen the form before retrying.',job_edit_unavailable:'The workshop database could not confirm this edit. Check the current Job Card before retrying; do not assume it was saved.',job_not_available:'This Job Card is no longer available for editing. Reload the list.',job_edit_forbidden:'Your login cannot edit Job Cards.',job_edit_reason_required:'Enter a reason for this change.'};
+const messages={job_edit_manager_required:'Only Manager can edit a delivered Job Card.',job_edit_protected_fields:'This correction requires Manager authorization (final invoice, delivery, or new insurance classification).',job_edit_timeout:'The server did not confirm the correction. Reopen the Job Card before retrying.',job_edit_invalid_location_date:'Select a valid movement date.',job_edit_conflict:'A field you changed was also changed on the server. Your entered corrections are still here. Copy the affected values before reopening to review the latest record.',job_edit_invoice_authoritative:'The final invoice owns this amount. Use Invoice Entry to correct it.',job_edit_linked_identity:'Correct linked vehicle details in the Reception Checklist.',job_edit_invalid_amount:'Enter an amount from 0 to 1,000,000 OMR with up to three decimal places.',job_edit_invalid_fields:'The server rejected one or more Job Card fields. Check the values, especially the VIN / Chassis, and reopen the form before retrying.',job_edit_unavailable:'The workshop database could not confirm this edit. Check the current Job Card before retrying; do not assume it was saved.',job_not_available:'This Job Card is no longer available for editing. Reload the list.',job_edit_forbidden:'Your login cannot edit Job Cards.',job_edit_reason_required:'Enter a reason for this change.'};
 let draft=null,busy=false,loadId=0;
 async function api(body){
  if(!navigator.onLine)throw Error('Connect to the server to edit a Job Card.');
@@ -29,7 +29,7 @@ async function open(no,options={}){
   const result=await api({operation:'GET',jobCard:no});if(!current())return;
   const j=result.job;if(closedDelivery(j)&&actor()?.role!=='Manager')throw Error(messages.job_edit_manager_required);
   const full=result.full_details===true&&['Supervisor','Receptionist'].includes(actor()?.role);
-  draft={job:j,locked:result.invoice_locked,full,actorId,token,generation};
+  draft={job:j,baseline:result.edit_baseline||null,locked:result.invoice_locked,full,actorId,token,generation};
   if(!j.make||!j.model){const n=window.zukaitNormalizeVehicle?.(j.make||'',j.model||'',j.vehicle||'');if(n){j.make=j.make||n.make;j.model=j.model||n.model;}}
   const input=([key,label,type])=>{
    const value=full?fieldValue(j,key):j[key],locked=(!full&&j.receptionNo&&linked.has(key))||(['amount','invoiceDate'].includes(key)&&result.invoice_locked);
@@ -77,7 +77,7 @@ async function save(){
  const reason=String(document.getElementById('jce-reason')?.value||'').trim();if(!reason)return alert(messages.job_edit_reason_required);
  busy=true;const button=document.querySelector('#jce-form button[type=submit]');if(button)button.disabled=true;
  try{
-  await api({operation:current.full?'PRE_DELIVERY_FULL_EDIT':'EDIT',jobCard:j.no,expectedEditRevision:Number(j.editRevision||0),patch,reason});
+  await api({operation:current.full?'PRE_DELIVERY_FULL_EDIT':'EDIT',jobCard:j.no,expectedEditRevision:Number(j.editRevision||0),...(current.baseline?{fieldEdit:true,expectedJob:current.baseline}:{}),patch,reason});
   draft=null;closeModal();await window.zukaitCloud?.pull?.(true);window.dispatchEvent(new Event('zukait:state-updated'));await window.zukaitReceptionDashboard?.showJobs?.();
  }catch(e){alert(e.message);}finally{busy=false;if(button)button.disabled=false;}
 }
