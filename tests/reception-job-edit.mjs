@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import {jobEditTransition,jobEditProjection,preserveJobEditAuthority,optionalJobAmount} from '../supabase/functions/workshop-api/job_edit_rules.js';
+import {jobEditTransition,jobEditProjection,preserveJobEditAuthority,optionalJobAmount,jobFieldEditBaseline} from '../supabase/functions/workshop-api/job_edit_rules.js';
 import {preserveQcAuthority,qcTransition} from '../supabase/functions/workshop-api/qc_delivery_rules.js';
 const clone=structuredClone;
 const initial={jobs:[{no:'JC1',make:'Toyota',model:'Camry',reg:'123',jobType:'Credit',amount:null,notes:''}],assign:[{id:'a',job:'JC1',emp:'e',completed:true}],sessions:[],consumables:{actuals:[{id:'material'}]}};
@@ -131,7 +131,7 @@ console.log('PASS: staff full details before delivery, linked correction, stale/
 const staffDom=new JSDOM('<div id="modal"></div>',{url:'https://qa.invalid',runScripts:'outside-only'}),sw=staffDom.window;
 let staffData=clone(initial),staffCalls=[],staffAlerts=[];staffData.jobs[0].receptionNo='RC-FULL-STAFF';staffData.jobs[0].jobType='CASH';
 sw.me={id:'staff',role:'Receptionist'};sw.zukaitAuth={getToken:()=>'staff-token'};sw.openModal=h=>sw.document.getElementById('modal').innerHTML=h;sw.closeModal=()=>{};sw.alert=m=>staffAlerts.push(m);sw.zukaitReceptionDashboard={showJobs:async()=>{}};
-sw.fetch=async(_url,args)=>{const b=JSON.parse(args.body);staffCalls.push(b);const r=b.operation==='GET'?{ok:true,job:staffData.jobs[0],full_details:true,invoice_locked:false}:jobEditTransition(staffData,sw.me,b,Date.now());if(r.data)staffData=r.data;return {ok:r.ok,json:async()=>r};};
+sw.fetch=async(_url,args)=>{const b=JSON.parse(args.body);staffCalls.push(b);const r=b.operation==='GET'?{ok:true,job:clone(staffData.jobs[0]),edit_baseline:jobFieldEditBaseline(staffData.jobs[0]),full_details:true,invoice_locked:false}:jobEditTransition(staffData,sw.me,b,Date.now());if(r.data)staffData=r.data;return {ok:r.ok,json:async()=>r};};
 sw.eval(fs.readFileSync('app/src/main/assets/job_card_edit.js','utf8'));
 for(const role of ['Receptionist','Supervisor']){
  sw.me.role=role;await sw.zukaitJobEdit.open('JC1');
@@ -140,7 +140,9 @@ for(const role of ['Receptionist','Supervisor']){
  assert.ok(sw.document.querySelector('#jce-workDescription'));assert.ok(sw.document.querySelector('#jce-receptionLocation'));
  sw.document.querySelector('#jce-model').value=role==='Receptionist'?'Corolla':'Yaris';
  sw.document.querySelector('#jce-workDescription').value='QA '+role;
- sw.document.querySelector('#jce-reason').value='QA correction';await sw.zukaitJobEdit.save();
+ sw.document.querySelector('#jce-reason').value='QA correction';
+ staffData.jobs[0].notes='Unrelated concurrent notes '+role;staffData.jobs[0].editRevision=Number(staffData.jobs[0].editRevision||0)+1;
+ await sw.zukaitJobEdit.save();assert.equal(staffCalls.at(-1).fieldEdit,true);assert.equal(staffData.jobs[0].notes,'Unrelated concurrent notes '+role);
  assert.equal(staffCalls.at(-1).operation,'PRE_DELIVERY_FULL_EDIT');
  assert.equal(staffData.jobs[0].workDescription,'QA '+role);
 }
@@ -149,3 +151,32 @@ staffData.jobs[0].delivered=true;staffData.jobs[0].status='Delivered';
 await sw.zukaitJobEdit.save();assert.match(staffAlerts.at(-1),/Only Manager/);assert.notEqual(staffData.jobs[0].notes,'Late edit');
 staffDom.window.close();
 console.log('PASS: real staff full edit UI and delivery-after-opening denial.');
+
+ // Field-based optimistic concurrency is opt-in, preserving legacy client rules.
+ for(const role of ['Manager','Supervisor','Receptionist']){
+  const actor={id:'u',role},before=clone(initial),data=clone(before);
+  const old=data.jobs[0];old.editRevision=1;old.notes='Background update';old.qcWorkflow={revision:9};old.amount=50;
+  data.sessions.push({id:'session',job:'JC1',start:100,end:200});
+  const command={jobCard:'JC1',operation:role==='Manager'?'FULL_EDIT':'PRE_DELIVERY_FULL_EDIT',fieldEdit:true,expectedEditRevision:0,
+   expectedJob:jobFieldEditBaseline(before.jobs[0]),expectedAssignments:[],allocations:[],patch:{reg:'456'},reason:'Plate correction'};
+  const accepted=jobEditTransition(data,actor,command,500);
+  assert.equal(accepted.ok,true,role+': unrelated updates must not block save');
+  assert.equal(accepted.job.reg,'456');assert.equal(accepted.job.notes,'Background update');assert.equal(accepted.job.amount,50);
+  assert.equal(accepted.job.editRevision,2);assert.deepEqual(accepted.job.qcWorkflow,old.qcWorkflow);assert.deepEqual(accepted.data.sessions,data.sessions);
+  assert.equal(accepted.data.jobEdits.at(-1).before.notes,'Background update');
+  assert.equal(jobEditTransition(data,actor,{...command,patch:{notes:'Conflicting notes'}},500).code,'job_edit_conflict');
+  const aliases=clone(data);aliases.jobs[0].customerName='New customer alias';
+  assert.equal(jobEditTransition(aliases,actor,{...command,patch:{customer:'Old customer edit'}},500).code,'job_edit_conflict');
+  assert.equal(jobEditTransition(data,actor,{...command,expectedJob:null},500).code,'job_edit_conflict');
+  const linkedChanged=clone(data);linkedChanged.jobs[0].receptionNo='RC-NEW';
+  assert.equal(jobEditTransition(linkedChanged,actor,command,500).code,'job_edit_conflict');
+  const delivered=clone(data);delivered.jobs[0].delivered=true;
+  assert.equal(jobEditTransition(delivered,actor,command,500).code,role==='Manager'?'job_edit_conflict':'job_edit_manager_required');
+  if(role==='Manager'){
+   const assignmentChanged=clone(data);assignmentChanged.assign[0].suggested=90;
+   const allocate={...command,expectedAssignments:[{id:'a',suggested:60}],allocations:[{id:'a',minutes:120}],patch:{}};
+   assert.equal(jobEditTransition(assignmentChanged,actor,allocate,500).code,'job_edit_conflict');
+   assert.equal(jobEditTransition(assignmentChanged,actor,command,500).data.assign[0].suggested,90);
+  }
+ }
+ console.log('PASS: all three roles accept unrelated revisions and protect changed fields, lifecycle, aliases, allocations and history.');
