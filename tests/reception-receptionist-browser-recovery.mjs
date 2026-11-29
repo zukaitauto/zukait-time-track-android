@@ -40,6 +40,7 @@ for(const engine of ['chromium','webkit']){
      const json=result=>route.fulfill({status:result.ok?200:403,contentType:'application/json',
       headers,body:JSON.stringify(result)});
      if(body.action==='session')return json({ok:true,user});
+     if(body.action==='revision')return json({ok:true,revision:1,user});
      if(body.action==='reception_dashboard')return json({ok:true,section:body.section||'checklists',
       counts:{checklists:0,jobs:0,ready:delivered?0:1,delivered:delivered?1:0},
       rows:[],total:0,page:0,page_size:50});
@@ -86,7 +87,8 @@ for(const engine of ['chromium','webkit']){
    await page.getByRole('button',{name:'Deliver Vehicle',exact:true}).waitFor();
    await page.getByRole('button',{name:'Deliver Vehicle',exact:true}).click();
    await page.locator('#retry-delivery').waitFor({state:'attached'});
-   assert.equal(await page.locator('#sessionPrivacyScreen').isVisible(),true,'Unconfirmed transport locks the workspace until fresh verification');
+   assert.equal(await page.locator('#sessionPrivacyScreen').isVisible(),false,'Warm transport interruption must retain the verified workspace');
+   assert.equal(await page.locator('#reception-app').isVisible(),true,'Existing workspace remains visible');
    assert.equal(commits,1,engine+' '+fault+' must commit mock delivery once');
    assert.equal(wire.length,1,engine+' '+fault+' must send once before restart');
    const pending=await page.evaluate(()=>window.zukaitReceptionist.pending());
