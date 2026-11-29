@@ -88,7 +88,7 @@ for(const action of ['load','save','live_status']){
  const b=boot();await b.w.login();b.online(false);const before=b.requests.length;
  for(const action of ['employee_time_action','save','v2_commit_event','time_management','reception','accountant_command'])await assert.rejects(b.w.fetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{body:JSON.stringify({action})}));
  assert.throws(()=>b.w.zukaitV2.queue.enqueue({eventId:'OFFLINE-START'}),/SERVER_CONFIRMATION_REQUIRED/);
- assert.equal(b.requests.length,before);assert.equal(b.w.zukaitSessionPrivacy.locked,true);b.close();
+ assert.equal(b.requests.length,before);assert.equal(b.w.zukaitSessionPrivacy.locked,false);assert.equal(b.w.zukaitSessionPrivacy.interrupted,true);b.close();
 }
 // Cleanup removes general caches but retains author-scoped uncertain receipts.
 {
@@ -106,12 +106,13 @@ const request=(w,action)=>w.fetch(workshop,{headers:{},body:JSON.stringify({acti
  const journal='zukait_employee_time_pending_v1:M1';b.w.localStorage.setItem(journal,'original-command');
  const before=b.requests.length,hold=deferred();
  b.handler(body=>body.action==='save'?Promise.resolve({status:503,json:async()=>({ok:false,code:'database_busy'})}):body.action==='revision'?hold.promise:null);
- await request(b.w,'save');assert.equal(b.w.zukaitSessionPrivacy.locked,true);
+ await request(b.w,'save');assert.equal(b.w.zukaitSessionPrivacy.locked,false);assert.equal(b.w.zukaitSessionPrivacy.interrupted,true);
  const recovery=b.w.zukaitSessionPrivacy.reconnect();await tick();
- assert.equal(b.w.zukaitSessionPrivacy.locked,true,'network online alone does not unlock');
+ assert.equal(b.w.zukaitSessionPrivacy.interrupted,true,'network online alone does not permit saves');
+ await assert.rejects(request(b.w,'save'),/CONNECTION_UNAVAILABLE/);
  assert.ok(b.w.eval('state.jobs.some(j=>j.no==="UNCONFIRMED-TASK")'));
  hold.resolve({status:200,json:async()=>({ok:true,user:manager,revision:5})});
- assert.equal(await recovery,true);assert.equal(b.w.zukaitSessionPrivacy.locked,false);
+ assert.equal(await recovery,true);assert.equal(b.w.zukaitSessionPrivacy.locked,false);assert.equal(b.w.zukaitSessionPrivacy.interrupted,false);
  assert.equal(b.w.me.id,'M1');assert.equal(b.w.localStorage.getItem(journal),'original-command');
  assert.ok(b.w.eval('state.jobs.some(j=>j.no==="UNCONFIRMED-TASK")'));
  assert.deepEqual(b.requests.slice(before).map(x=>x.body.action),['save','revision'],'recovery performs no login, reset or mutation replay');
@@ -120,7 +121,7 @@ const request=(w,action)=>w.fetch(workshop,{headers:{},body:JSON.stringify({acti
 for(const fault of ['network','html','wrong-user','invalid-session']){
  const b=boot();await b.w.login();
  b.handler(body=>body.action==='save'?Promise.reject(Error('network')):null);
- await assert.rejects(request(b.w,'save'));assert.equal(b.w.zukaitSessionPrivacy.locked,true);
+ await assert.rejects(request(b.w,'save'));assert.equal(b.w.zukaitSessionPrivacy.locked,false);assert.equal(b.w.zukaitSessionPrivacy.interrupted,true);
  b.handler(body=>{
    if(body.action!=='revision')return null;
    if(fault==='network')return Promise.reject(Error('network'));
@@ -129,14 +130,14 @@ for(const fault of ['network','html','wrong-user','invalid-session']){
      return fault==='invalid-session'?{ok:false,code:'invalid_session'}:{ok:true,user:supervisor,revision:5};
    }});
  });
- assert.equal(await b.w.zukaitSessionPrivacy.reconnect(),false);assert.equal(b.w.zukaitSessionPrivacy.locked,true);b.close();
+ assert.equal(await b.w.zukaitSessionPrivacy.reconnect(),false);assert.equal(b.w.zukaitSessionPrivacy.locked,['wrong-user','invalid-session'].includes(fault));assert.equal(b.w.zukaitSessionPrivacy.interrupted,['network','html'].includes(fault));b.close();
 }
 {
  const b=boot();await b.w.login();const hold=deferred();
  b.handler(body=>body.action==='revision'?Promise.resolve({status:200,json:()=>hold.promise}):body.action==='save'?Promise.reject(Error('network')):null);
  const old=request(b.w,'revision');await tick();await assert.rejects(request(b.w,'save'));
  hold.resolve({ok:true,user:manager,revision:5});await old;
- assert.equal(b.w.zukaitSessionPrivacy.locked,true,'success started before a newer failure cannot unlock');b.close();
+ assert.equal(b.w.zukaitSessionPrivacy.interrupted,true,'success started before a newer failure cannot permit saves');b.close();
 }
 {
  const b=boot();await b.w.login();

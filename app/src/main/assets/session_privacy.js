@@ -41,7 +41,7 @@
   // server-authenticated user before exposing any saved workshop UI.
   async function reconnect(manual=false){
     if(recovering)return false;
-    if(!locked)return true;
+    if(!locked)return interrupted?probeConnection():true;
     if(!navigator.onLine){
       recoveryMessage('Device reports no internet connection. Check Wi-Fi or mobile data, then press Reconnect.');
       return false;
@@ -136,6 +136,7 @@
   }
   function connectionLost(){
     if(locked||!verifiedActor||verifiedActor!==identity())return false;
+    const saved=JSON.parse(verifiedActor);if(!saved[0]||!saved[1]||!saved[2])return false;
     interrupted=true;notice('Connection lost. You can keep working. Changes haven’t been saved to the server.');
     scheduleProbe();return true;
   }
@@ -153,7 +154,7 @@
       if(response.status===401||body?.code==='invalid_session'){invalidate();lock('Session expired. Sign in again to verify your account.');return false;}
       if(response.status!==200||body?.ok!==true)throw Error('CONNECTION_UNAVAILABLE');
       if(body.user?.id!==saved?.user?.id||body.user?.role!==saved?.user?.role){invalidate();lock('Session identity changed. Sign in again.');return false;}
-      interrupted=false;probeAttempt=0;notice('Connection restored',true);window.dispatchEvent(new Event('zukait-connection-restored'));return true;
+      interrupted=false;probeAttempt=0;notice('Connection restored',true);window.dispatchEvent?.(new Event('zukait-connection-restored'));return true;
     }catch(_){probeAttempt++;return false;}
     finally{clearTimeout(timer);probeBusy=false;scheduleProbe();}
   }
@@ -162,6 +163,7 @@
     const url=String(input?.url||input);
     if(!url.startsWith('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/'))return originalFetch(input,options);
     if(!navigator.onLine){connectionLost();throw Error('CONNECTION_UNAVAILABLE');}
+    if(!locked&&verifiedActor!==identity()){invalidate();throw Error('STALE_SESSION');}
     if(interrupted&&!locked){scheduleProbe();throw Error('CONNECTION_UNAVAILABLE');}
     if(locked&&url.endsWith('/workshop-api')){
       const payload=JSON.parse(options.body||'{}'),action=payload.action;
@@ -179,16 +181,16 @@
       if(!connectionLost())lock('Workshop connection interrupted. Rechecking automatically…');
     };
     const abort=()=>controller.abort();options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();
-    const check=()=>{if(ticket!==generation||actor!==identity()||!navigator.onLine)throw Error('STALE_SESSION');};
+    const check=()=>{if(ticket!==generation||actor!==identity())throw Error('STALE_SESSION');if(!navigator.onLine){lost();throw Error('CONNECTION_UNAVAILABLE');}};
     try{
       const response=await originalFetch(input,{...options,signal:controller.signal,cache:'no-store'});check();
       const json=response.json.bind(response);
       response.json=async()=>{try{
         const body=await json();check();
-        if(response.status>=500||response.status===429)lost();
+        if(response.status>=500||response.status===429||['server_error','database_busy','conflict_busy'].includes(body?.code))lost();
         if(url.endsWith('/workshop-api')){
           if(body?.code==='invalid_session'||response.status===401){invalidate();lock('Session expired. Sign in again to verify your account.');}
-          else if(response.status>=500||response.status===429){lost(true);}
+          else if(response.status>=500||response.status===429){ /* already reported above */ }
           else if(locked&&verifiedActor===actor&&sequence>lastFailureSequence&&response.status===200&&body?.ok===true){
             const action=JSON.parse(options.body||'{}').action;
             const saved=JSON.parse(localStorage.getItem('zukait_secure_session_v42')||'null');
