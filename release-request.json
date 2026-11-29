@@ -12,18 +12,18 @@
   "phase2ActivationApproved": false,
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
-  "productionAuthenticatedAcceptance": "LIVE_ROLE_SESSIONS_VERIFIED_JOB_EDIT_RETEST_REQUIRED",
-  "reason": "Owner explicitly approved staff publication of verified V427 excluding deferred stock reservation. Workshop API v162 exact source readback verified. Independent acceptance requirements remain outstanding and have not been marked passed.",
+  "productionAuthenticatedAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
+  "reason": "Owner approved V427 including merged SQL optimization and return-to-saved-Job-Card navigation. Prior signed APK superseded by new UI code; trigger new signed acceptance build. Manager production save verified; fresh backup restore and independent remaining acceptance gates are not verified.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
     "releaseTag": "release-V426-architecture-v2",
     "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8"
   },
-  "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
-  "signedAcceptanceRun": 46233789848,
-  "verificationRun": 46233789969,
-  "receptionVerificationRun": 46233789885,
+  "sourceCommit": null,
+  "signedAcceptanceRun": null,
+  "verificationRun": null,
+  "receptionVerificationRun": null,
   "approvedAt": "2026-11-29T06:54:38Z",
   "publishNonce": "V427-owner-20261129T065438Z-e6b1d572c564",
   "releasePreparation": {
@@ -80,7 +80,7 @@
         "status": "PRESERVED_EXISTING_PRODUCTION_POLICY",
         "reason": "Six active Employee accounts require password change. Separate authentication-policy reconciliation is required; changing login behavior was not necessary for V427 Job Card fixes."
       },
-      "authenticatedProductionAcceptance": "LIVE_ROLE_SESSIONS_VERIFIED_JOB_EDIT_RETEST_REQUIRED",
+      "authenticatedProductionAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
       "freshBackupRestore": "NOT_VERIFIED",
       "liveRoleSessionSmoke": {
         "checkedAt": "2026-11-29T07:09:22.528291Z",
@@ -99,14 +99,8 @@
       }
     },
     "publicationPreflight": {
-      "runtimeSourceDrift": false,
-      "sourceComparedAt": "2026-11-29",
-      "onlyChangedFileSinceCandidate": "release-request.json",
-      "signedRunVerified": true,
-      "receptionRunVerified": true,
-      "buildRunVerified": true,
-      "approvalHeldForUnverifiedAcceptance": false,
       "ownerStaffApprovalRecorded": true,
+      "exactSourceSignedBuildPending": true,
       "independentAcceptanceGateStillPending": true
     },
     "fullEditTimeoutCorrection": {
@@ -132,9 +126,31 @@
         "undoBodyMd5": "b56cc1a57f8b6646c9c2271b3e2172b6",
         "serviceRoleOnly": true,
         "jc12176Location": "VWC",
-        "liveSaveRetest": "PENDING"
+        "liveSaveRetest": "MANAGER_JC12176_CONFIRMED",
+        "liveSaveEvidence": {
+          "revision": 18265,
+          "editRevision": 29,
+          "location": "VIW",
+          "movementDate": "2026-11-29",
+          "receptionLocation": "VIW",
+          "checkedAfterUserSave": true
+        }
       },
-      "stockReservationExcluded": true
+      "stockReservationExcluded": true,
+      "merged": true
+    },
+    "supersededCandidate": {
+      "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
+      "signedAcceptanceRun": 46233789848,
+      "verificationRun": 46233789969,
+      "receptionVerificationRun": 46233789885
+    },
+    "integratedNavigation": {
+      "pr": 174,
+      "mergeCommit": "ec539c909a4d9a8191ccb81ffd67a86c3c8f6d90",
+      "passedRegressionRun": 46239061717,
+      "passedPrChecks": 5,
+      "requiresNewExactSignedBuild": true
     }
   }
 }
