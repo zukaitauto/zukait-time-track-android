@@ -662,7 +662,7 @@ function consDraftRefresh(){
     issue.textContent=lifecyclePending&&d.pending.operation==='SUGGESTION_ISSUE'?'RETRY ISSUING':'ISSUE MATERIALS';}
   }
   if(returns){
-   returns.innerHTML=lifecyclePending&&d.pending.operation==='SUGGESTION_RETURN'?
+   returns.innerHTML=lifecyclePending&&d.pending.operation==='SUGGESTION_CANCEL'?'<button class="secondary" onclick="consCancelSuggestionDraft()" '+(d.busy?'disabled':'')+'>RETRY CANCELLATION</button>':!d.pending&&d.loaded&&!d.blocked&&!d.issued&&d.revision&&d.lines.length?'<button class="secondary" onclick="consCancelSuggestionDraft()" '+(d.busy||d.changed?'disabled':'')+'>CANCEL RESERVATION</button>':lifecyclePending&&d.pending.operation==='SUGGESTION_RETURN'?
     '<button class="green" onclick="consRetrySuggestionLifecycle()" '+(d.busy?'disabled':'')+'>RETRY RETURN</button>':
     d.issued&&!d.pending&&d.loaded&&!d.blocked?d.lines.map((l,i)=>l.reservationId&&l.remainingIssuedQuantity>0?
       '<div class="notice"><b>'+esc(C().ensureState(state).materials.find(m=>m.id===l.materialId)?.name||l.materialId)+'</b> · '+esc(C().ensureState(state).brands.find(b=>b.id===l.brandId)?.name||l.brandId)+'<small> Issued: '+esc(l.quantity)+' · Returned: '+esc(l.returnedQuantity)+' · Remaining: '+esc(l.remainingIssuedQuantity)+'</small><button class="secondary" onclick="consReturnSuggestionLine('+i+')" '+(d.busy?'disabled':'')+'>RETURN MATERIAL</button></div>':'').join(''):'';
@@ -692,6 +692,7 @@ function consDraftReadPending(d){
  const op=p.operation||'SUGGESTION_SAVE';
  const valid=op==='SUGGESTION_SAVE'?Number.isSafeInteger(p.data?.expectedRevision)&&Array.isArray(p.data?.lines):
   consDraftLifecycle()&&(op==='SUGGESTION_PUBLISH'?Number.isSafeInteger(p.data?.expectedRevision):
+    op==='SUGGESTION_CANCEL'?Number.isSafeInteger(p.data?.expectedRevision)&&typeof p.data?.reason==='string':
     op==='SUGGESTION_ISSUE'?consDraftIssueEnabled()&&Number.isSafeInteger(p.data?.expectedRevision)&&typeof p.data?.colourCode==='string'&&typeof p.data?.mainPainterId==='string':
     op==='SUGGESTION_RETURN'&&typeof p.data?.reservationId==='string'&&Number.isFinite(p.data?.quantity)&&typeof p.data?.reason==='string');
  if(p.owner!==d.owner||p.jobCard!==d.jobNo||typeof p.requestId!=='string'||!p.requestId||!valid)throw Error('Saved reservation receipt requires review');
@@ -795,7 +796,7 @@ async function consDraftLifecycleSend(operation,data){
   if(!consDraftCurrent(d))return;
   if(!response?.ok){
    const code=response?.code||'stock_suggestion_unconfirmed';
-   const rejected=['stock_invalid_suggestion','stock_invalid_suggestion_return','invalid_suggestion_return','return_exceeds_actual','piece_whole_required','suggestion_actual_review_required','suggestion_revision_conflict','suggestion_draft_published','suggestion_job_unavailable','suggestion_legacy_review_required','suggestion_reservation_conflict','stock_forbidden','stock_suggestion_not_enabled','stock_write_not_enabled','invalid_suggestion_issue','invalid_main_painter','suggestion_workshop_revision_conflict','suggestion_issue_lines_mismatch','suggestion_workshop_commit_failed','suggestion_draft_not_published','suggestion_draft_issued'];
+   const rejected=['stock_invalid_suggestion','stock_invalid_suggestion_return','invalid_suggestion_return','return_exceeds_actual','piece_whole_required','suggestion_actual_review_required','suggestion_revision_conflict','suggestion_draft_published','suggestion_job_unavailable','suggestion_legacy_review_required','suggestion_reservation_conflict','stock_forbidden','stock_suggestion_not_enabled','stock_write_not_enabled','invalid_suggestion_cancel','invalid_suggestion_issue','invalid_main_painter','suggestion_workshop_revision_conflict','suggestion_issue_lines_mismatch','suggestion_workshop_commit_failed','suggestion_draft_not_published','suggestion_draft_issued'];
    if(!wasPending&&rejected.includes(code)){
     window.localStorage.removeItem(consDraftKey(d.owner,d.jobNo));d.pending=null;
     d.loaded=false;d.blocked=true;consDraftStatus(d,'Not saved: '+code+'. Reload saved materials.');return;
@@ -804,24 +805,35 @@ async function consDraftLifecycleSend(operation,data){
   }
   if(operation==='SUGGESTION_PUBLISH'){
    if(!response.draft?.publishedAt)throw Error('Publication not confirmed');
+  }else if(operation==='SUGGESTION_CANCEL'){
+   if(!response.draft?.cancelledAt||response.draft.jobCard!==d.jobNo||response.draft.lines?.length!==0)throw Error('Cancellation not confirmed');
   }else if(operation==='SUGGESTION_ISSUE'){
    if(response.receipt?.issue?.jobCard!==d.jobNo||
       response.receipt.issue.clientRequestId!=='suggestion-bridge:'+p.requestId||
       !response.receipt?.stock?.issuedAt||!Number.isSafeInteger(response.receipt.serverRevision))throw Error('Issue not confirmed');
    // Do not replay legacy save() after the server transaction.
    // Reload the authoritative snapshot if the app is clean, without uploading stale state.
-   if(window.zukaitCloud?.ready&&!window.zukaitCloud.dirty&&typeof window.zukaitCloud.syncNow==='function'){
-    try{await window.zukaitCloud.syncNow();}catch(e){console.warn('Issue saved; workshop refresh pending',e);}
+   if(window.zukaitCloud?.ready&&!window.zukaitCloud.dirty&&typeof window.zukaitCloud.pull==='function'){
+    try{await window.zukaitCloud.pull(true);}catch(e){console.warn('Issue saved; workshop refresh pending',e);}
    }
    if(!consDraftCurrent(d))return;
   }else if(!response.receipt||response.receipt.jobCard!==d.jobNo||response.receipt.reservationId!==p.data.reservationId)
    throw Error('Return not confirmed');
   window.localStorage.removeItem(consDraftKey(d.owner,d.jobNo));d.pending=null;
   d.busy=false;await consDraftLoad();
-  if(consDraftCurrent(d)&&d.loaded&&!d.blocked)consDraftStatus(d,operation==='SUGGESTION_PUBLISH'?'Publication confirmed. Stock remains reserved until issue.':operation==='SUGGESTION_ISSUE'?'Issue confirmed. Physical stock and Job Card material record saved.':'Return confirmed. Stock balance updated.');
+  if(consDraftCurrent(d)&&d.loaded&&!d.blocked)consDraftStatus(d,operation==='SUGGESTION_PUBLISH'?'Publication confirmed. Stock remains reserved until issue.':operation==='SUGGESTION_CANCEL'?'Reservation cancelled. Available stock restored.':operation==='SUGGESTION_ISSUE'?'Issue confirmed. Physical stock and Job Card material record saved.':'Return confirmed. Stock balance updated.');
  }catch(e){if(consDraftCurrent(d))consDraftStatus(d,'Unconfirmed transaction: '+String(e.message||e)+'. Retry exact request.');}
  finally{d.busy=false;if(consDraftCurrent(d)){consRenderRows();consDraftRefresh();}}
 }
+window.consCancelSuggestionDraft=function(){
+ const d=draft;
+ if(!consDraftLifecycle()||!consDraftCurrent(d)||!d.loaded||d.blocked||d.busy)return;
+ if(d.pending?.operation==='SUGGESTION_CANCEL')return consDraftLifecycleSend('SUGGESTION_CANCEL');
+ if(d.pending||d.changed||d.issued||!d.revision||!d.lines.length)return;
+ const reason=prompt('Reason for cancelling this saved reservation');if(reason===null)return;
+ if(reason.trim().length<5||reason.trim().length>240)return alert('Enter a cancellation reason (5–240 characters).');
+ if(confirm('Cancel the saved material list and restore available stock?'))return consDraftLifecycleSend('SUGGESTION_CANCEL',{expectedRevision:d.revision,reason:reason.trim()});
+};
 window.consPublishSuggestionDraft=function(){
  const d=draft;
  if(d.pending?.operation==='SUGGESTION_PUBLISH')return consDraftLifecycleSend('SUGGESTION_PUBLISH');
@@ -1012,8 +1024,8 @@ async function consSendStockActual(){
      !Number.isSafeInteger(r.receipt.serverRevision))throw Error('Actual transaction unconfirmed');
   window.localStorage.removeItem(consStockActualJournal(d));d.stockPending=null;
   const total=Number(r.receipt.actual.totalCost||0).toFixed(3);
-  if(window.zukaitCloud?.ready&&!window.zukaitCloud.dirty&&typeof window.zukaitCloud.syncNow==='function'){
-    try{await window.zukaitCloud.syncNow();}catch(e){console.warn('Actual saved; refresh pending',e);}
+  if(window.zukaitCloud?.ready&&!window.zukaitCloud.dirty&&typeof window.zukaitCloud.pull==='function'){
+    try{await window.zukaitCloud.pull(true);}catch(e){console.warn('Actual saved; refresh pending',e);}
   }
   if(consStockActualCurrent(d)){alert('Actual Materials finished and locked. Total material cost: OMR '+total);openPaintingConsumables();}
  }catch(e){if(consStockActualCurrent(d))alert((d.stockPending?'Unconfirmed transaction. Retry exact request: ':'Not saved. Review and reload: ')+String(e.message||e));}
