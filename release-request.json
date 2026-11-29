@@ -3,17 +3,17 @@
   "versionCode": 390,
   "releaseScope": "standard",
   "approvedForStaff": false,
-  "ownerPublicationRequested": false,
-  "ownerRequestedImmediateRelease": false,
+  "ownerPublicationRequested": true,
+  "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
   "releaseHeldByOwner": false,
   "productionBackendChanges": true,
   "backendDeploymentRequired": true,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "PENDING",
+  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "V427 held candidate: Reception Master integration and pre-delivery Supervisor/Reception Job Card details. Exact-source acceptance and coordinated backend deployment required; no inherited V426 approval.",
+  "reason": "Owner explicitly requested V427 publication without unpublished stock reservation. Manual Android/PC acceptance deferred to owner; remaining production backend readback and data-preservation/release gates must be verified before staff publication.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
@@ -39,6 +39,20 @@
       "supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql"
     ],
     "coverage": "Recorded physical vehicle identity links only; older and Mechanical unlinked records not reconciled.",
-    "staffFullEditPR": 164
+    "staffFullEditPR": 164,
+    "stockReservationDeferral": {
+      "status": "DEFERRED_BY_OWNER",
+      "pullRequest": 165,
+      "instruction": "now deffer stock reservation and publish",
+      "excludedFromV427": true
+    },
+    "verifiedCandidate": {
+      "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
+      "signedAcceptanceRun": 46233789848,
+      "receptionVerificationRun": 46233789885,
+      "verificationRun": 46233789969,
+      "automatedChecksPassed": 9
+    },
+    "manualDeviceTesting": "DEFERRED_BY_OWNER_NOT_PERFORMED"
   }
 }
