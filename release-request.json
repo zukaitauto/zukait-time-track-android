@@ -1,214 +1,28 @@
 {
-  "versionName": "V427",
-  "versionCode": 390,
+  "versionName": "V428",
+  "versionCode": 391,
   "releaseScope": "standard",
-  "approvedForStaff": true,
-  "ownerPublicationRequested": true,
-  "ownerRequestedImmediateRelease": true,
-  "ownerRequestedProceed": true,
+  "approvedForStaff": false,
+  "ownerPublicationRequested": false,
+  "ownerRequestedImmediateRelease": false,
+  "ownerRequestedProceed": false,
   "releaseHeldByOwner": false,
-  "productionBackendChanges": true,
-  "backendDeploymentRequired": true,
+  "productionBackendChanges": false,
+  "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
-  "reason": "Owner-authorized immediate V427 coordinated APK/PC publication; exact signed source and all eight automated checks verified; remaining manual acceptance deferred, including fresh backup restore and Time Management investigation. Stock reservation excluded. Protected coordinated publication and live asset checks mandatory.",
+  "physicalAcceptanceStatus": "NOT_RUN",
+  "freshProductionBackupRestoreStatus": "NOT_RUN",
+  "productionAuthenticatedAcceptance": "NOT_RUN",
+  "reason": "V428 dashboard-only candidate: ID001 blue, approved leave grey, existing monthly follow-up directly below Job Card Search. Vehicle Master enhancements postponed. Await exact-source automated and signed acceptance evidence; no publication approval yet.",
   "previousPublishedRelease": {
-    "versionName": "V426",
-    "versionCode": 389,
-    "releaseTag": "release-V426-architecture-v2",
-    "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8"
-  },
-  "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-  "signedAcceptanceRun": 46240146842,
-  "verificationRun": 46240146872,
-  "receptionVerificationRun": 46240146845,
-  "approvedAt": "2026-11-29T08:10:00Z",
-  "publishNonce": "V427-owner-approved-20261129-5ff3e3755f59",
-  "releasePreparation": {
-    "integratedPR": 163,
-    "verifiedPreVersionSource": "1cfa0d063bc6c142a4934e5c2134f2eafc20f945",
-    "manualAcceptanceNotVerified": true,
-    "productionBackendStatus": "WORKSHOP_API_DEPLOYED_READBACK_VERIFIED",
-    "stagedSql": [
-      "supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql",
-      "supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql",
-      "supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql",
-      "supabase/staged/VEHICLE_MASTER_HISTORY.sql",
-      "supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql"
-    ],
-    "coverage": "Recorded physical vehicle identity links only; older and Mechanical unlinked records not reconciled.",
-    "staffFullEditPR": 164,
-    "stockReservationDeferral": {
-      "status": "DEFERRED_BY_OWNER",
-      "pullRequest": 165,
-      "instruction": "now deffer stock reservation and publish",
-      "excludedFromV427": true
-    },
-    "verifiedCandidate": {
-      "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-      "signedAcceptanceRun": 46240146842,
-      "verificationRun": 46240146872,
-      "receptionVerificationRun": 46240146845,
-      "automatedChecksPassed": 8,
-      "stockSafetyRun": 46240146852,
-      "connectionSafetyRun": 46240146835,
-      "androidBuildRun": 46240146869,
-      "mechanicalAccountingContractsRun": 46240146844,
-      "accountantVerificationRun": 46240146871,
-      "signedArtifactId": 15300969790,
-      "signedArtifactDigest": "sha256:16446310cf4971d3575af274336af0ed052f9b8da5bda02331358970088ebf69"
-    },
-    "manualDeviceTesting": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-    "productionBackendVerification": {
-      "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
-      "verifiedAt": "2026-11-29T06:49:30.853084Z",
-      "edgeFunction": "workshop-api",
-      "previousVersion": 161,
-      "deployedVersion": 162,
-      "bundleSha256": "056098df97628f962ebff4472a31c2461da6e61f006a53f90499fc0053619652",
-      "exactRuntimeFiles": 62,
-      "requiredSqlFunctionsPresent": 17,
-      "exactV427SqlBodies": 12,
-      "serviceRoleOnlyFunctionsVerified": 17,
-      "workshopRevisionBefore": 18259,
-      "workshopRevisionAfter": 18259,
-      "stockReservationExcluded": true,
-      "unusedRepositoryModulesExcluded": [
-        "accountant/extensions/bill_contracts.js",
-        "accountant/extensions/payables_rules.js",
-        "accountant/extensions/supplier_contracts.js",
-        "accountant/extensions/supplier_reads.js",
-        "job_number_rules.js"
-      ],
-      "staffAuth": {
-        "version": 18,
-        "status": "PRESERVED_EXISTING_PRODUCTION_POLICY",
-        "reason": "Six active Employee accounts require password change. Separate authentication-policy reconciliation is required; changing login behavior was not necessary for V427 Job Card fixes."
-      },
-      "authenticatedProductionAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
-      "freshBackupRestore": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "liveRoleSessionSmoke": {
-        "checkedAt": "2026-11-29T07:09:22.528291Z",
-        "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
-        "managerAccountsSeen": 1,
-        "supervisorAccountsSeen": 2,
-        "receptionistAccountsSeen": 1,
-        "successfulWorkshopApiPostRequests": 493,
-        "successfulStaffAuthPostRequests": 9,
-        "observed5xx": 0,
-        "workshop401": 6,
-        "staffAuth403": 2,
-        "ownerReportedManagerSignIn": true,
-        "fullEditSaveAndCrossRoleDenial": "NOT_INDEPENDENTLY_VERIFIED",
-        "scope": "Aggregate live session and HTTP activity since deployment; no per-route or browser session access; no production Job Card changed."
-      }
-    },
-    "publicationPreflight": {
-      "ownerStaffApprovalRecorded": true,
-      "exactSourceSignedBuildPending": false,
-      "independentAcceptanceGateStillPending": false,
-      "technicalApprovalPending": false,
-      "failedBuildCause": "Approved flag with no exact signed candidate; outdated Stock guard expected undeployed backend",
-      "stockGuardCorrected": true,
-      "exactSourceSignedBuildVerified": true,
-      "namedPublicationRefNeedsUpdate": false,
-      "manualAcceptanceDeferredByOwner": true,
-      "publicationDispatch": "SCOPED_VERIFIED_WORKFLOW_REQUESTED"
-    },
-    "fullEditTimeoutCorrection": {
-      "pullRequest": 173,
-      "sqlSourceCommit": "79ac241cd13b84bbbe3d9b237653f464ba435abb",
-      "sqlBlob": "7122e8ba30d6d452da7532d7e08b62109491dfe1",
-      "deployed": true,
-      "readbackAt": "2026-11-29T07:31:30.995886Z",
-      "qa": {
-        "managerMs": 5434.1,
-        "supervisorMs": 5823.88,
-        "receptionistMs": 5666.62,
-        "syntheticAuditEntriesAdded": 9864,
-        "helperRegressionPass": 11,
-        "managerExactRetryPassed": true,
-        "allBusinessDataRolledBack": true,
-        "concurrentProductionLoadVerified": false
-      },
-      "production": {
-        "revisionBefore": 18262,
-        "revisionAfter": 18262,
-        "deltaBodyMd5": "ca2c42ce1e4a87769f0e8d7896561e4e",
-        "undoBodyMd5": "b56cc1a57f8b6646c9c2271b3e2172b6",
-        "serviceRoleOnly": true,
-        "jc12176Location": "VWC",
-        "liveSaveRetest": "MANAGER_JC12176_CONFIRMED",
-        "liveSaveEvidence": {
-          "revision": 18265,
-          "editRevision": 29,
-          "location": "VIW",
-          "movementDate": "2026-11-29",
-          "receptionLocation": "VIW",
-          "checkedAfterUserSave": true
-        }
-      },
-      "stockReservationExcluded": true,
-      "merged": true
-    },
-    "supersededCandidate": {
-      "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
-      "signedAcceptanceRun": 46233789848,
-      "verificationRun": 46233789969,
-      "receptionVerificationRun": 46233789885
-    },
-    "integratedNavigation": {
-      "pr": 174,
-      "mergeCommit": "ec539c909a4d9a8191ccb81ffd67a86c3c8f6d90",
-      "passedRegressionRun": 46239061717,
-      "passedPrChecks": 5,
-      "requiresNewExactSignedBuild": true
-    },
-    "ownerPublicationAuthorization": {
-      "requested": true,
-      "immediate": true,
-      "previousTechnicalApprovalAt": "2026-11-29T06:54:38Z",
-      "previousPublicationNonce": "V427-owner-20261129T065438Z-e6b1d572c564",
-      "instruction": "publish",
-      "scope": "V427 with merged Full Edit navigation and SQL fix; stock reservation excluded",
-      "technicalApprovalPendingExactSignedBuild": false
-    },
-    "ownerRequestedDeferrals": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "versionName": "V427",
-      "versionCode": 390,
-      "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-      "signedAcceptanceRun": 46240146842,
-      "authorizedBy": "Owner in this conversation",
-      "instruction": "differ that and publish",
-      "recordedDate": "2026-11-29",
-      "scope": [
-        "fresh_backup_restored",
-        "time_management_timeout_investigation"
-      ],
-      "risk": "Fresh production recovery point and isolated restore not verified; Time Management timeout observed at 07:49:37 UTC remains unresolved. No existing data/history deletion or Stock activation authorized."
-    }
-  },
-  "v427AcceptanceDeferral": {
     "versionName": "V427",
     "versionCode": 390,
-    "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-    "signedAcceptanceRun": 46240146842,
-    "checks": [
-      "client_https_restart",
-      "physical_android",
-      "physical_safari",
-      "full_data_preservation",
-      "fresh_backup_restored",
-      "pc_site_reconciled",
-      "production_backend_smoke"
-    ],
-    "status": "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER",
-    "authorizedBy": "Owner in this conversation",
-    "instruction": "differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it",
-    "recordedDate": "2026-11-29",
-    "scope": "Uncompleted portions of manual acceptance only; retain actual partial evidence, verified signed source, production backend readback, Stock exclusion and protected coordinated publication."
-  }
+    "releaseTag": "release-V427-architecture-v2",
+    "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e"
+  },
+  "sourceCommit": null,
+  "signedAcceptanceRun": null,
+  "verificationRun": null,
+  "approvedAt": null,
+  "publishNonce": null
 }
