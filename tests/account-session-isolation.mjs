@@ -104,6 +104,7 @@ const request=(w,action)=>w.fetch(workshop,{headers:{},body:JSON.stringify({acti
  const b=boot();await b.w.login();
  b.w.eval('state.jobs.push({no:"UNCONFIRMED-TASK"})');
  const journal='zukait_employee_time_pending_v1:M1';b.w.localStorage.setItem(journal,'original-command');
+ const input=b.w.document.createElement('input');input.value='Unsaved vehicle details';b.w.document.getElementById('modal').append(input);
  const before=b.requests.length,hold=deferred();
  b.handler(body=>body.action==='save'?Promise.resolve({status:503,json:async()=>({ok:false,code:'database_busy'})}):body.action==='revision'?hold.promise:null);
  await request(b.w,'save');assert.equal(b.w.zukaitSessionPrivacy.locked,false);assert.equal(b.w.zukaitSessionPrivacy.interrupted,true);
@@ -114,8 +115,11 @@ const request=(w,action)=>w.fetch(workshop,{headers:{},body:JSON.stringify({acti
  hold.resolve({status:200,json:async()=>({ok:true,user:manager,revision:5})});
  assert.equal(await recovery,true);assert.equal(b.w.zukaitSessionPrivacy.locked,false);assert.equal(b.w.zukaitSessionPrivacy.interrupted,false);
  assert.equal(b.w.me.id,'M1');assert.equal(b.w.localStorage.getItem(journal),'original-command');
+ assert.equal(input.isConnected,true);assert.equal(input.value,'Unsaved vehicle details');
  assert.ok(b.w.eval('state.jobs.some(j=>j.no==="UNCONFIRMED-TASK")'));
- assert.deepEqual(b.requests.slice(before).map(x=>x.body.action),['save','revision'],'recovery performs no login, reset or mutation replay');
+ const recoveryActions=b.requests.slice(before).map(x=>x.body.action);
+ assert.deepEqual(recoveryActions.slice(0,2),['save','revision']);
+ assert.ok(recoveryActions.slice(2).every(x=>['revision','load','live_status'].includes(x)),'only read-only background refresh may follow authenticated recovery');
  b.close();
 }
 for(const fault of ['network','html','wrong-user','invalid-session']){
