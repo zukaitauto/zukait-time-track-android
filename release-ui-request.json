@@ -1,6 +1,6 @@
 {
-  "versionName": "V427",
-  "versionCode": 390,
+  "versionName": "V428",
+  "versionCode": 391,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,12 +13,12 @@
   "physicalAcceptanceStatus": "NOT_RUN",
   "freshProductionBackupRestoreStatus": "NOT_RUN",
   "productionAuthenticatedAcceptance": "NOT_RUN",
-  "reason": "V427 held coordinated candidate: Reception Vehicle Master, Customer Master, and pre-delivery staff full Job Card details. Standalone UI publication remains disabled.",
+  "reason": "V428 coordinated dashboard-only candidate; standalone UI publication remains disabled.",
   "previousPublishedRelease": {
-    "versionName": "V426",
-    "versionCode": 389,
-    "releaseTag": "release-V426-architecture-v2",
-    "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8"
+    "versionName": "V427",
+    "versionCode": 390,
+    "releaseTag": "release-V427-architecture-v2",
+    "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
