@@ -179,6 +179,11 @@ function install(){
   const header=root.querySelector(role()==='Manager'?'.v135-manager-header,.v111-manager-header':'.v143-header');
   if(header)header.insertAdjacentElement('afterend',slot);else root.prepend(slot);
  }
+ // Keep the existing Manager cards directly below the persistent search, even after another dashboard renderer mounts.
+ if(role()==='Manager'){
+  const search=root.querySelector('[data-wo-persistent-search]');
+  if(search?.parentNode===root&&search.nextElementSibling!==slot)search.insertAdjacentElement('afterend',slot);
+ }
  const markup='<div class="v251-followup-layout">'+html()+(role()==='Manager'?insuranceHtml():'')+'</div>',old=slot.querySelector('[data-v251-cash-pulse]');
  if(!old||slot.__cashPulseMarkup!==markup){if(old)patchCards(slot,markup);else slot.innerHTML=markup;slot.__cashPulseMarkup=markup;}
 }
