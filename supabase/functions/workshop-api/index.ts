@@ -21,7 +21,7 @@ import { createMechanicalInspectionStorage } from './extensions/mechanical_inspe
 import { subletTransition } from './sublet_rules.js';
 import {accountantApi,accountantError} from './accountant/api.js';
 import {insuranceProjection,insuranceLpoTransition} from './insurance_management_rules.js';
-import { jobEditTransition, jobEditProjection,jobViewProjection,jobViewWithIntakeDescription, preserveJobEditAuthority, optionalJobAmount, staffFullEditAllowed } from "./job_edit_rules.js";
+import { jobEditTransition, jobEditProjection,jobViewProjection,jobViewWithIntakeDescription, preserveJobEditAuthority, optionalJobAmount, staffFullEditAllowed, jobFieldEditBaseline } from "./job_edit_rules.js";
 import { preserveJobTypeAuthority } from "./job_type_authority.js";
 import "./paint_order_rules.js";
 const paintOrderRules = (globalThis as any).zukaitPaintOrderRules;
@@ -1944,7 +1944,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "job_card_edit") {
       if (!["Manager","Supervisor","Receptionist"].includes(String(user.role))) return reply({ok:false,code:"job_edit_forbidden"},403);
-      if (!["GET","EDIT","PRE_DELIVERY_FULL_EDIT"].includes(body.operation) || JSON.stringify(body).length>16000) return reply({ok:false,code:"job_edit_invalid_fields"},400);
+      if (!["GET","EDIT","PRE_DELIVERY_FULL_EDIT"].includes(body.operation) || JSON.stringify(body).length>(body.fieldEdit===true?64000:16000)) return reply({ok:false,code:"job_edit_invalid_fields"},400);
       if (Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
           Deno.env.get("ZUKAIT_COMPACT_JOB_NOTES_ENABLED") !== "false") {
         const saved = await saveWorkshopJobNotes({admin,user,body,transition:jobEditTransition});
@@ -1958,7 +1958,7 @@ Deno.serve(async (req: Request) => {
         if(readError)throw readError;
         const job=((current.jobs??current.data?.jobs)||[]).find(j=>String(j.no).trim().toUpperCase()===String(body.jobCard).trim().toUpperCase());
         if(!job||job.deleted||job.archived||job.cancelled||job.no==="ID001")return reply({ok:false,code:"job_not_available"},404);
-        return reply({ok:true,job:await jobViewWithIntakeDescription(admin,job),invoice_locked:job.finalInvoiceAmount!=null&&job.finalInvoiceAmount!=="",full_details:staffFullEditAllowed(job,user)});
+        return reply({ok:true,job:await jobViewWithIntakeDescription(admin,job),invoice_locked:job.finalInvoiceAmount!=null&&job.finalInvoiceAmount!=="",full_details:staffFullEditAllowed(job,user),edit_baseline:jobFieldEditBaseline(job)});
       }
       for(let attempt=0;attempt<8;attempt++){
         const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
