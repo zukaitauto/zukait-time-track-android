@@ -3,7 +3,7 @@
   "versionCode": 393,
   "releaseScope": "standard",
   "approvedForStaff": false,
-  "ownerPublicationRequested": true,
+  "ownerPublicationRequested": false,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
   "releaseHeldByOwner": false,
@@ -19,5 +19,7 @@
     "versionCode": 392,
     "releaseTag": "release-V429-architecture-v2",
     "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f"
-  }
+  },
+  "approvedAt": null,
+  "publishNonce": null
 }

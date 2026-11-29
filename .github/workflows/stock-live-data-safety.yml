@@ -122,7 +122,8 @@ jobs:
           const approvedV429=request.versionName==='V429' && request.approvedForStaff===true && request.sourceCommit==='2a0a7472a4e5d6f6822f574e1393a975515f788f' && request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false;
           if(approvedV429) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
           const heldV429=request.releaseScope==='standard' && request.versionName==='V429' && request.versionCode===392 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.ownerPublicationRequested===false && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427 && !heldV428 && !approvedV428 && !heldV429 && !approvedV429))
+          const heldV430=request.releaseScope==='standard' && request.versionName==='V430' && request.versionCode===393 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.ownerPublicationRequested===false && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
+          if(request.phase2ActivationApproved!==false || (!heldV430 && !uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427 && !heldV428 && !approvedV428 && !heldV429 && !approvedV429))
             throw Error('Unexpected Stock backend activation or release scope');
           const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
           if(!html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'))
