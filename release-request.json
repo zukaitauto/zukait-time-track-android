@@ -20,10 +20,10 @@
     "releaseTag": "release-V426-architecture-v2",
     "sourceCommit": "e47889c6631f43395ad548fae7d82b7923ac4ef8"
   },
-  "sourceCommit": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null,
-  "receptionVerificationRun": null,
+  "sourceCommit": "e6b1d572c56440b33be503190b8065c43bc70bd4",
+  "signedAcceptanceRun": 46233789848,
+  "verificationRun": 46233789969,
+  "receptionVerificationRun": 46233789885,
   "approvedAt": null,
   "publishNonce": null,
   "releasePreparation": {
@@ -82,6 +82,15 @@
       },
       "authenticatedProductionAcceptance": "NOT_RUN",
       "freshBackupRestore": "NOT_VERIFIED"
+    },
+    "publicationPreflight": {
+      "runtimeSourceDrift": false,
+      "sourceComparedAt": "2026-11-29",
+      "onlyChangedFileSinceCandidate": "release-request.json",
+      "signedRunVerified": true,
+      "receptionRunVerified": true,
+      "buildRunVerified": true,
+      "approvalHeldForUnverifiedAcceptance": true
     }
   }
 }
