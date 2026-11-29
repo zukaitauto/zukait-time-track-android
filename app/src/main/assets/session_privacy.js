@@ -116,13 +116,53 @@
     if(navigator.onLine&&!/session expired|identity changed|sign in again/i.test(message))retryVerification();
   }
   function unlock(){if(!navigator.onLine)return;cancelRetry();try{sessionStorage.removeItem('zukait_session_retry_attempt');}catch(_){}verifiedActor=identity();locked=false;root.removeAttribute('data-session-locked');}
-  function invalidate(){cancelRetry();verifiedActor=null;generation++;for(const c of controllers)c.abort();controllers.clear();lock();}
+  function invalidate(){cancelProbe();interrupted=false;probeAttempt=0;clearTimeout(noticeTimer);const banner=document.getElementById('zukaitConnectionNotice');if(banner)banner.style.display='none';cancelRetry();verifiedActor=null;generation++;for(const c of controllers)c.abort();controllers.clear();lock();}
   const identity=()=>{try{const s=JSON.parse(localStorage.getItem('zukait_secure_session_v42')||'null');return JSON.stringify([s?.user?.id,s?.user?.role,s?.token||window.AndroidBridge?.getSecureSessionToken?.()||'']);}catch(_){return '';}};
+  // Connectivity is separate from identity. Only an already verified document
+  // may remain visible during an outage; cold starts and account changes stay locked.
+  let interrupted=false,probeTimer=null,probeAttempt=0,probeBusy=false,noticeTimer=null;
+  function notice(message,restored=false){
+    if(!document.body)return;
+    let banner=document.getElementById('zukaitConnectionNotice');
+    if(!banner){banner=document.createElement('div');banner.id='zukaitConnectionNotice';banner.setAttribute('role','status');document.body.appendChild(banner);}
+    banner.textContent=message;banner.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483646;padding:10px 16px;font:700 14px system-ui;color:white;background:'+(restored?'#166534':'#a42626')+';text-align:center;pointer-events:none';
+    clearTimeout(noticeTimer);if(restored)noticeTimer=setTimeout(()=>{banner.style.display='none';},3500);
+  }
+  function cancelProbe(){if(probeTimer!==null)clearTimeout(probeTimer);probeTimer=null;}
+  function scheduleProbe(){
+    if(probeTimer!==null||probeBusy||!interrupted||locked||!navigator.onLine)return;
+    const delay=Math.min(60000,2000*2**Math.min(probeAttempt,5))*(0.75+Math.random()*0.5);
+    probeTimer=setTimeout(()=>{probeTimer=null;void probeConnection();},delay);
+  }
+  function connectionLost(){
+    if(locked||!verifiedActor||verifiedActor!==identity())return false;
+    interrupted=true;notice('Connection lost. You can keep working. Changes haven’t been saved to the server.');
+    scheduleProbe();return true;
+  }
+  async function probeConnection(){
+    if(!interrupted||locked||probeBusy||!navigator.onLine)return false;
+    const actor=identity(),ticket=generation;probeBusy=true;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+    try{
+      const saved=JSON.parse(localStorage.getItem('zukait_secure_session_v42')||'null');
+      const token=saved?.token||window.AndroidBridge?.getSecureSessionToken?.()||'';
+      if(!token){invalidate();return false;}
+      const response=await originalFetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_-sg597IpB0MLIHdDoedRIA_MTt0Sa9A','x-zukait-session':token},body:JSON.stringify({action:'revision'}),signal:controller.signal,cache:'no-store'});
+      const body=await response.json();
+      if(ticket!==generation||actor!==identity()||locked||!navigator.onLine)return false;
+      if(response.status===401||body?.code==='invalid_session'){invalidate();lock('Session expired. Sign in again to verify your account.');return false;}
+      if(response.status!==200||body?.ok!==true)throw Error('CONNECTION_UNAVAILABLE');
+      if(body.user?.id!==saved?.user?.id||body.user?.role!==saved?.user?.role){invalidate();lock('Session identity changed. Sign in again.');return false;}
+      interrupted=false;probeAttempt=0;notice('Connection restored',true);return true;
+    }catch(_){probeAttempt++;return false;}
+    finally{clearTimeout(timer);probeBusy=false;scheduleProbe();}
+  }
   const originalFetch=window.fetch.bind(window);
   window.fetch=async function(input,options={}){
     const url=String(input?.url||input);
     if(!url.startsWith('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/'))return originalFetch(input,options);
-    if(!navigator.onLine)throw Error('CONNECTION_UNAVAILABLE');
+    if(!navigator.onLine){connectionLost();throw Error('CONNECTION_UNAVAILABLE');}
+    if(interrupted&&!locked){scheduleProbe();throw Error('CONNECTION_UNAVAILABLE');}
     if(locked&&url.endsWith('/workshop-api')){
       const payload=JSON.parse(options.body||'{}'),action=payload.action;
       const receptionRead=action==='reception'&&['MASTER','STAFF','CAPABILITIES','LIST','GET'].includes(payload.command?.operation);
@@ -133,20 +173,10 @@
     if(url.endsWith('/workshop-api')){
       try{apiAction=String(JSON.parse(options.body||'{}').action||'load');}catch(_){}
     }
-    // A confirmed user's isolated background read may return 429/5xx while
-    // the rest of the workshop API remains healthy. Let the existing sync
-    // circuit report that failure; do not hide the verified dashboard.
-    // Transport loss, uncertain writes, cold startup and expired sessions
-    // remain fail-closed behind the privacy screen.
-    const backgroundRead=new Set(['revision','load','live_status','monthly_followup','reception_dashboard',
-      'reception_list','reception_get','receptionist_live_status','receptionist_delivery_list','customer_profile_search','customer_master_search','vehicle_master_history',
-      'accountant_dashboard','accountant_report','notification_receipts']).has(apiAction);
-    const lost=(temporaryServerResponse=false)=>{
-      if(temporaryServerResponse&&backgroundRead&&!locked&&verifiedActor===actor&&
-         ticket===generation&&navigator.onLine)return;
+    const lost=()=>{
+      if(ticket!==generation||actor!==identity())return;
       lastFailureSequence=Math.max(lastFailureSequence,sequence);
-      lock('Workshop connection interrupted. Your current task is preserved. Rechecking automatically…');
-      retryVerification();
+      if(!connectionLost())lock('Workshop connection interrupted. Rechecking automatically…');
     };
     const abort=()=>controller.abort();options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();
     const check=()=>{if(ticket!==generation||actor!==identity()||!navigator.onLine)throw Error('STALE_SESSION');};
@@ -203,12 +233,12 @@
       location.replace(location.hostname==='appassets.androidplatform.net'||location.protocol==='file:'?'offline_test.html':'index.html');
     }catch(e){lock(e.message);}
   }
-  window.zukaitSessionPrivacy={lock,unlock,invalidate,signOut,reconnect,clearCachedStorage,get generation(){return generation},get locked(){return locked}};
+  window.zukaitSessionPrivacy={lock,unlock,invalidate,signOut,reconnect,clearCachedStorage,get generation(){return generation},get locked(){return locked},get interrupted(){return interrupted},connectionLost,probeConnection};
   lock('Verifying session and server connection…');
   document.addEventListener('DOMContentLoaded',()=>{if(locked)screen(navigator.onLine?'Verifying session and server connection…':'Connection unavailable. Reconnect to verify your session.');});
-  window.addEventListener('offline',()=>{invalidate();window.zukaitCloud?.stop?.();});
+  window.addEventListener('offline',()=>{if(!connectionLost()){invalidate();window.zukaitCloud?.stop?.();}});
   // A fresh document verifies identity and reloads the snapshot on reconnect.
-  window.addEventListener('online',()=>{if(locked)location.reload();});
+  window.addEventListener('online',()=>{if(locked)retryVerification();else if(interrupted)scheduleProbe();});
   window.addEventListener('pageshow',event=>{if(event.persisted){invalidate();location.reload();}});
   window.addEventListener('storage',event=>{if(event.key===null||event.key==='zukait_secure_session_v42'){invalidate();location.reload();}});
 })();
