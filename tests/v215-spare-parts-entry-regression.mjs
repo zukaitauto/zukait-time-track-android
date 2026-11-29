@@ -63,7 +63,8 @@ function fixture(userRole = 'Supervisor', userId = 'SUP002', sharedRows = null) 
         const prior=serverRows.find(row=>row.event_id===event.eventId);
         if(prior && (prior.actor_id!==event.actorId || JSON.stringify(prior.payload)!==JSON.stringify(event.payload)))throw Object.assign(new Error('event_id_conflict'),{code:'event_id_conflict'});
         if(!prior)serverRows.push({event_id:event.eventId,entity_id:event.entityId,actor_id:event.actorId,event_type:event.type,revision:event.serverRevision,server_time:new Date().toISOString(),payload:copy(event.payload)});
-        return {ok:true};
+        const saved=serverRows.find(row=>row.event_id===event.eventId);
+        return {ok:true,event_id:saved.event_id,server_revision:saved.revision,server_time:saved.server_time};
       }
     }
   };
@@ -593,50 +594,32 @@ test('receipt collision refresh allows the remaining batch and full Supervisor v
  assert.equal(first.serverRows.filter(r=>r.payload.to==='RECEIVED').length,3);
 });
 
-test('offline receipt replay after competing batch refreshes quantity and permits only the remaining batch',async()=>{
+test('failed offline receipt requires review after a competing batch',async()=>{
  const online=fixture('Purchaser','PUR001');
  online.serverRows.find(r=>r.event_type==='SPARE_PART_LISTED').payload.qty=3;
  online.serverRows.splice(online.serverRows.findIndex(r=>r.payload.to==='SUPERVISOR_VERIFIED'),1);
  online.parts.hydrateFromServerRows(copy(online.serverRows));
- const offline=fixture('Purchaser','PUR002',online.serverRows);
- offline.fail('NETWORK');
- const queued=await offline.parts.transitionItem(offline.listNo,offline.partId,'RECEIVED','',{receivedQty:1});
- assert.equal(queued.ok,true);
- assert.equal(offline.lists()[0].items[0].pendingSync,true);
- assert.equal(offline.window.zukaitV2.queue.pending().length,1);
+ const offline=fixture('Purchaser','PUR002',online.serverRows);offline.fail('NETWORK');
+ const failed=await offline.parts.transitionItem(offline.listNo,offline.partId,'RECEIVED','',{receivedQty:1});
+ assert.equal(failed.ok,false);assert.equal(failed.detail,'NETWORK');assert.equal(offline.lists()[0].items[0].receivedQty,1);assert.equal(offline.window.zukaitV2.queue.pending().length,0);
  assert.equal((await online.parts.transitionItem(online.listNo,online.partId,'RECEIVED','',{receivedQty:1})).ok,true);
- offline.fail(null);await queueFlusher(offline)();
- assert.equal(offline.window.zukaitV2.queue.conflicts().length,1);
- assert.equal(offline.window.zukaitV2.queue.pending().length,0);
+ offline.fail(null);
+ assert.equal((await offline.parts.transitionItem(offline.listNo,offline.partId,'RECEIVED','',{receivedQty:1})).ok,false,'Changed receipt quantity requires review');
  assert.equal(offline.lists()[0].items[0].receivedQty,2);
- assert.equal(offline.lists()[0].items[0].pendingSync,undefined);
  assert.equal((await offline.parts.transitionItem(offline.listNo,offline.partId,'RECEIVED','',{receivedQty:1})).ok,true);
  assert.equal(offline.lists()[0].items[0].receivedQty,3);
- const attempts=offline.commits.length;
- await queueFlusher(offline)();
- assert.equal(offline.commits.length,attempts,'Rejected batch must not retry automatically');
- assert.equal(online.serverRows.filter(r=>r.payload.to==='RECEIVED').length,3);
 });
 
-test('queued receipt keeps its pending quantity through hydration and clears it after successful reconnect',async()=>{
+test('network failure retains confirmed quantity until an explicit retry succeeds',async()=>{
  const purchaser=fixture('Purchaser','PUR001');
  purchaser.serverRows.find(r=>r.event_type==='SPARE_PART_LISTED').payload.qty=3;
  purchaser.serverRows.splice(purchaser.serverRows.findIndex(r=>r.payload.to==='SUPERVISOR_VERIFIED'),1);
- purchaser.parts.hydrateFromServerRows(copy(purchaser.serverRows));
- purchaser.fail('NETWORK');
+ purchaser.parts.hydrateFromServerRows(copy(purchaser.serverRows));purchaser.fail('NETWORK');
+ assert.equal((await purchaser.parts.transitionItem(purchaser.listNo,purchaser.partId,'RECEIVED','',{receivedQty:1})).ok,false);
+ await purchaser.parts.hydrateAuthoritativeLists();assert.equal(purchaser.lists()[0].items[0].receivedQty,1);assert.equal(purchaser.lists()[0].items[0].pendingSync,undefined);
+ purchaser.fail(null);assert.equal((await queueFlusher(purchaser)()).synced,0);
  assert.equal((await purchaser.parts.transitionItem(purchaser.listNo,purchaser.partId,'RECEIVED','',{receivedQty:1})).ok,true);
- await purchaser.parts.hydrateAuthoritativeLists();
- assert.equal(purchaser.lists()[0].items[0].receivedQty,2);
- assert.equal(purchaser.lists()[0].items[0].pendingSync,true);
- assert.equal((await purchaser.parts.transitionItem(purchaser.listNo,purchaser.partId,'RECEIVED','',{receivedQty:1})).reason,'PENDING_SYNC');
- purchaser.fail(null);
- assert.equal((await queueFlusher(purchaser)()).synced,1);
- await purchaser.parts.hydrateAuthoritativeLists();
- assert.equal(purchaser.lists()[0].items[0].receivedQty,2);
- assert.equal(purchaser.lists()[0].items[0].pendingSync,undefined);
- assert.equal(purchaser.lists()[0].items[0].pendingEventId,undefined);
- const fresh=fixture('Supervisor','SUP003',purchaser.serverRows);
- assert.equal(fresh.lists()[0].items[0].receivedQty,2);
+ const fresh=fixture('Supervisor','SUP003',purchaser.serverRows);assert.equal(fresh.lists()[0].items[0].receivedQty,2);
  assert.equal((await fresh.parts.transitionItem(fresh.listNo,fresh.partId,'SUPERVISOR_VERIFIED')).reason,'RECEIPT_INCOMPLETE');
 });
 
@@ -979,9 +962,10 @@ test('arrival rejection requires reason and handles queued or stale decisions',a
  assert.equal(f.commits.length,0);
  f.window.prompt=()=> 'Not arrived';f.fail('NETWORK');
  await f.parts.rejectArrival({dataset:{list:f.listNo,item:f.partId}});
- assert.equal(f.lists()[0].items[0].status,'ORDERED');
- assert.equal(f.lists()[0].items[0].pendingSync,true);
- assert.ok(f.alerts.some(s=>s.includes('notification will appear after sync')));
+ assert.equal(f.lists()[0].items[0].status,'RECEIVED');
+ assert.equal(f.lists()[0].items[0].pendingSync,undefined);
+ assert.equal(f.window.zukaitV2.queue.pending().length,0);
+ assert.ok(f.alerts.some(s=>s.includes('NETWORK')));
  const fresh=fixture('Supervisor');fresh.window.prompt=()=> 'Not arrived';
  await fresh.parts.rejectArrival({dataset:{list:fresh.listNo,item:fresh.partId}});
  assert.equal(fresh.commits.length,0,'Verified parts must not be rejected as unconfirmed arrivals');
