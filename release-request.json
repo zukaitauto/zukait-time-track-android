@@ -12,7 +12,7 @@
   "phase2ActivationApproved": false,
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
-  "productionAuthenticatedAcceptance": "LIVE_ROLE_SESSION_SMOKE_VERIFIED_FULL_WORKFLOW_PENDING",
+  "productionAuthenticatedAcceptance": "LIVE_ROLE_SESSIONS_VERIFIED_JOB_EDIT_RETEST_REQUIRED",
   "reason": "Owner explicitly approved staff publication of verified V427 excluding deferred stock reservation. Workshop API v162 exact source readback verified. Independent acceptance requirements remain outstanding and have not been marked passed.",
   "previousPublishedRelease": {
     "versionName": "V426",
@@ -80,7 +80,7 @@
         "status": "PRESERVED_EXISTING_PRODUCTION_POLICY",
         "reason": "Six active Employee accounts require password change. Separate authentication-policy reconciliation is required; changing login behavior was not necessary for V427 Job Card fixes."
       },
-      "authenticatedProductionAcceptance": "LIVE_ROLE_SESSION_SMOKE_VERIFIED_FULL_WORKFLOW_PENDING",
+      "authenticatedProductionAcceptance": "LIVE_ROLE_SESSIONS_VERIFIED_JOB_EDIT_RETEST_REQUIRED",
       "freshBackupRestore": "NOT_VERIFIED",
       "liveRoleSessionSmoke": {
         "checkedAt": "2026-11-29T07:09:22.528291Z",
@@ -108,6 +108,33 @@
       "approvalHeldForUnverifiedAcceptance": false,
       "ownerStaffApprovalRecorded": true,
       "independentAcceptanceGateStillPending": true
+    },
+    "fullEditTimeoutCorrection": {
+      "pullRequest": 173,
+      "sqlSourceCommit": "79ac241cd13b84bbbe3d9b237653f464ba435abb",
+      "sqlBlob": "7122e8ba30d6d452da7532d7e08b62109491dfe1",
+      "deployed": true,
+      "readbackAt": "2026-11-29T07:31:30.995886Z",
+      "qa": {
+        "managerMs": 5434.1,
+        "supervisorMs": 5823.88,
+        "receptionistMs": 5666.62,
+        "syntheticAuditEntriesAdded": 9864,
+        "helperRegressionPass": 11,
+        "managerExactRetryPassed": true,
+        "allBusinessDataRolledBack": true,
+        "concurrentProductionLoadVerified": false
+      },
+      "production": {
+        "revisionBefore": 18262,
+        "revisionAfter": 18262,
+        "deltaBodyMd5": "ca2c42ce1e4a87769f0e8d7896561e4e",
+        "undoBodyMd5": "b56cc1a57f8b6646c9c2271b3e2172b6",
+        "serviceRoleOnly": true,
+        "jc12176Location": "VWC",
+        "liveSaveRetest": "PENDING"
+      },
+      "stockReservationExcluded": true
     }
   }
 }
