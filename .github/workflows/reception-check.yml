@@ -1812,3 +1812,54 @@ jobs:
           set -euo pipefail
           gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/publish-approved-release.yml/dispatches" --raw-field ref=architecture-v2
           echo 'V409 exact-source UI-only protected publication dispatched.'
+
+  dispatch_pinned_v427:
+    name: Dispatch owner-authorized V427 coordinated release
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/architecture-v2' &&
+      github.event.head_commit.message == 'Owner-authorized one-time V427 coordinated publication'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify owner deferral, exact signed candidate and all eight original checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SOURCE='5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e'
+          test "$(git rev-parse origin/architecture-v2)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/release/v427-approved-source" --jq '.object.sha')" = "$SOURCE"
+          node scripts/verify-v305-acceptance.cjs
+          jq -e --arg sha "$SOURCE" '.versionName=="V427" and .versionCode==390 and .sourceCommit==$sha and .approvedForStaff==true and .ownerPublicationRequested==true and .ownerRequestedImmediateRelease==true and .releaseHeldByOwner==false and .phase2ActivationApproved==false and .v427AcceptanceDeferral.status=="REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER"' release-request.json
+          git merge-base --is-ancestor "$SOURCE" HEAD
+          git diff --quiet "$SOURCE" HEAD -- . ':(exclude)release-request.json' ':(exclude)docs/INSURANCE_V305_ACCEPTANCE_GATE.json' ':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/reception-check.yml' ':(exclude).github/workflows/stock-live-data-safety.yml'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146852" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146835" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146869" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146844" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146871" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146872" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146845" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146842" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15300969790" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:16446310cf4971d3575af274336af0ed052f9b8da5bda02331358970088ebf69"'
+          if gh release view "release-V427-architecture-v2" >/dev/null 2>&1; then
+            echo "::error::V427 release already exists; stop duplicate dispatch."
+            exit 1
+          fi
+      - name: Dispatch existing protected coordinated publisher
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/publish-approved-release.yml/dispatches" --raw-field ref=architecture-v2 -f 'inputs[publication_mode]=coordinated-release'
+          echo 'Owner-authorized V427 exact-source protected publication dispatched; manual deferrals remain disclosed.'

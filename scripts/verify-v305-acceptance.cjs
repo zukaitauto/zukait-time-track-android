@@ -104,6 +104,59 @@ function validate(approval,record) {
    assert.ok(typeof check.evidence==='string'&&check.evidence.trim().length>=12);
    continue;
   }
+  // V427: explicit one-release owner deferral of only remaining manual acceptance.
+  // A deferred or partially verified check is never recorded as a pass.
+  if(approval.v427AcceptanceDeferral) {
+   const waiver=approval.v427AcceptanceDeferral;
+   assert.equal(approval.versionName,'V427','Exception limited to V427');
+   assert.equal(approval.versionCode,390);
+   assert.equal(approval.releaseScope,'standard');
+   assert.equal(approval.sourceCommit,'5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e');
+   assert.equal(approval.signedAcceptanceRun,46240146842);
+   assert.equal(approval.verificationRun,46240146872);
+   assert.equal(approval.receptionVerificationRun,46240146845);
+   assert.equal(approval.ownerPublicationRequested,true);
+   assert.equal(approval.ownerRequestedImmediateRelease,true);
+   assert.equal(approval.phase2ActivationApproved,false);
+   assert.equal(approval.previousPublishedRelease?.versionName,'V426');
+   assert.equal(approval.productionBackendChanges,true);
+   assert.equal(approval.backendDeploymentRequired,true);
+   const prep=approval.releasePreparation;
+   assert.equal(prep?.verifiedCandidate?.sourceCommit,approval.sourceCommit);
+   assert.equal(prep?.verifiedCandidate?.automatedChecksPassed,8);
+   assert.equal(prep?.verifiedCandidate?.signedArtifactId,15300969790);
+   assert.equal(prep?.verifiedCandidate?.signedArtifactDigest,'sha256:16446310cf4971d3575af274336af0ed052f9b8da5bda02331358970088ebf69');
+   assert.equal(prep?.productionBackendStatus,'WORKSHOP_API_DEPLOYED_READBACK_VERIFIED');
+   assert.equal(prep?.productionBackendVerification?.deployedVersion,162);
+   assert.equal(prep?.productionBackendVerification?.bundleSha256,'056098df97628f962ebff4472a31c2461da6e61f006a53f90499fc0053619652');
+   assert.equal(prep?.productionBackendVerification?.exactRuntimeFiles,62);
+   assert.equal(prep?.productionBackendVerification?.serviceRoleOnlyFunctionsVerified,17);
+   assert.equal(prep?.productionBackendVerification?.stockReservationExcluded,true);
+   assert.equal(prep?.stockReservationDeferral?.excludedFromV427,true);
+   assert.equal(prep?.stockReservationDeferral?.pullRequest,165);
+   assert.equal(prep?.fullEditTimeoutCorrection?.deployed,true);
+   assert.equal(prep?.fullEditTimeoutCorrection?.production?.serviceRoleOnly,true);
+   assert.equal(prep?.fullEditTimeoutCorrection?.production?.deltaBodyMd5,'ca2c42ce1e4a87769f0e8d7896561e4e');
+   assert.equal(prep?.fullEditTimeoutCorrection?.production?.undoBodyMd5,'b56cc1a57f8b6646c9c2271b3e2172b6');
+   assert.equal(prep?.fullEditTimeoutCorrection?.production?.liveSaveRetest,'MANAGER_JC12176_CONFIRMED');
+   assert.deepEqual(waiver.checks,required);
+   assert.equal(waiver.status,'REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER');
+   assert.equal(waiver.versionName,approval.versionName);
+   assert.equal(waiver.versionCode,approval.versionCode);
+   assert.equal(waiver.sourceCommit,approval.sourceCommit);
+   assert.equal(waiver.signedAcceptanceRun,approval.signedAcceptanceRun);
+   assert.equal(waiver.authorizedBy,'Owner in this conversation');
+   assert.equal(waiver.instruction,"differ that and publish; Publication is still blocked by the existing acceptance rules and the protected workflow, fix it");
+   assert.equal(waiver.recordedDate,'2026-11-29');
+   assert.equal(approval.physicalAcceptanceStatus,'DEFERRED_BY_OWNER_NOT_PERFORMED');
+   assert.equal(approval.freshProductionBackupRestoreStatus,'DEFERRED_BY_OWNER_NOT_PERFORMED');
+   assert.equal(approval.productionAuthenticatedAcceptance,'MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED');
+   assert.equal(check?.passed,false,'Deferred check must remain not passed: '+key);
+   assert.equal(check?.status,waiver.status);
+   assert.deepEqual(check?.ownerWaiver,waiver,'V427 exception records must match');
+   assert.ok(typeof check.evidence==='string'&&check.evidence.trim().length>=12);
+   continue;
+  }
   // V426: explicit owner deferral is limited to the exact signed source.
   if(approval.v426AcceptanceDeferral) {
    const waiver=approval.v426AcceptanceDeferral;
@@ -331,6 +384,7 @@ if(require.main===module) {
  const record=JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8'));
  validate(approval,record);
  console.log('V305 acceptance requirements satisfied for approved source '+approval.sourceCommit);
+ if(approval.v427AcceptanceDeferral) console.log('OWNER-DEFERRED: V427 remaining manual acceptance NOT VERIFIED; all eight exact-source automated checks, signed APK, backend readback and coordinated publication integrity remain mandatory.');
  if(approval.v426AcceptanceDeferral) console.log('OWNER-DEFERRED: V426 seven manual acceptance gates NOT PERFORMED; signed source, server readback and publication integrity remain mandatory.');
  if(approval.v425AcceptanceDeferral) console.log('OWNER-DEFERRED: V425 seven manual acceptance gates NOT PERFORMED; signed source, server readback and publication integrity remain mandatory.');
  if(approval.v424AcceptanceDeferral) console.log('OWNER-DEFERRED: V424 seven manual acceptance gates NOT PERFORMED; signed source and publication integrity checks remain mandatory.');

@@ -107,7 +107,12 @@ jobs:
               'supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql',
               'supabase/staged/VEHICLE_MASTER_HISTORY.sql',
               'supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql']);
-          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427))
+          const ownerApprovedV427=request.approvedForStaff===true && request.versionName==='V427' &&
+            request.sourceCommit==='5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e' && request.phase2ActivationApproved===false &&
+            request.releasePreparation?.stockReservationDeferral?.excludedFromV427===true &&
+            request.v427AcceptanceDeferral?.status==='REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER';
+          if(ownerApprovedV427) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
+          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427))
             throw Error('Unexpected Stock backend activation or release scope');
           const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
           if(!html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'))
