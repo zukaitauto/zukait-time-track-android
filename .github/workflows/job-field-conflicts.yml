@@ -1,0 +1,30 @@
+name: Job Card field-conflict regression
+on:
+  pull_request:
+    branches: [architecture-v2]
+    paths:
+      - 'app/src/main/assets/manager_job_edit.js'
+      - 'app/src/main/assets/job_card_edit.js'
+      - 'supabase/functions/workshop-api/job_edit_rules.js'
+      - 'supabase/functions/workshop-api/workshop_job_notes_editor.mjs'
+      - 'supabase/functions/workshop-api/index.ts'
+      - 'tests/manager-full-edit.cjs'
+      - 'tests/reception-job-edit.mjs'
+      - '.github/workflows/job-field-conflicts.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --check app/src/main/assets/manager_job_edit.js && node --check app/src/main/assets/job_card_edit.js && node --check supabase/functions/workshop-api/job_edit_rules.js
+      - run: node tests/reception-job-edit.mjs
+      - run: node tests/manager-full-edit.cjs
+      - run: node tests/job-number-edit.mjs
