@@ -429,6 +429,54 @@ end
 $primary$;
 revoke all on function public.zukait_stock_primary_suggestion(text,text,text,text,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.zukait_stock_primary_suggestion(text,text,text,text,integer,jsonb) to service_role;
+-- Cancel an unissued suggestion, including a published suggestion. The
+-- original publication and cancellation are retained in immutable receipts.
+-- No physical stock or legacy costing rows are modified.
+create or replace function public.zukait_stock_cancel_primary_suggestion(
+ p_session_hash text,p_request_id text,p_job_card text,p_expected_revision integer,p_reason text
+) returns jsonb language plpgsql security invoker set search_path=''
+as $cancel$
+declare
+ v_actor text;v_role text;v_job text:=upper(trim(coalesce(p_job_card,'')));
+ v_id text;v_key text;v_hash text;v_draft public.zukait_stock_suggestion_drafts%rowtype;
+ v_receipt public.zukait_stock_request_receipts%rowtype;v_result jsonb;
+begin
+ select sc.user_id::text,sc.role into v_actor,v_role
+ from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
+ where ss.token_hash=p_session_hash and ss.revoked_at is null and sc.active=true and coalesce(sc.must_change,false)=false;
+ if v_actor is null or v_role not in ('Manager','Supervisor') then raise exception 'STOCK_FORBIDDEN' using errcode='42501';end if;
+ if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,100}$' or v_job='' or v_job='ID001' or length(v_job)>36
+    or p_expected_revision is null or p_expected_revision<1 or length(trim(coalesce(p_reason,''))) not between 5 and 240
+ then raise exception 'INVALID_SUGGESTION_CANCEL' using errcode='22023';end if;
+ v_key:='suggestion-cancel:'||p_request_id;v_id:='primary:'||md5(v_job);
+ v_hash:=md5(jsonb_build_array(v_job,p_expected_revision,trim(p_reason))::text);
+ -- Match the workshop-state -> receipt/draft lock order of the primary path.
+ perform 1 from public.workshop_state where id='main' for share;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-stock:'||v_key,0));
+ select * into v_receipt from public.zukait_stock_request_receipts where request_id=v_key;
+ if found then
+   if v_receipt.actor_id<>v_actor or v_receipt.action<>'SUGGESTION_CANCEL' or v_receipt.fingerprint<>v_hash
+   then raise exception 'REQUEST_ID_CONFLICT' using errcode='23505';end if;
+   return v_receipt.result;
+ end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-suggestion-draft:'||v_id,0));
+ select * into v_draft from public.zukait_stock_suggestion_drafts where draft_id=v_id for update;
+ if not found or v_draft.job_card<>v_job then raise exception 'SUGGESTION_RESERVATION_CONFLICT' using errcode='23505';end if;
+ if v_draft.owner_id<>v_actor and v_role<>'Manager' then raise exception 'STOCK_FORBIDDEN' using errcode='42501';end if;
+ if v_draft.issued_at is not null then raise exception 'SUGGESTION_DRAFT_ISSUED' using errcode='23505';end if;
+ if v_draft.revision<>p_expected_revision then raise exception 'SUGGESTION_REVISION_CONFLICT' using errcode='23505';end if;
+ -- Reuse the atomic empty-list save, with a separate deterministic child receipt.
+ update public.zukait_stock_suggestion_drafts set published_at=null,published_by=null where draft_id=v_id;
+ v_result:=public.zukait_stock_save_suggestion_draft(p_session_hash,'cancel-child:'||md5(v_key),v_id,v_job,p_expected_revision,'[]'::jsonb);
+ v_result:=v_result||jsonb_build_object('cancelledAt',now(),'cancelledBy',v_actor,'cancelReason',trim(p_reason),'priorPublishedAt',v_draft.published_at);
+ insert into public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
+ values(v_key,v_actor,'SUGGESTION_CANCEL',v_hash,v_result);
+ return v_result;
+end
+$cancel$;
+revoke all on function public.zukait_stock_cancel_primary_suggestion(text,text,text,integer,text) from public,anon,authenticated;
+grant execute on function public.zukait_stock_cancel_primary_suggestion(text,text,text,integer,text) to service_role;
+
 -- STAGED atomic bridge: the existing issued-material list is created only
 -- when the published stock reservation is physically issued. Publishing alone
 -- must remain a separate draft state, not an allowance for Actual Materials.
