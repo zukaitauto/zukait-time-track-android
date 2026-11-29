@@ -41,6 +41,7 @@
   const statusClass=s=>'tw-status-'+String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
   const deptClass=d=>'tw-dept-'+String(d||'').toLowerCase().replace(/[^a-z]+/g,'-');
   const workingStatus=s=>['Working','Overtime','ID001'].includes(s);
+  const statusPriority=s=>['Working','Overtime'].includes(s)?0:s==='ID001'?1:['Leave','Annual Leave'].includes(s)?2:3;
   function staffLabel(u,live){
     const label=live.status||'Syncing';
     if(workingStatus(label)||['Syncing','Unavailable'].includes(label))return label;
@@ -52,7 +53,7 @@
   function departmentBody(dept){
     const team=window.zukaitStaffRoster?.filter?.((users||[]).filter(u=>u&&u.role==='Employee'&&u.department===dept));
     if(!team)return '<p class="notice" role="status">Verifying active technician accounts with the server…</p>';
-    return team.length?team.map(u=>{const snap=snapshot(u.id);return {u,...snap,liveLabel:staffLabel(u,snap.live)}}).sort((a,b)=>Number(workingStatus(b.liveLabel))-Number(workingStatus(a.liveLabel))).map(({u,rows,liveLabel},i)=>{
+    return team.length?team.map(u=>{const snap=snapshot(u.id);return {u,...snap,liveLabel:staffLabel(u,snap.live)}}).sort((a,b)=>statusPriority(a.liveLabel)-statusPriority(b.liveLabel)).map(({u,rows,liveLabel},i)=>{
       const working=rows.find(r=>r.status==='Working');
       return '<button type="button" class="tw-employee '+statusClass(liveLabel)+'" data-tw-emp="'+esc(u.id)+'"><span class="tw-index">'+esc(i+1)+'</span><span class="tw-summary"><b>'+esc(u.name)+'</b><span class="tw-current">'+esc(working?working.job.no+' · '+vehicle(working.job):liveLabel==='ID001'?'Working on ID001':'No active running JC')+'</span><small>Total '+rows.length+' JC</small></span><span class="tw-status '+statusClass(liveLabel)+'">● '+esc(liveLabel)+'</span></button>';
     }).join(''):'<p class="notice">No technicians in this department.</p>';
