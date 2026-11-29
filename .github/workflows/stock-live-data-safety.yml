@@ -87,7 +87,27 @@ jobs:
               'supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql',
               'supabase/staged/VEHICLE_MASTER_HISTORY.sql',
               'supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql']);
-          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427))
+          // A deployed non-Stock backend can remain a held acceptance candidate.
+          // Owner intent is recorded separately from technical staff approval.
+          // This branch cannot authorize production Stock activation or publication.
+          const prep=request.releasePreparation;
+          const heldDeployedV427=request.releaseScope==='standard' && request.versionName==='V427' &&
+            request.versionCode===390 && request.approvedForStaff===false &&
+            request.approvedAt===null && request.publishNonce===null &&
+            request.productionBackendChanges===true && request.backendDeploymentRequired===true &&
+            prep?.productionBackendStatus==='WORKSHOP_API_DEPLOYED_READBACK_VERIFIED' &&
+            prep?.productionBackendVerification?.stockReservationExcluded===true &&
+            prep?.stockReservationDeferral?.excludedFromV427===true &&
+            prep?.stockReservationDeferral?.pullRequest===165 &&
+            prep?.fullEditTimeoutCorrection?.deployed===true &&
+            prep?.fullEditTimeoutCorrection?.stockReservationExcluded===true &&
+            JSON.stringify(prep?.stagedSql)===JSON.stringify([
+              'supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql',
+              'supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql',
+              'supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql',
+              'supabase/staged/VEHICLE_MASTER_HISTORY.sql',
+              'supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql']);
+          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427))
             throw Error('Unexpected Stock backend activation or release scope');
           const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
           if(!html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'))
