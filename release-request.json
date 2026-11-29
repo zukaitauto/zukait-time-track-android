@@ -2,7 +2,7 @@
   "versionName": "V427",
   "versionCode": 390,
   "releaseScope": "standard",
-  "approvedForStaff": true,
+  "approvedForStaff": false,
   "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "MANAGER_LIVE_SAVE_VERIFIED_OTHER_ROLES_QA_VERIFIED",
-  "reason": "Owner approved V427 including merged SQL optimization and return-to-saved-Job-Card navigation. Prior signed APK superseded by new UI code; trigger new signed acceptance build. Manager production save verified; fresh backup restore and independent remaining acceptance gates are not verified.",
+  "reason": "Owner publication request retained; technical staff approval held until exact signed acceptance candidate and required release evidence are verified. Stock reservation remains excluded. Production backend and Manager save verified.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
@@ -24,8 +24,8 @@
   "signedAcceptanceRun": null,
   "verificationRun": null,
   "receptionVerificationRun": null,
-  "approvedAt": "2026-11-29T06:54:38Z",
-  "publishNonce": "V427-owner-20261129T065438Z-e6b1d572c564",
+  "approvedAt": null,
+  "publishNonce": null,
   "releasePreparation": {
     "integratedPR": 163,
     "verifiedPreVersionSource": "1cfa0d063bc6c142a4934e5c2134f2eafc20f945",
@@ -101,7 +101,10 @@
     "publicationPreflight": {
       "ownerStaffApprovalRecorded": true,
       "exactSourceSignedBuildPending": true,
-      "independentAcceptanceGateStillPending": true
+      "independentAcceptanceGateStillPending": true,
+      "technicalApprovalPending": true,
+      "failedBuildCause": "Approved flag with no exact signed candidate; outdated Stock guard expected undeployed backend",
+      "stockGuardCorrected": true
     },
     "fullEditTimeoutCorrection": {
       "pullRequest": 173,
@@ -151,6 +154,15 @@
       "passedRegressionRun": 46239061717,
       "passedPrChecks": 5,
       "requiresNewExactSignedBuild": true
+    },
+    "ownerPublicationAuthorization": {
+      "requested": true,
+      "immediate": true,
+      "previousTechnicalApprovalAt": "2026-11-29T06:54:38Z",
+      "previousPublicationNonce": "V427-owner-20261129T065438Z-e6b1d572c564",
+      "instruction": "publish",
+      "scope": "V427 with merged Full Edit navigation and SQL fix; stock reservation excluded",
+      "technicalApprovalPendingExactSignedBuild": true
     }
   }
 }
