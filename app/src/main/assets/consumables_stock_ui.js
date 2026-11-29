@@ -1277,7 +1277,7 @@ const request=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUU
 async function write(command,data,retry=false){
  if(view.busy||!allowed()||previewOnly())return;
  if(['OPENING','ADJUST'].includes(command)&&!manager())return;
- if(!navigator.onLine){view.error='Offline: stock was not changed.';render();return}
+ if(!navigator.onLine||window.zukaitSessionPrivacy?.interrupted){view.error='Connection unavailable. Stock was not posted. Your entries remain on this screen; review the current stock balance before submitting again.';window.alert(view.error);return}
  const owner=stockWriteOwner(),session=currentStockSession();
  const current=()=>owner===stockWriteOwner()&&session===currentStockSession();
  const fields=['entrytype','material','brand','qty','method','price','count-confirmed','opening-note','item','count','reason'];
