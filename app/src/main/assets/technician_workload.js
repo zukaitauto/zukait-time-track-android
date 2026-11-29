@@ -42,18 +42,58 @@
   const deptClass=d=>'tw-dept-'+String(d||'').toLowerCase().replace(/[^a-z]+/g,'-');
   const workingStatus=s=>['Working','Overtime','ID001'].includes(s);
   const statusPriority=s=>['Working','Overtime'].includes(s)?0:s==='ID001'?1:['Leave','Annual Leave'].includes(s)?3:2;
+  function dutyWindow(now){
+    const ds=dayStart(now),hour=(now-ds)/3600000;
+    const holidays=(state.workshopHolidays||[]).some(x=>String(typeof x==='object'&&x?(x.date||x.dateKey||x.day||''):x).slice(0,10)===dayKey(now));
+    if(new Date(now+OMAN).getUTCDay()===5||holidays)return {label:'Off Duty'};
+    if(hour>=8&&hour<13)return {start:ds+8*3600000};
+    if(hour>=15&&hour<19)return {start:ds+15*3600000};
+    return {label:hour>=13&&hour<15?'Lunch Break':'Off Duty'};
+  }
+  function priorityStart(row,now){
+    if(row.liveLabel==='ID001'){
+      const start=Number(row.live.session?.start);
+      return start>0&&start<=now?start:Infinity;
+    }
+    if(row.liveLabel!=='Idle')return Infinity;
+    const shift=dutyWindow(now).start;
+    if(!shift)return Infinity;
+    let start=shift;
+    for(const s of allEmployeeSessions(row.u.id)){
+      const from=Number(s.start),end=Number(s.end);
+      if(from>now)continue;
+      if(!end||end<from||end>now)return Infinity;
+      start=Math.max(start,end);
+    }
+    return start;
+  }
+  function compareStaff(a,b,now){
+    const rank=statusPriority(a.liveLabel)-statusPriority(b.liveLabel);
+    if(rank)return rank;
+    // Keep actual idle staff ahead of other inactive states.
+    const idle=Number(b.liveLabel==='Idle')-Number(a.liveLabel==='Idle');
+    if(idle)return idle;
+    const at=priorityStart(a,now),bt=priorityStart(b,now);
+    if(at!==bt)return at<bt?-1:1;
+    return String(a.u.name||'').localeCompare(String(b.u.name||''))||String(a.u.id).localeCompare(String(b.u.id));
+  }
   function staffLabel(u,live){
     const label=live.status||'Syncing';
     if(workingStatus(label)||['Syncing','Unavailable'].includes(label))return label;
     const now=Date.now(),oman=new Date(now+4*3600000),day=oman.toISOString().slice(0,10),hour=oman.getUTCHours()+oman.getUTCMinutes()/60;
     const leaves=window.zukaitV2?.leave?.forEmployee?.(u.id,state)||[];
     const current=leaves.filter(l=>l.date===day&&(l.startAt==null||Number(l.startAt)<=now)&&(l.period==='FULL'||(l.period==='AM'&&hour<13)||(l.period==='PM'&&hour>=15)));
-    return current.some(l=>l.approvalType==='ANNUAL')?'Annual Leave':current.length?'Leave':label;
+    if(current.some(l=>l.approvalType==='ANNUAL'))return 'Annual Leave';
+    if(current.length)return 'Leave';
+    const duty=dutyWindow(now);
+    if(duty.label)return duty.label;
+    return label==='Paused'?'Paused':label==='Available'?'Idle':label;
   }
   function departmentBody(dept){
     const team=window.zukaitStaffRoster?.filter?.((users||[]).filter(u=>u&&u.role==='Employee'&&u.department===dept));
     if(!team)return '<p class="notice" role="status">Verifying active technician accounts with the server…</p>';
-    return team.length?team.map(u=>{const snap=snapshot(u.id);return {u,...snap,liveLabel:staffLabel(u,snap.live)}}).sort((a,b)=>statusPriority(a.liveLabel)-statusPriority(b.liveLabel)).map(({u,rows,liveLabel},i)=>{
+    const now=Date.now();
+    return team.length?team.map(u=>{const snap=snapshot(u.id);return {u,...snap,liveLabel:staffLabel(u,snap.live)}}).sort((a,b)=>compareStaff(a,b,now)).map(({u,rows,liveLabel},i)=>{
       const working=rows.find(r=>r.status==='Working');
       return '<button type="button" class="tw-employee '+statusClass(liveLabel)+'" data-tw-emp="'+esc(u.id)+'"><span class="tw-index">'+esc(i+1)+'</span><span class="tw-summary"><b>'+esc(u.name)+'</b><span class="tw-current">'+esc(working?working.job.no+' · '+vehicle(working.job):liveLabel==='ID001'?'Working on ID001':'No active running JC')+'</span><small>Total '+rows.length+' JC</small></span><span class="tw-status '+statusClass(liveLabel)+'">● '+esc(liveLabel)+'</span></button>';
     }).join(''):'<p class="notice">No technicians in this department.</p>';
@@ -345,5 +385,6 @@
    style.textContent += '#twTimeDetails .tw-history-table-scroll{overflow-x:auto}#twTimeDetails .tw-time-table{width:100%;border-collapse:collapse;table-layout:fixed}#twTimeDetails .tw-time-table th,#twTimeDetails .tw-time-table td{padding:12px 8px;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid #e1e8f0}#twTimeDetails .tw-time-table th{background:#1f3048;color:#fff}#twTimeDetails .tw-time-table tr:nth-child(even){background:#f6f8fb}#twTimeDetails .tw-time-idle td{background:#fde5e5;color:#bf2020;text-align:center;padding:16px 8px}#twTimeDetails .tw-time-idle strong{font-size:18px}#twTimeDetails .tw-time-idle small,#twTimeDetails .tw-history-clock small{display:block;margin-top:5px}.tw-time-legend{color:#bf2020;font-size:12px}';
   style.textContent += "\n#twDepartment .tw-employee{--tw-row-soft:#f3caca;--tw-row-line:#d88a8a;--tw-row-accent:#9b2929;--tw-row-depth:#d88a8a;background:var(--tw-row-soft)!important}\n#twDepartment .tw-employee.tw-status-working,#twDepartment .tw-employee.tw-status-overtime{--tw-row-soft:#c5e9d0;--tw-row-line:#65a97b;--tw-row-accent:#146332;--tw-row-depth:#65a97b}\n#twDepartment .tw-employee.tw-status-paused{--tw-row-soft:#f3caca;--tw-row-line:#d88a8a;--tw-row-accent:#9b2929;--tw-row-depth:#d88a8a}\n#twDepartment .tw-employee.tw-status-syncing,#twDepartment .tw-employee.tw-status-unavailable{--tw-row-soft:#e6e8ed;--tw-row-line:#a0a8b5;--tw-row-accent:#475569;--tw-row-depth:#a0a8b5}\n#twDepartment .tw-employee .tw-summary b{background:transparent!important;border:0!important;color:var(--tw-row-accent)!important;box-shadow:none!important}\n#twDepartment .tw-employee>.tw-status{background:linear-gradient(#cf5555,#ad3838)!important;color:white!important;border-color:#922d2d!important;box-shadow:inset 0 2px 0 #ffffff44,0 5px 0 #922d2d,0 7px 8px #0002}\n#twDepartment .tw-status-working>.tw-status,#twDepartment .tw-status-overtime>.tw-status,#twWorkload .tw-job.tw-status-working .tw-status{background:linear-gradient(#328b50,#24713f)!important;color:white!important;border-color:#175a32!important;box-shadow:inset 0 2px 0 #ffffff44,0 5px 0 #175a32,0 7px 8px #0002}\n#twWorkload .tw-job,#twWorkload .tw-job.tw-status-paused{--tw-job-soft:#cbdff5;--tw-job-line:#779fce;--tw-job-accent:#194f92;--tw-job-depth:#779fce;background:var(--tw-job-soft)!important}\n#twWorkload .tw-job.tw-status-working{--tw-job-soft:#c5e9d0;--tw-job-line:#65a97b;--tw-job-accent:#146332;--tw-job-depth:#65a97b}\n#twWorkload .tw-job .tw-status{background:linear-gradient(#528bc9,#356aa5)!important;color:white!important;border-color:#295a94!important;box-shadow:inset 0 2px 0 #ffffff44,0 5px 0 #295a94,0 7px 8px #0002}\n#twDepartment .tw-status-syncing>.tw-status,#twDepartment .tw-status-unavailable>.tw-status,#twWorkload .tw-job.tw-status-syncing .tw-status{background:#64748b!important;color:white!important;border-color:#475569!important;box-shadow:0 5px 0 #475569}\n";
   style.textContent += "#twDepartment .tw-employee.tw-status-id001{--tw-row-soft:#dcecff;--tw-row-line:#82a9d8;--tw-row-accent:#205da5;--tw-row-depth:#82a9d8}#twDepartment .tw-employee.tw-status-id001>.tw-status{background:#205da5!important;color:white!important;border-color:#174a85!important;box-shadow:0 5px 0 #174a85}#twDepartment .tw-employee.tw-status-annual-leave,#twDepartment .tw-employee.tw-status-leave{--tw-row-soft:#e6e8ed;--tw-row-line:#a0a8b5;--tw-row-accent:#475569;--tw-row-depth:#a0a8b5}#twDepartment .tw-status-annual-leave>.tw-status,#twDepartment .tw-status-leave>.tw-status{background:#64748b!important;color:white!important;border-color:#475569!important;box-shadow:0 5px 0 #475569}";
+  style.textContent += "#twDepartment .tw-employee{--tw-row-soft:#e9edf2;--tw-row-line:#a0a8b5;--tw-row-accent:#526071;--tw-row-depth:#a0a8b5}#twDepartment .tw-employee>.tw-status{background:#526071!important;border-color:#475569!important;box-shadow:0 4px 0 #475569}#twDepartment .tw-employee.tw-status-working,#twDepartment .tw-employee.tw-status-overtime{--tw-row-soft:#e5f5e9;--tw-row-line:#79b68a;--tw-row-accent:#21663b;--tw-row-depth:#79b68a}#twDepartment .tw-employee.tw-status-working>.tw-status,#twDepartment .tw-employee.tw-status-overtime>.tw-status{background:#21663b!important;border-color:#175a32!important;box-shadow:0 4px 0 #175a32}#twDepartment .tw-employee.tw-status-id001{--tw-row-soft:#e4efff;--tw-row-line:#82a9d8;--tw-row-accent:#245da5;--tw-row-depth:#82a9d8}#twDepartment .tw-employee.tw-status-id001>.tw-status{background:#245da5!important;border-color:#174a85!important;box-shadow:0 4px 0 #174a85}#twDepartment .tw-employee.tw-status-idle{--tw-row-soft:#fce8e8;--tw-row-line:#df9393;--tw-row-accent:#a52e35;--tw-row-depth:#df9393}#twDepartment .tw-employee.tw-status-idle>.tw-status{background:#a52e35!important;border-color:#922d2d!important;box-shadow:0 4px 0 #922d2d}#twDepartment .tw-employee.tw-status-paused{--tw-row-soft:#fff0d9;--tw-row-line:#e4ba78;--tw-row-accent:#925609;--tw-row-depth:#e4ba78}#twDepartment .tw-employee.tw-status-paused>.tw-status{background:#925609!important;border-color:#754508!important;box-shadow:0 4px 0 #754508}#twDepartment .tw-employee.tw-status-syncing,#twDepartment .tw-employee.tw-status-unavailable{--tw-row-soft:#f3efff;--tw-row-line:#b9a7d9;--tw-row-accent:#65469a;--tw-row-depth:#b9a7d9}#twDepartment .tw-employee.tw-status-syncing>.tw-status,#twDepartment .tw-employee.tw-status-unavailable>.tw-status{background:#65469a!important;border-color:#523780!important;box-shadow:0 4px 0 #523780}";
   document.head.appendChild(style);
 })();
