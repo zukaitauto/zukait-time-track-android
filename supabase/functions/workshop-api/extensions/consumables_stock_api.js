@@ -251,6 +251,33 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
   }
   // Publication and returns are independently gated until the full issue
   // bridge and actual-material reconciliation are ready for QA.
+  if(operation==='SUGGESTION_CANCEL'){
+    if(!['Manager','Supervisor'].includes(user.role))return bad('stock_forbidden',403);
+    if(!suggestionDraftsEnabled||!suggestionLifecycleEnabled)return bad('stock_suggestion_not_enabled',423);
+    if(!sessionHash)return bad('stock_session_required',401);
+    if(!writesEnabled)return bad('stock_write_not_enabled',423);
+    if(Object.keys(body).some(k=>!['action','operation','jobCard','requestId','data'].includes(k)))return bad('stock_invalid_request');
+    const jobCard=typeof body.jobCard==='string'?safeId(body.jobCard,36).toUpperCase():'';
+    const requestId=typeof body.requestId==='string'?safeId(body.requestId,100):'';
+    const d=body.data;
+    if(!jobCard||jobCard==='ID001'||!requestId||!d||typeof d!=='object'||Array.isArray(d)||
+       Object.keys(d).some(k=>!['expectedRevision','reason'].includes(k))||
+       !Number.isSafeInteger(d.expectedRevision)||d.expectedRevision<1||d.expectedRevision>2147483647||
+       typeof d.reason!=='string'||d.reason.trim().length<5||d.reason.trim().length>240)return bad('stock_invalid_suggestion');
+    try{
+      const {data:receipt,error}=await admin.rpc('zukait_stock_cancel_primary_suggestion',{p_session_hash:sessionHash,
+        p_request_id:requestId,p_job_card:jobCard,p_expected_revision:d.expectedRevision,p_reason:d.reason.trim()});
+      if(error){
+        const msg=String(error.message||'');
+        if(msg==='STOCK_FORBIDDEN')return bad('stock_forbidden',403);
+        return ['INVALID_SUGGESTION_CANCEL','SUGGESTION_RESERVATION_CONFLICT','SUGGESTION_DRAFT_ISSUED','SUGGESTION_REVISION_CONFLICT','REQUEST_ID_CONFLICT'].includes(msg)
+          ?bad(msg.toLowerCase(),409):bad('stock_suggestion_unavailable',503);
+      }
+      if(!receipt||receipt.jobCard!==jobCard||!receipt.cancelledAt||!Number.isSafeInteger(receipt.revision)||!Array.isArray(receipt.lines)||receipt.lines.length)
+        return bad('stock_suggestion_unconfirmed',503);
+      return good({draft:receipt});
+    }catch{return bad('stock_suggestion_unavailable',503);}
+  }
   if(['SUGGESTION_PUBLISH','SUGGESTION_RETURN'].includes(operation)){
     if(!['Manager','Supervisor'].includes(user.role))return bad('stock_forbidden',403);
     if(!suggestionDraftsEnabled||!suggestionLifecycleEnabled)return bad('stock_suggestion_not_enabled',423);
