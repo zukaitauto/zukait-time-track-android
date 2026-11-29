@@ -112,7 +112,12 @@ jobs:
             request.releasePreparation?.stockReservationDeferral?.excludedFromV427===true &&
             request.v427AcceptanceDeferral?.status==='REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER';
           if(ownerApprovedV427) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
-          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427))
+          // V428 is a dashboard-only held candidate, with no backend or Stock activation.
+          const heldV428=request.releaseScope==='standard' && request.versionName==='V428' &&
+            request.versionCode===391 && request.approvedForStaff===false && request.approvedAt===null &&
+            request.publishNonce===null && request.ownerPublicationRequested===false &&
+            request.productionBackendChanges===false && request.backendDeploymentRequired===false;
+          if(request.phase2ActivationApproved!==false || (!uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427 && !heldV428))
             throw Error('Unexpected Stock backend activation or release scope');
           const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
           if(!html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'))
