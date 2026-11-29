@@ -144,6 +144,16 @@ try {
   assert.equal(primaryPublished.revision,4);
   assert.deepEqual(await primary('PUBLISH','JC200','primary-issue-publish',primaryIssue.revision),primaryPublished);
   assert.deepEqual(await balance(),[11,3,55]);
+  // Old clients cannot bypass a live reservation, but unrelated edits remain permitted.
+  const legacyWrite=async candidate=>db.query("update workshop_state set data=$1::jsonb where id='main'",[JSON.stringify(candidate)]);
+  const legacyCandidate=structuredClone(initialState);
+  legacyCandidate.consumables.issues.push({id:'legacy-issue',jobCard:'JC200',lines:[line('clear',3)]});
+  await assert.rejects(legacyWrite(legacyCandidate),/STOCK_LINKED_MATERIAL_COMMAND_REQUIRED/);
+  const closeCandidate=structuredClone(initialState);closeCandidate.jobs.find(j=>j.no==='JC200').delivered=true;
+  await assert.rejects(legacyWrite(closeCandidate),/STOCK_RESERVATION_JOB_CLOSE_BLOCKED/);
+  const unrelated=structuredClone(initialState);unrelated.jobs.find(j=>j.no==='JC200').notes='Independent correction';
+  await legacyWrite(unrelated);await legacyWrite(initialState);
+  assert.deepEqual(await balance(),[11,3,55]);
   const issueId=(await db.query("select 'stock-issued:'||md5('JC200') id")).rows[0].id;
   const issueRow={id:issueId,type:'issued',department:'Painting',jobCard:'JC200',
     clientRequestId:'suggestion-bridge:bridge-1',createdBy:'s',createdByRole:'Supervisor',
@@ -218,6 +228,24 @@ try {
   assert.deepEqual(await balance(),[11,0,55]);
   assert.deepEqual((await db.query("select data from workshop_state where id='main'")).rows[0].data,
     {...finalState,consumables:{...finalState.consumables,actuals:[actualRow]}});
+  const actualReceipt=async(session='s',quantity=0,at=1700000000000,request='actual-1')=>
+    (await db.query('select public.zukait_stock_primary_actual_receipt($1,$2,$3,$4,$5::jsonb) result',
+      [session,request,'JC200',at,JSON.stringify([line('clear',quantity)])])).rows[0].result;
+  assert.deepEqual(await actualReceipt(),actual);
+  assert.equal(await actualReceipt('s',0,1700000000000,'unknown'),null);
+  await assert.rejects(actualReceipt('other'),/REQUEST_ID_CONFLICT/);
+  await assert.rejects(actualReceipt('s',1),/REQUEST_ID_CONFLICT/);
+  await assert.rejects(actualReceipt('s',0,1700000000001),/REQUEST_ID_CONFLICT/);
+  await assert.rejects(actualReceipt('a'),/STOCK_FORBIDDEN/);
+  const committedState=(await db.query("select data from workshop_state where id='main'")).rows[0].data;
+  const tampered=structuredClone(committedState);tampered.consumables.actuals[0].totalCost=1;
+  await assert.rejects(legacyWrite(tampered),/STOCK_LINKED_MATERIAL_COMMAND_REQUIRED/);
+  const extra=structuredClone(committedState);extra.consumables.issues.push({id:'additional-legacy',jobCard:'JC200',lines:[line('clear',1)]});
+  await assert.rejects(legacyWrite(extra),/STOCK_LINKED_MATERIAL_COMMAND_REQUIRED/);
+  const forged=structuredClone(committedState);forged.consumables.issues.push({id:'stock-issued:forged',jobCard:'JC203'});
+  await assert.rejects(legacyWrite(forged),/STOCK_LINKED_MATERIAL_COMMAND_REQUIRED/);
+  const independent=structuredClone(committedState);independent.consumables.issues.push({id:'legacy-other',jobCard:'JC203'});
+  await legacyWrite(independent);await legacyWrite(committedState);
   await assert.rejects(finishActual({...actualRow,totalCost:1}),/REQUEST_ID_CONFLICT/);
 
   await assert.rejects(returnMaterial('after-actual',1),/SUGGESTION_ACTUAL_REVIEW_REQUIRED/);
