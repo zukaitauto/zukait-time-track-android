@@ -53,6 +53,7 @@ on:
       - "tests/jobcard-reopen-authority.mjs"
       - "app/src/main/assets/offline_test.html"
       - "tests/reception-*"
+      - "tests/job-number-edit-browser.mjs"
       - "app/src/main/assets/monthly_employee_performance.js"
       - "tests/monthly-employee-performance*.mjs"
       - "tests/workshop-history-preservation.mjs"
