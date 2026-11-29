@@ -244,7 +244,7 @@ jobs:
             test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "665a69bcb043e0b3ca290d2eac8f02802a5fc848"
             test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "7411b87dfbbbc8062c1b25d77a2940aeeb02e7ef"
             test "$(git rev-parse "$GITHUB_SHA:.github/workflows/stock-live-data-safety.yml")" = "3efb837457449dbd483e5118dc8051f8f73a7f84"
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/reception-check.yml")" = "4f61292a4df8029018dadd83b28dd5b706366de0"
+            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/reception-check.yml")" = "ca002cedb5d8008be962c091390df8cf93e9eb89"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217362" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217413" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217406" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
@@ -575,27 +575,30 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
-      - name: Wait for the V420 Pages artifact to become visible
-        if: steps.approved.outputs.version_name == 'V420'
+          name: github-pages-${{ github.run_attempt }}
+      - name: Wait for the current Pages artifact to become visible
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for attempt in {1..12}; do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" |
-                jq -e '.artifacts | any(.name == "github-pages" and .expired == false)' >/dev/null; then
+          set -euo pipefail
+          NAME="github-pages-$GITHUB_RUN_ATTEMPT"
+          for attempt in {1..24}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" |
+                jq -e --arg name "$NAME" '[.artifacts[] | select(.name == $name and .expired == false)] | length == 1' >/dev/null; then
               sleep 20
               exit 0
             fi
             sleep 5
           done
-          echo "::error::GitHub did not index the uploaded Pages artifact."
+          echo "::error::GitHub did not index exactly one current Pages artifact."
           exit 1
       - name: Deploy coordinated Pages candidate
         id: deployment
         uses: actions/deploy-pages@v4
         with:
-          timeout: 1200000
+          artifact_name: github-pages-${{ github.run_attempt }}
+          timeout: 600000
       - name: Verify public Pages bytes before advancing staff APK
         run: node /tmp/zukait-release-verifier.cjs pages _site
 

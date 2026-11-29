@@ -1902,9 +1902,9 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217371" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217369" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15304299745" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:d0bfdfae815206847d5cc866ecae5e785a2117669d4938362b884ecf38d5c782"'
-          if gh release view "release-V428-architecture-v2" >/dev/null 2>&1; then
-            echo "::error::V428 release already exists; stop duplicate dispatch."
-            exit 1
+          # Resume only an unpublished draft for this exact verified source.
+          if gh release view "release-V428-architecture-v2" --json isDraft,targetCommitish >/tmp/v428-draft.json 2>/dev/null; then
+            jq -e --arg sha "$SOURCE" '.isDraft==true and .targetCommitish==$sha' /tmp/v428-draft.json
           fi
       - name: Dispatch existing protected coordinated publisher
         shell: bash
