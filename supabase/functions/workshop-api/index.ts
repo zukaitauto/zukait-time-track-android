@@ -1,3 +1,5 @@
+// Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
+const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
 import { employeeTimeSections } from "./extensions/employee_time_sections.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
@@ -1266,15 +1268,15 @@ Deno.serve(async (req: Request) => {
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
     // Catalogue IDs and request IDs are not job numbers. Route before number translation.
     if(action==='vehicle_index_read'){
-      const result=await vehicleIndexReadApi(admin,user,body,{enabled:Deno.env.get('ZUKAIT_VEHICLE_INDEX_READ_ENABLED')==='true',sessionHash:await sha256Hex(token)});
+      const result=await vehicleIndexReadApi(admin,user,body,{enabled:vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_READ_ENABLED'),sessionHash:await sha256Hex(token)});
       return reply(result.body,result.status);
     }
     if(action==='vehicle_index_intake_queue'){
-      const result=await vehicleIndexIntakeQueueApi(admin,user,body,{enabled:Deno.env.get('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED')==='true',recoveryEnabled:Deno.env.get('ZUKAIT_VEHICLE_INDEX_RECOVERY_ENABLED')==='true',sessionHash:await sha256Hex(token)});
+      const result=await vehicleIndexIntakeQueueApi(admin,user,body,{enabled:vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED'),recoveryEnabled:vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_RECOVERY_ENABLED'),sessionHash:await sha256Hex(token)});
       return reply(result.body,result.status);
     }
     if(action==='vehicle_index_approval'){
-      const result=await vehicleIndexApprovalApi(admin,user,body,{enabled:Deno.env.get('ZUKAIT_VEHICLE_INDEX_APPROVAL_ENABLED')==='true',sessionHash:await sha256Hex(token)});
+      const result=await vehicleIndexApprovalApi(admin,user,body,{enabled:vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_APPROVAL_ENABLED'),sessionHash:await sha256Hex(token)});
       return reply(result.body,result.status);
     }
     if (user._jobNumbers?.length) {
@@ -1396,7 +1398,7 @@ Deno.serve(async (req: Request) => {
       }
       if(action==='mechanical_section'){
         const result=await mechanicalSectionApi(admin,user,body,{enabled,qcEnabled:Deno.env.get('ZUKAIT_MECHANICAL_QC_ENABLED')==='true',deliveryEnabled:Deno.env.get('ZUKAIT_MECHANICAL_DELIVERY_ENABLED')==='true',sessionHash:enabled?await sha256Hex(token):'',verifySession:()=>sessionUser(token)});
-        if(enabled&&Deno.env.get('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED')==='true'&&result.status===200&&body.command?.operation==='CREATE'){
+        if(enabled&&vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED')&&result.status===200&&body.command?.operation==='CREATE'){
           try{await captureCommittedVehicleIntake(admin,user,result.body,mechanicalIntakeRecords('CREATE',result.body),{enabled:true,sessionHash:await sha256Hex(token),onFailure:()=>console.warn('vehicle_index_intake_deferred:mechanical')});}
           catch(_){console.warn('vehicle_index_intake_deferred:mechanical');}
         }
@@ -1814,7 +1816,7 @@ Deno.serve(async (req: Request) => {
         console.error("reception_command_failed",error);
         return reply({ok:false,code:"reception_unavailable"},503);
       }
-      if(Deno.env.get('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED')==='true'&&data?.ok===true&&['CREATE','CREATE_DIRECT_JOB','CREATE_EXTERNAL_JOB','CREATE_CHECKLIST_JOB','CREATE_JOB'].includes(operation)){
+      if(vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED')&&data?.ok===true&&['CREATE','CREATE_DIRECT_JOB','CREATE_EXTERNAL_JOB','CREATE_CHECKLIST_JOB','CREATE_JOB'].includes(operation)){
         try{await captureCommittedVehicleIntake(admin,user,data,receptionIntakeRecords(operation,data),{enabled:true,sessionHash:await sha256Hex(token),onFailure:()=>console.warn('vehicle_index_intake_deferred:reception')});}
         catch(_){console.warn('vehicle_index_intake_deferred:reception');}
       }
@@ -2546,7 +2548,7 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
 
         if (committed?.ok) {
-          if(Deno.env.get('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED')==='true'&&['Manager','Supervisor'].includes(String(user.role))){
+          if(vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_INTAKE_ENABLED')&&['Manager','Supervisor'].includes(String(user.role))){
             try{const records=newSavedJobs(current.data?.jobs,candidate.jobs);
               if(records.length)await captureCommittedVehicleIntake(admin,user,committed,records,{enabled:true,sessionHash:await sha256Hex(token),onFailure:()=>console.warn('vehicle_index_intake_deferred:workshop')});}
             catch(_){console.warn('vehicle_index_intake_deferred:workshop');}
