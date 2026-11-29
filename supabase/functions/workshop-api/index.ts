@@ -937,10 +937,15 @@ function computeLiveStatus(data: any, revision: number, changedBy: string) {
       .filter((a:any)=>a && a.emp===s.emp && a.job===s.job && !a.cancelled)
       .sort((a:any,b:any)=>(Number(b.assignedAt)||0)-(Number(a.assignedAt)||0))[0] || null;
   };
+  const sessionsByEmployee = new Map<any, any[]>();
+  for (const session of sessions) {
+    if (!session || session.cancelled) continue;
+    const group = sessionsByEmployee.get(session.emp);
+    if (group) group.push(session);
+    else sessionsByEmployee.set(session.emp, [session]);
+  }
   return users.filter((u:any)=>u && u.role==="Employee").map((u:any)=>{
-    const empSessions = sessions
-      .filter((s:any)=>s && !s.cancelled && s.emp===u.id)
-      .slice()
+    const empSessions = (sessionsByEmployee.get(u.id) || []).slice()
       .sort((a:any,b:any)=>(Number(b.start)||0)-(Number(a.start)||0) || String(b.id||"").localeCompare(String(a.id||"")));
     const open = empSessions.find((s:any)=>s.end==null) || null;
     let status = "Available";
@@ -992,6 +997,9 @@ function computeLiveStatus(data: any, revision: number, changedBy: string) {
 // matching row contents (not just a revision number or row count) are required.
 let verifiedLiveProjection: {revision:number,updated_at:any,updated_by:any,expected:any[],expiresAt:number}|null=null;
 async function loadAuthoritativeLiveStatus() {
+  // Opt in only after the atomic SQL writer is migrated and QA verified.
+  // Default remains strict for existing production deployments.
+  const selectiveRevision = globalThis.Deno?.env?.get("ZUKAIT_LIVE_STATUS_SELECTIVE_REVISION") === "true";
   const comparable = (r:any) => ({
     employee_id: String(r?.employee_id || ""),
     employee_name: String(r?.employee_name || ""),
@@ -1005,7 +1013,7 @@ async function loadAuthoritativeLiveStatus() {
     vehicle: String(r?.vehicle || ""),
     registration: String(r?.registration || ""),
     overtime: r?.overtime === true,
-    state_revision: Number(r?.state_revision || 0)
+    ...(selectiveRevision ? {} : {state_revision: Number(r?.state_revision || 0)})
   });
   const matches = (rows:any[],expected:any[]) => {
     if (!Array.isArray(rows)||rows.length!==expected.length) return false;
@@ -1015,6 +1023,9 @@ async function loadAuthoritativeLiveStatus() {
       const id=String(r.employee_id),e=expectedById.get(id);
       if(!e||seen.has(id))return false;
       seen.add(id);
+      // Per-employee revision may lag the global revision, never lead it.
+      const rowRevision = Number(r?.state_revision);
+      if (selectiveRevision && (!Number.isSafeInteger(rowRevision) || rowRevision < 1 || rowRevision > Number(e.state_revision))) return false;
       return JSON.stringify(comparable(r))===JSON.stringify(comparable(e));
     });
   };
@@ -1822,9 +1833,19 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "employee_time_action") {
+      const projectUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
+      const compactTimerProject = projectUrl === "https://pjknotnjkufadqavcmii.supabase.co" ||
+        (projectUrl === "https://omqgkqknbdcnotabffek.supabase.co" &&
+         Deno.env.get("ZUKAIT_QA_COMPACT_EMPLOYEE_TIME_ENABLED") === "true");
+      const useCompactTime = compactTimerProject &&
+        Deno.env.get("ZUKAIT_COMPACT_EMPLOYEE_TIME_ENABLED") !== "false" &&
+        ["START","PAUSE","FINISH","STOP_ID001"].includes(String(body.event_type).toUpperCase());
+      const reducedRead = useCompactTime && Deno.env.get("ZUKAIT_EMPLOYEE_TIME_REDUCED_READ_ENABLED") === "true";
       for(let attempt=0;attempt<8;attempt++){
-        const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
+        const {data:raw,error:readError}=await admin.from("workshop_state").select(reducedRead ? "revision,users:data->users,sessions:data->sessions,assign:data->assign,jobs:data->jobs,employeeTimeActionAudit:data->employeeTimeActionAudit,lastActions:data->lastActions" : "revision,data").eq("id","main").single();
+        const current:any = reducedRead && raw ? {revision:(raw as unknown as {revision:unknown}).revision,data:Object.fromEntries(["users","sessions","assign","jobs","employeeTimeActionAudit","lastActions"].map(key=>[key,(raw as any)[key]]))} : raw;
         if(readError)throw readError;
+        if(reducedRead && (!current || !Number.isSafeInteger(Number(current.revision)) || Number(current.revision)<1 || !["users","sessions","assign","jobs"].every(key=>Array.isArray(current.data[key])))) return reply({ok:false,code:"employee_time_reduced_read_invalid_state"},503);
         const result:any=employeeTimeTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code,server_time:Date.now()},result.code==="employee_time_forbidden"?403:409);
         if(result.duplicate){
@@ -1837,10 +1858,8 @@ Deno.serve(async (req: Request) => {
         }
         const nextRevision=Number(current.revision||0)+1;
         const live=computeLiveStatus(result.data,nextRevision,String(user.id));
-        const useCompactTime = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
-          Deno.env.get("ZUKAIT_COMPACT_EMPLOYEE_TIME_ENABLED") !== "false" &&
-          ["START","PAUSE","FINISH","STOP_ID001"].includes(String(body.event_type).toUpperCase());
         const sections = useCompactTime ? employeeTimeSections(current.data, result.data) : null;
+        if(reducedRead && sections === null) return reply({ok:false,code:"employee_time_reduced_read_unsupported"},409);
         const commitArgs = {p_expected_revision:Number(current.revision||0),p_changed_by:String(user.id),p_live:live};
         const {data:committed,error:commitError} = sections !== null
           ? await admin.rpc("zukait_commit_workshop_employee_time_sections",{...commitArgs,p_sections:sections})
