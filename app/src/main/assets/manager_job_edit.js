@@ -1,7 +1,7 @@
 (function(){'use strict';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fields=[['make','Make'],['model','Model'],['year','Year'],['reg','Registration Number'],['vin','VIN / Chassis Number'],['color','Vehicle Color'],['colorCode','Paint Color Code'],['jobIntakeOdometer','Intake Odometer','odometer'],['jobIntakeOdometerUnit','Odometer Unit','unit'],['customer','Customer Name'],['mobile','Phone'],['email','Email','email'],['customerAddress','Customer Address','textarea'],['insuranceCompany','Insurance Company'],['claimNo','Claim Number'],['creditAccount','Credit Account / Reference'],['createdAt','Job Created Date','date'],['promiseDate','Promise Date','date'],['invoiceDate','Invoice Date','date'],['deliveredAt','Delivered Date','date'],['workDescription','Work Description','textarea'],['notes','Job Notes','textarea'],['amount','Cash Amount (OMR) — optional','number']];
-let draft=null,saving=false;
+let draft=null,saving=false,confirmedView=null;
 const locationBox=j=>j.receptionLocation==='VWC'?'<span title="Vehicle With Customer" style="display:inline-block;padding:2px 6px;border:1px solid #e9b949;border-radius:4px;background:#fff0c9;color:#765000;font-size:10px;font-weight:800;line-height:1.4;vertical-align:middle">VWC</span>':'';
 const manager=()=>typeof me!=='undefined'&&me?.role==='Manager';
 const find=no=>(state.jobs||[]).find(j=>j&&j.no===no);
@@ -72,6 +72,7 @@ window.zukaitSaveManagerFullEdit=async function(){
   if((state.jobs||[]).some(other=>other!==j&&String(other.no).trim()===newNumber))return alert('That Job Card number is already in use. Choose a different number.');
   if(!window.confirm('Change Job Card number from '+j.no+' to '+newNumber+'?\n\nSave this number change and the other corrections?'))return;
  }
+ let confirmed=null;
  saving=true;const saveButton=document.getElementById('mje-save');if(saveButton){saveButton.disabled=true;saveButton.textContent='Saving…';}
  const account={id:String(me.id),token:window.zukaitAuth?.getToken?.()||''};
  try{
@@ -80,10 +81,32 @@ window.zukaitSaveManagerFullEdit=async function(){
   const result=await window.zukaitCloud.managerJobEdit({action:'manager_job_full_edit',operation:'FULL_EDIT',jobCard:old.no,expectedEditRevision:Number(old.editRevision||0),expectedJob:old,expectedAssignments:draft.assign,fieldEdit:!numberChanged,patch,reason,...(numberChanged?{newJobNumber:newNumber,expectedJobNumber:old.no,numberChangeConfirmed:true}:{}),allocations:updates});
   if(String(me?.id)!==account.id||(window.zukaitAuth?.getToken?.()||'')!==account.token)return;
   if(!result.ok)throw Error(result.code==='job_edit_conflict'?'A field you changed was also changed on the server. Your entered corrections are still here. Copy the affected values before reopening to review the latest record.':result.code==='insurance_job_requires_approved_reception'?'This server does not yet support the audited Manager job-type correction. The original job has not changed.':({job_edit_invalid_location:'Choose In Workshop or With Customer (VWC).',job_edit_timeout:'The server did not confirm this save. Reopen the Job Card and check its location before retrying. Do not submit repeatedly.',job_edit_invalid_location_date:'Choose a valid movement date not before the previous movement or Job Card creation, and not after today.',reception_vehicle_location_invalid_date:'Choose a movement date not earlier than the last recorded Reception movement and not after today.',job_edit_location_closed:'A closed Job Card cannot change vehicle location here.',reception_vehicle_location_closed:'A closed Job Card cannot change vehicle location here.',reception_vehicle_location_invalid:'Choose In Workshop or With Customer (VWC).',job_number_duplicate:'That number is already assigned or reserved for another Job Card. Choose a different number.',job_number_conflict:'The Job Card number changed on another device. Reopen Full Edit.',job_number_invalid:'Enter a Job Card number using 1 to 10 digits, without leading zeros.',job_number_confirmation_required:'Confirm the number change before saving.'}[result.code])||result.message||'Correction could not be confirmed. Reopen the Job Card before retrying.');
-  if(result.refresh_pending)alert('Saved on the server. The latest workshop details are still refreshing; keep this page open.');
+  confirmed={no:String(result.job?.no||(numberChanged?newNumber:old.no)),revision:Number(result.server_revision||0),refreshPending:!!result.refresh_pending,account};
  }catch(e){if(String(me?.id)!==account.id||(window.zukaitAuth?.getToken?.()||'')!==account.token)return;return alert(e.message==='JOB_EDIT_SYNC_PENDING'?'Wait for pending changes to finish syncing, then save this correction.':e.message||'Changes could not be confirmed. Reopen the Job Card before retrying.');}
  finally{saving=false;if(saveButton){saveButton.disabled=false;saveButton.textContent='Save Changes';}}
- draft=null;closeModal();if(typeof render==='function')render();if(typeof openJobCardManager==='function')openJobCardManager('all');
+ // A confirmed save must not reopen the list or permit a second submission.
+ draft=null;closeModal();if(typeof render==='function')render();
+ if(!confirmed)return;
+ if(!confirmed.refreshPending&&find(confirmed.no)){window.zukaitOpenManagedJob(confirmed.no);return;}
+ confirmedView=confirmed;showConfirmedView();
+
+};
+// A receipt can arrive before the authoritative workshop refresh. Do not
+// render stale details or allow a duplicate save while waiting for that read.
+const confirmedOwner=entry=>manager()&&String(me?.id)===entry.account.id&&(window.zukaitAuth?.getToken?.()||'')===entry.account.token;
+function showConfirmedView(){
+ const entry=confirmedView;if(!entry||!confirmedOwner(entry))return;
+ openModal('<section class="mje-form"><div class="section-title"><h3>Job Card '+esc(entry.no)+'</h3><button class="secondary" onclick="zukaitCloseConfirmedJobView()">Close</button></div><div class="notice" role="status"><b>Saved successfully.</b><br>The latest Job Card details are still refreshing. Do not submit the correction again.</div><button type="button" class="secondary" id="mje-refresh-confirmed" onclick="zukaitRefreshConfirmedJobView()">Open updated Job Card</button></section>');
+}
+window.zukaitCloseConfirmedJobView=function(){confirmedView=null;closeModal();};
+window.zukaitRefreshConfirmedJobView=async function(){
+ const entry=confirmedView;if(!entry||!confirmedOwner(entry))return;
+ const button=document.getElementById('mje-refresh-confirmed');if(button)button.disabled=true;
+ let refreshed=false;try{if(!window.zukaitCloud?.dirty&&typeof window.zukaitCloud?.pull==='function')refreshed=await window.zukaitCloud.pull(true)}catch(_){}
+ if(confirmedView!==entry||!confirmedOwner(entry))return;
+ if(refreshed&&find(entry.no)&&(!entry.revision||Number(window.zukaitCloud.revision)>=entry.revision)){confirmedView=null;window.zukaitOpenManagedJob(entry.no);return;}
+ if(button)button.disabled=false;
+ alert('Saved successfully. The updated details are not available yet. Try opening them again when the connection is ready.');
 };
 const minutes=n=>{n=Math.max(0,Math.round(Number(n)||0));return Math.floor(n/60)+'h '+String(n%60).padStart(2,'0')+'m'};
 const person=id=>(typeof users!=='undefined'?users:state.users||[]).find(u=>String(u.id)===String(id))||{name:id};
