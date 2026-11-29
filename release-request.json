@@ -1,8 +1,8 @@
 {
-  "versionName": "V429",
-  "versionCode": 392,
+  "versionName": "V430",
+  "versionCode": 393,
   "releaseScope": "standard",
-  "approvedForStaff": true,
+  "approvedForStaff": false,
   "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
@@ -10,48 +10,14 @@
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "reason": "Owner-authorized V429 technician roster UI-only publication; eight exact-source workflows passed; manual acceptance and restore deferred.",
+  "physicalAcceptanceStatus": "PENDING",
+  "freshProductionBackupRestoreStatus": "PENDING",
+  "productionAuthenticatedAcceptance": "PENDING",
+  "reason": "Connection-loss handling and safe save recovery; candidate pending exact-source automated and physical acceptance.",
   "previousPublishedRelease": {
-    "versionName": "V428",
-    "versionCode": 391,
-    "releaseTag": "release-V428-architecture-v2",
-    "sourceCommit": "de7e5f6586feeadf5058ac5e12202d56d4003a47"
-  },
-  "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f",
-  "signedAcceptanceRun": 46262410319,
-  "verificationRun": 46262410271,
-  "approvedAt": "2026-11-29T12:25:00Z",
-  "publishNonce": "v429-owner-deferral-2a0a7472",
-  "receptionVerificationRun": 46262410284,
-  "accountantVerificationRun": 46262410299,
-  "v429AcceptanceDeferral": {
     "versionName": "V429",
     "versionCode": 392,
-    "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f",
-    "signedAcceptanceRun": 46262410319,
-    "checks": [
-      "client_https_restart",
-      "physical_android",
-      "physical_safari",
-      "full_data_preservation",
-      "fresh_backup_restored",
-      "pc_site_reconciled",
-      "production_backend_smoke"
-    ],
-    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-    "authorizedBy": "Owner in this conversation",
-    "instruction": "Defer and publish",
-    "recordedDate": "2026-11-29"
-  },
-  "releasePreparation": {
-    "verifiedCandidate": {
-      "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f",
-      "automatedChecksPassed": 8,
-      "signedArtifactId": 15310118263,
-      "signedArtifactDigest": "sha256:da0d8c349bda1153f4f312c1311d0fb64f3bbb2e74aa02be4736bef8bcc18045"
-    }
+    "releaseTag": "release-V429-architecture-v2",
+    "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f"
   }
 }
