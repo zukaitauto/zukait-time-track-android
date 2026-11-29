@@ -12,7 +12,7 @@ let draft=null,busy=false,loadId=0;
 async function api(body){
  if(!navigator.onLine)throw Error('Connect to the server to edit a Job Card.');
  const response=await fetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_-sg597IpB0MLIHdDoedRIA_MTt0Sa9A','x-zukait-session':window.zukaitAuth?.getToken?.()||''},body:JSON.stringify({action:'job_card_edit',...body})});
- const result=await response.json();if(!response.ok||!result.ok)throw Error(messages[result.code]||(body.operation==='GET'?'Job Card could not be loaded. Refresh and try again.':'Job Card could not be saved. Refresh and try again.'));return result;
+ const result=await response.json();if(!response.ok||!result.ok){const error=Error(messages[result.code]||(body.operation==='GET'?'Job Card could not be loaded. Refresh and try again.':'Job Card could not be saved. Refresh and try again.'));error.definite=response.status>=400&&response.status<500&&response.status!==429;throw error;}return result;
 }
 async function open(no,options={}){
  if(!['Manager','Supervisor','Receptionist'].includes(actor()?.role))return;
@@ -61,6 +61,8 @@ async function open(no,options={}){
 async function save(){
  if(busy||!draft)return;
  const current=draft,patch={},j=current.job;
+ if(current.uncertain)return alert('Previous save is unconfirmed. Your edits remain here. Review the current Job Card before submitting another correction.');
+ if(!navigator.onLine||window.zukaitSessionPrivacy?.interrupted)return alert('Connection unavailable. Your Job Card draft remains on this screen; review before saving.');
  if(current.actorId!==actor()?.id||current.token!==window.zukaitAuth?.getToken?.()||current.generation!==window.zukaitSessionPrivacy?.generation||window.zukaitSessionPrivacy?.locked)return alert('Session changed. Reopen Job Card.');
  for(const key of [...fields.map(x=>x[0]),...(current.full?detailFields.map(x=>x[0]):[]),'jobType']){
   if(!current.full&&j.receptionNo&&(linked.has(key)||key==='jobType')||['amount','invoiceDate'].includes(key)&&current.locked)continue;
@@ -79,7 +81,7 @@ async function save(){
  try{
   await api({operation:current.full?'PRE_DELIVERY_FULL_EDIT':'EDIT',jobCard:j.no,expectedEditRevision:Number(j.editRevision||0),...(current.baseline?{fieldEdit:true,expectedJob:current.baseline}:{}),patch,reason});
   draft=null;closeModal();await window.zukaitCloud?.pull?.(true);window.dispatchEvent(new Event('zukait:state-updated'));await window.zukaitReceptionDashboard?.showJobs?.();
- }catch(e){alert(e.message);}finally{busy=false;if(button)button.disabled=false;}
+ }catch(e){if(!e.definite){current.uncertain=true;alert('Save unconfirmed. Your entries remain here. Review the current Job Card before submitting another correction.');}else alert(e.message);}finally{busy=false;if(button)button.disabled=false;}
 }
 function viewStyle(){
  if(document.getElementById('jce-view-style'))return;

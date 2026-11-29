@@ -42,7 +42,10 @@ window.editJobManager=function(no,defaults={}){
 };
 window.zukaitCancelManagerEdit=function(){if(saving)return;draft=null;closeModal()};
 window.zukaitSaveManagerFullEdit=async function(){
- if(saving||!manager()||!draft)return;const j=find(draft.no);if(!j)return;
+ if(saving||!manager()||!draft)return;
+ if(draft.uncertain)return alert('Previous save is unconfirmed. Your edits remain here. Review the current Job Card before submitting another correction.');
+ if(!navigator.onLine||window.zukaitSessionPrivacy?.interrupted)return alert('Connection unavailable. Your Job Card draft remains on this screen; review before saving.');
+ const j=find(draft.no);if(!j)return;
  const old=draft.before,v=draft.values,patch={},reason=read('reason');
  // Build changes from the original displayed form, never the background-refreshed snapshot.
  const location=document.getElementById('mje-location')?read('location'):(old.receptionLocation||'VIW');
@@ -72,17 +75,18 @@ window.zukaitSaveManagerFullEdit=async function(){
   if((state.jobs||[]).some(other=>other!==j&&String(other.no).trim()===newNumber))return alert('That Job Card number is already in use. Choose a different number.');
   if(!window.confirm('Change Job Card number from '+j.no+' to '+newNumber+'?\n\nSave this number change and the other corrections?'))return;
  }
- let confirmed=null;
+ let confirmed=null,submitted=false,definite=false;
  saving=true;const saveButton=document.getElementById('mje-save');if(saveButton){saveButton.disabled=true;saveButton.textContent='Saving…';}
  const account={id:String(me.id),token:window.zukaitAuth?.getToken?.()||''};
  try{
   if(!navigator.onLine)throw Error('Connect to the server before saving Job Card corrections.');
   if(typeof window.zukaitCloud?.managerJobEdit!=='function')throw Error('Refresh the app before saving Job Card corrections.');
-  const result=await window.zukaitCloud.managerJobEdit({action:'manager_job_full_edit',operation:'FULL_EDIT',jobCard:old.no,expectedEditRevision:Number(old.editRevision||0),expectedJob:old,expectedAssignments:draft.assign,fieldEdit:!numberChanged,patch,reason,...(numberChanged?{newJobNumber:newNumber,expectedJobNumber:old.no,numberChangeConfirmed:true}:{}),allocations:updates});
+  submitted=true;const result=await window.zukaitCloud.managerJobEdit({action:'manager_job_full_edit',operation:'FULL_EDIT',jobCard:old.no,expectedEditRevision:Number(old.editRevision||0),expectedJob:old,expectedAssignments:draft.assign,fieldEdit:!numberChanged,patch,reason,...(numberChanged?{newJobNumber:newNumber,expectedJobNumber:old.no,numberChangeConfirmed:true}:{}),allocations:updates});
   if(String(me?.id)!==account.id||(window.zukaitAuth?.getToken?.()||'')!==account.token)return;
+  definite=result.ok===true||Number(result._status)>=400&&Number(result._status)<500&&Number(result._status)!==429;
   if(!result.ok)throw Error(result.code==='job_edit_conflict'?'A field you changed was also changed on the server. Your entered corrections are still here. Copy the affected values before reopening to review the latest record.':result.code==='insurance_job_requires_approved_reception'?'This server does not yet support the audited Manager job-type correction. The original job has not changed.':({job_edit_invalid_location:'Choose In Workshop or With Customer (VWC).',job_edit_timeout:'The server did not confirm this save. Reopen the Job Card and check its location before retrying. Do not submit repeatedly.',job_edit_invalid_location_date:'Choose a valid movement date not before the previous movement or Job Card creation, and not after today.',reception_vehicle_location_invalid_date:'Choose a movement date not earlier than the last recorded Reception movement and not after today.',job_edit_location_closed:'A closed Job Card cannot change vehicle location here.',reception_vehicle_location_closed:'A closed Job Card cannot change vehicle location here.',reception_vehicle_location_invalid:'Choose In Workshop or With Customer (VWC).',job_number_duplicate:'That number is already assigned or reserved for another Job Card. Choose a different number.',job_number_conflict:'The Job Card number changed on another device. Reopen Full Edit.',job_number_invalid:'Enter a Job Card number using 1 to 10 digits, without leading zeros.',job_number_confirmation_required:'Confirm the number change before saving.'}[result.code])||result.message||'Correction could not be confirmed. Reopen the Job Card before retrying.');
   confirmed={no:String(result.job?.no||(numberChanged?newNumber:old.no)),revision:Number(result.server_revision||0),refreshPending:!!result.refresh_pending,account};
- }catch(e){if(String(me?.id)!==account.id||(window.zukaitAuth?.getToken?.()||'')!==account.token)return;return alert(e.message==='JOB_EDIT_SYNC_PENDING'?'Wait for pending changes to finish syncing, then save this correction.':e.message||'Changes could not be confirmed. Reopen the Job Card before retrying.');}
+ }catch(e){if(String(me?.id)!==account.id||(window.zukaitAuth?.getToken?.()||'')!==account.token)return;if(submitted&&!definite&&e.message!=='JOB_EDIT_SYNC_PENDING'){draft.uncertain=true;return alert('Save unconfirmed. Your entries remain here. Review the current Job Card before submitting another correction.');}return alert(e.message==='JOB_EDIT_SYNC_PENDING'?'Wait for pending changes to finish syncing, then save this correction.':e.message||'Changes could not be confirmed. Reopen the Job Card before retrying.');}
  finally{saving=false;if(saveButton){saveButton.disabled=false;saveButton.textContent='Save Changes';}}
  // A confirmed save must not reopen the list or permit a second submission.
  draft=null;closeModal();if(typeof render==='function')render();
