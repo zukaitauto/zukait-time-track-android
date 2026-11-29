@@ -41,7 +41,7 @@
   const statusClass=s=>'tw-status-'+String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-');
   const deptClass=d=>'tw-dept-'+String(d||'').toLowerCase().replace(/[^a-z]+/g,'-');
   const workingStatus=s=>['Working','Overtime','ID001'].includes(s);
-  const statusPriority=s=>['Working','Overtime'].includes(s)?0:s==='ID001'?1:['Leave','Annual Leave'].includes(s)?2:3;
+  const statusPriority=s=>['Working','Overtime'].includes(s)?0:s==='ID001'?1:['Leave','Annual Leave'].includes(s)?3:2;
   function staffLabel(u,live){
     const label=live.status||'Syncing';
     if(workingStatus(label)||['Syncing','Unavailable'].includes(label))return label;
