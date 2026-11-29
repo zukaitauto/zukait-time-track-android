@@ -131,7 +131,7 @@ console.log('PASS: staff full details before delivery, linked correction, stale/
 const staffDom=new JSDOM('<div id="modal"></div>',{url:'https://qa.invalid',runScripts:'outside-only'}),sw=staffDom.window;
 let staffData=clone(initial),staffCalls=[],staffAlerts=[];staffData.jobs[0].receptionNo='RC-FULL-STAFF';staffData.jobs[0].jobType='CASH';
 sw.me={id:'staff',role:'Receptionist'};sw.zukaitAuth={getToken:()=>'staff-token'};sw.openModal=h=>sw.document.getElementById('modal').innerHTML=h;sw.closeModal=()=>{};sw.alert=m=>staffAlerts.push(m);sw.zukaitReceptionDashboard={showJobs:async()=>{}};
-sw.fetch=async(_url,args)=>{const b=JSON.parse(args.body);staffCalls.push(b);const r=b.operation==='GET'?{ok:true,job:clone(staffData.jobs[0]),edit_baseline:jobFieldEditBaseline(staffData.jobs[0]),full_details:true,invoice_locked:false}:jobEditTransition(staffData,sw.me,b,Date.now());if(r.data)staffData=r.data;return {ok:r.ok,json:async()=>r};};
+sw.fetch=async(_url,args)=>{const b=JSON.parse(args.body);staffCalls.push(b);const r=b.operation==='GET'?{ok:true,job:clone(staffData.jobs[0]),edit_baseline:jobFieldEditBaseline(staffData.jobs[0]),full_details:true,invoice_locked:false}:jobEditTransition(staffData,sw.me,b,Date.now());if(r.data)staffData=r.data;return {ok:r.ok,status:r.ok?200:403,json:async()=>r};};
 sw.eval(fs.readFileSync('app/src/main/assets/job_card_edit.js','utf8'));
 for(const role of ['Receptionist','Supervisor']){
  sw.me.role=role;await sw.zukaitJobEdit.open('JC1');
