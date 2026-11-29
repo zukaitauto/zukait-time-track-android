@@ -210,5 +210,20 @@
   // A fresh document verifies identity and reloads the snapshot on reconnect.
   window.addEventListener('online',()=>{if(locked)location.reload();});
   window.addEventListener('pageshow',event=>{if(event.persisted){invalidate();location.reload();}});
-  window.addEventListener('storage',event=>{if(event.key===null||event.key==='zukait_secure_session_v42'){invalidate();location.reload();}});
+  // Another tab can refresh savedAt for the same verified token. Treating
+  // that harmless write as sign-out causes two open tabs to reload each
+  // other indefinitely. Never ignore token changes, role changes, logout
+  // or a native session whose token cannot be compared from the event.
+  function sameBrowserSession(oldValue,newValue){
+    try{
+      const a=JSON.parse(oldValue||'null'),b=JSON.parse(newValue||'null');
+      return !!(a?.token&&typeof a.token==='string'&&a.token===b?.token&&
+        a.user?.id&&a.user?.id===b.user?.id&&a.user?.role&&a.user?.role===b.user?.role);
+    }catch(_){return false;}
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key!==null&&event.key!=='zukait_secure_session_v42')return;
+    if(event.key!==null&&sameBrowserSession(event.oldValue,event.newValue))return;
+    invalidate();location.reload();
+  });
 })();
