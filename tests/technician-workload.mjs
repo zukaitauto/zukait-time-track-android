@@ -115,3 +115,24 @@ staffRows=[];boardContext.window.zukaitRefreshManagerTechnicianBoard();assert.do
 viewer='Employee';staffRows=[{emp:'1',status:'Working'}];const saved=host.innerHTML;boardContext.window.zukaitRefreshManagerTechnicianBoard();assert.equal(host.innerHTML,saved,'other roles cannot inject manager board');
 assert.match(html,/zukaitRefreshManagerTechnicianBoard/);assert.match(html,/addEventListener\('zukait-live-status'/);
 console.log('Shared Manager board: identical renderer, spray gun, department routes, live counts, single board and role isolation passed');
+
+ 
+// Verify the approved status ordering and recorded leave presentation.
+context.me.role='Manager';
+const originalUsers=users.slice(),originalLive=context.v84TechState;
+const today=new Date(Date.now()+4*3600000).toISOString().slice(0,10);
+users.splice(0,users.length,...['Paused','ID001','Available','Working','Syncing'].map((status,i)=>({id:'palette'+i,name:status,role:'Employee',department:'Denter',status})));
+context.v84TechState=u=>({status:u.status,session:null});
+context.zukaitV2={leave:{forEmployee:emp=>emp==='palette0'?[{date:today,period:'FULL',approvalType:'ANNUAL'}]:emp==='palette2'?[{date:today,period:'FULL'}]:[]}};
+context.openTechnicianDepartment('Denter');
+const palette=elements.get('twDepartment').innerHTML;
+assert.ok(palette.indexOf('data-tw-emp="palette1"')<palette.indexOf('data-tw-emp="palette0"'));
+assert.ok(palette.indexOf('data-tw-emp="palette3"')<palette.indexOf('data-tw-emp="palette2"'));
+assert.match(palette,/Annual Leave/);
+assert.match(palette,/● Leave/);
+assert.match(palette,/● Syncing/);
+assert.match(palette,/Working on ID001/);
+users.splice(0,users.length,...originalUsers);
+context.v84TechState=originalLive;
+delete context.zukaitV2;
+console.log('Technician status palette: working-first, ID001, recorded leave and syncing passed');
