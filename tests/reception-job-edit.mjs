@@ -38,7 +38,7 @@ for(const type of ['Cash','Credit','Insurance']){
 assert.equal(optionalJobAmount('1.001').value,1.001);
 const dom=new JSDOM('<div id="modal"></div>',{url:'https://qa.invalid',runScripts:'outside-only'}),w=dom.window;
 let data=clone(initial),calls=[],messages=[];w.me={id:'u',role:'Receptionist'};w.zukaitAuth={getToken:()=> 'qa'};w.openModal=h=>w.document.getElementById('modal').innerHTML=h;w.closeModal=()=>{};w.alert=m=>messages.push(m);w.zukaitReceptionDashboard={showJobs:async()=>{}};
-w.fetch=async(_url,args)=>{const body=JSON.parse(args.body);calls.push(body);const r=body.operation==='GET'?{ok:true,job:jobEditProjection(data.jobs[0]),invoice_locked:data.jobs[0].finalInvoiceAmount!=null}:jobEditTransition(data,w.me,body,1);if(r.data)data=r.data;return {ok:r.ok,json:async()=>r};};
+w.fetch=async(_url,args)=>{const body=JSON.parse(args.body);calls.push(body);const r=body.operation==='GET'?{ok:true,job:jobEditProjection(data.jobs[0]),invoice_locked:data.jobs[0].finalInvoiceAmount!=null}:jobEditTransition(data,w.me,body,1);if(r.data)data=r.data;return {ok:r.ok,status:r.ok?200:403,json:async()=>r};};
 w.eval(fs.readFileSync('app/src/main/assets/job_card_edit.js','utf8'));
 await w.zukaitJobEdit.open('JC1');assert.match(w.document.body.innerHTML,/Cash Amount/);w.document.getElementById('jce-amount').value='30.125';w.document.getElementById('jce-reason').value='Customer agreed';await w.zukaitJobEdit.save();assert.equal(data.jobs[0].amount,30.125);assert.equal(calls.at(-1).action,'job_card_edit');
 // Regression: a capitalized Job Type from stored data must not become a
