@@ -391,6 +391,6 @@
     }
   };
 
-  window.addEventListener?.('offline',()=>{++authGeneration;showLogin();});
+  window.addEventListener?.('offline',()=>{if(privacy()?.connectionLost?.())return;++authGeneration;showLogin();});
   setTimeout(()=>restoreSession(),50);
 })();

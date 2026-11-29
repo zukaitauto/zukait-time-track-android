@@ -71,12 +71,14 @@
     return {pill,banner};
   }
   function setServerConnection(state,message){
+    if(window.zukaitSessionPrivacy?.interrupted)state='offline';
     const previous=serverConnectionState;serverConnectionState=state;
     const ui=ensureServerConnectionUi();
     const labels={connected:'● Server Connected',busy:'● Sync Delayed',connecting:'● Connecting…',offline:'● Server Offline'};
     if(ui.pill){ui.pill.textContent=labels[state]||labels.connecting;ui.pill.dataset.serverState=state;ui.pill.title=message||''}
     clearTimeout(serverConnectionBannerTimer);
     if(!ui.banner)return;
+    if(window.zukaitSessionPrivacy?.interrupted){ui.banner.className='server-connection-banner hidden';return;}
     if(state==='offline'||state==='busy'){
       ui.banner.textContent=message||(state==='busy'?'Workshop sync is delayed. Pending changes stay on this device until confirmed.':'Server connection unavailable. Changes may not sync until connection is restored.');
       ui.banner.className='server-connection-banner '+(state==='busy'?'server-connection-banner-busy':'server-connection-banner-offline');
@@ -1480,7 +1482,8 @@
   });
   window.addEventListener('focus',refreshVisibleSharedState);
 
-  window.addEventListener('online',async()=>{setServerConnection('connecting','Internet restored. Confirming workshop server connection…');status(cloudDirty?'ONLINE — SYNCING QUEUED CHANGES':'ONLINE','info');try{const pending=(()=>{try{return JSON.parse(localStorage.getItem(PENDING_KEY)||'null')}catch(_){return null}})();if(pending&&pending.user&&me?.id&&String(pending.user)!==String(me.id)){localStorage.removeItem(PENDING_KEY);cloudDirty=false;localStorage.removeItem(DIRTY_KEY)}await init(false)}catch(e){lastSyncError=String(e?.code||e?.message||'RECONNECT_FAILED');consecutiveSyncErrors++;console.warn('Reconnect sync failed',e)}});
+  window.addEventListener('zukait-connection-restored',()=>{void refreshVisibleSharedState();});
+  window.addEventListener('online',async()=>{if(window.zukaitSessionPrivacy?.interrupted)return;setServerConnection('connecting','Internet restored. Confirming workshop server connection…');status(cloudDirty?'ONLINE — SYNCING QUEUED CHANGES':'ONLINE','info');try{const pending=(()=>{try{return JSON.parse(localStorage.getItem(PENDING_KEY)||'null')}catch(_){return null}})();if(pending&&pending.user&&me?.id&&String(pending.user)!==String(me.id)){localStorage.removeItem(PENDING_KEY);cloudDirty=false;localStorage.removeItem(DIRTY_KEY)}await init(false)}catch(e){lastSyncError=String(e?.code||e?.message||'RECONNECT_FAILED');consecutiveSyncErrors++;console.warn('Reconnect sync failed',e)}});
   window.addEventListener('pagehide',()=>{if(cloudDirty)try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:payloadState()}))}catch(_){}});
   window.addEventListener('beforeunload',()=>{if(cloudDirty)try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:payloadState()}))}catch(_){} });
   window.addEventListener('offline',()=>{

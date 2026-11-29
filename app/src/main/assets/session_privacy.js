@@ -115,7 +115,7 @@
     // Every recoverable lock must arm a retry, not only transport failures.
     if(navigator.onLine&&!/session expired|identity changed|sign in again/i.test(message))retryVerification();
   }
-  function unlock(){if(!navigator.onLine)return;cancelRetry();try{sessionStorage.removeItem('zukait_session_retry_attempt');}catch(_){}verifiedActor=identity();locked=false;root.removeAttribute('data-session-locked');}
+  function unlock(){if(!navigator.onLine||interrupted)return;cancelRetry();try{sessionStorage.removeItem('zukait_session_retry_attempt');}catch(_){}verifiedActor=identity();locked=false;root.removeAttribute('data-session-locked');}
   function invalidate(){cancelProbe();interrupted=false;probeAttempt=0;clearTimeout(noticeTimer);const banner=document.getElementById('zukaitConnectionNotice');if(banner)banner.style.display='none';cancelRetry();verifiedActor=null;generation++;for(const c of controllers)c.abort();controllers.clear();lock();}
   const identity=()=>{try{const s=JSON.parse(localStorage.getItem('zukait_secure_session_v42')||'null');return JSON.stringify([s?.user?.id,s?.user?.role,s?.token||window.AndroidBridge?.getSecureSessionToken?.()||'']);}catch(_){return '';}};
   // Connectivity is separate from identity. Only an already verified document
@@ -153,7 +153,7 @@
       if(response.status===401||body?.code==='invalid_session'){invalidate();lock('Session expired. Sign in again to verify your account.');return false;}
       if(response.status!==200||body?.ok!==true)throw Error('CONNECTION_UNAVAILABLE');
       if(body.user?.id!==saved?.user?.id||body.user?.role!==saved?.user?.role){invalidate();lock('Session identity changed. Sign in again.');return false;}
-      interrupted=false;probeAttempt=0;notice('Connection restored',true);return true;
+      interrupted=false;probeAttempt=0;notice('Connection restored',true);window.dispatchEvent(new Event('zukait-connection-restored'));return true;
     }catch(_){probeAttempt++;return false;}
     finally{clearTimeout(timer);probeBusy=false;scheduleProbe();}
   }
@@ -185,6 +185,7 @@
       const json=response.json.bind(response);
       response.json=async()=>{try{
         const body=await json();check();
+        if(response.status>=500||response.status===429)lost();
         if(url.endsWith('/workshop-api')){
           if(body?.code==='invalid_session'||response.status===401){invalidate();lock('Session expired. Sign in again to verify your account.');}
           else if(response.status>=500||response.status===429){lost(true);}
@@ -197,7 +198,7 @@
         return body;
       }catch(error){if(ticket===generation&&url.endsWith('/workshop-api')&&error?.message!=='STALE_SESSION')lost(response.status>=500||response.status===429);throw error;}finally{controllers.delete(controller);options.signal?.removeEventListener('abort',abort);}};
       return response;
-    }catch(error){controllers.delete(controller);options.signal?.removeEventListener('abort',abort);if(url.endsWith('/workshop-api')&&ticket===generation&&error?.message!=='STALE_SESSION')lost();throw error;}
+    }catch(error){controllers.delete(controller);options.signal?.removeEventListener('abort',abort);if(ticket===generation&&error?.message!=='STALE_SESSION')lost();throw error;}
   };
   // These are device settings or account-scoped idempotency journals, not a
   // renderable workshop cache. Retain journals to reconcile uncertain commits.
