@@ -2,7 +2,7 @@
   "versionName": "V427",
   "versionCode": 390,
   "releaseScope": "standard",
-  "approvedForStaff": false,
+  "approvedForStaff": true,
   "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Owner requested V427 publication excluding unpublished stock reservation. Tested workshop-api deployed and exact runtime readback verified; authenticated production acceptance, fresh backup restore and protected publication remain outstanding. Existing staff-auth policy preserved to avoid employee login disruption.",
+  "reason": "Owner explicitly approved staff publication of verified V427 excluding deferred stock reservation. Workshop API v162 exact source readback verified. Independent acceptance requirements remain outstanding and have not been marked passed.",
   "previousPublishedRelease": {
     "versionName": "V426",
     "versionCode": 389,
@@ -24,8 +24,8 @@
   "signedAcceptanceRun": 46233789848,
   "verificationRun": 46233789969,
   "receptionVerificationRun": 46233789885,
-  "approvedAt": null,
-  "publishNonce": null,
+  "approvedAt": "2026-11-29T06:54:38Z",
+  "publishNonce": "V427-owner-20261129T065438Z-e6b1d572c564",
   "releasePreparation": {
     "integratedPR": 163,
     "verifiedPreVersionSource": "1cfa0d063bc6c142a4934e5c2134f2eafc20f945",
@@ -90,7 +90,9 @@
       "signedRunVerified": true,
       "receptionRunVerified": true,
       "buildRunVerified": true,
-      "approvalHeldForUnverifiedAcceptance": true
+      "approvalHeldForUnverifiedAcceptance": false,
+      "ownerStaffApprovalRecorded": true,
+      "independentAcceptanceGateStillPending": true
     }
   }
 }
