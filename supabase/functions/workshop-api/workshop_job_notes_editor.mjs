@@ -40,7 +40,7 @@ export async function saveWorkshopJobNotes({ admin, user, body, transition }) {
   const { data: saved, error: saveError } = await admin.rpc("zukait_commit_workshop_job_fields", {
     p_request_id: requestId,
     p_job_no: body.jobCard,
-    p_expected_edit_revision: editRevision,
+    p_expected_edit_revision: body.fieldEdit === true ? Number(job.editRevision || 0) : editRevision,
     p_actor_id: user.id,
     p_next_job: result.job,
     p_reason: reason,
