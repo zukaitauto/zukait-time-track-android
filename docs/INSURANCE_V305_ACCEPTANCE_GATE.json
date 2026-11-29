@@ -33,10 +33,25 @@
     },
     "fresh_backup_restored": {
       "passed": false,
-      "status": "PENDING_FRESH_PRIVATE_BACKUP_AND_ISOLATED_RESTORE",
-      "evidence": "docs/INSURANCE_V305_PRODUCTION_BACKUP_READINESS.md requires a fresh encrypted complete production export, hash, and isolated restore with preservation verification. No fresh restore evidence supplied for V427; existing production or populated QA must not be overwritten.",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "evidence": "docs/INSURANCE_V305_PRODUCTION_BACKUP_READINESS.md requires a fresh encrypted complete production export, hash, and isolated restore with preservation verification. No fresh restore evidence supplied for V427; existing production or populated QA must not be overwritten. Owner explicitly requested deferral on 2026-11-29; no restore was performed.",
       "verifiedBy": null,
-      "verifiedAt": null
+      "verifiedAt": null,
+      "ownerRequestedDeferral": {
+        "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+        "versionName": "V427",
+        "versionCode": 390,
+        "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
+        "signedAcceptanceRun": 46240146842,
+        "authorizedBy": "Owner in this conversation",
+        "instruction": "differ that and publish",
+        "recordedDate": "2026-11-29",
+        "scope": [
+          "fresh_backup_restored",
+          "time_management_timeout_investigation"
+        ],
+        "risk": "Fresh production recovery point and isolated restore not verified; Time Management timeout observed at 07:49:37 UTC remains unresolved. No existing data/history deletion or Stock activation authorized."
+      }
     },
     "pc_site_reconciled": {
       "passed": false,
@@ -60,6 +75,21 @@
     "signedArtifactId": 15300969790,
     "publicationRef": "release/v427-approved-source",
     "publicationRefSha": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
-    "releaseHeld": true
+    "releaseHeld": true,
+    "ownerRequestedDeferrals": {
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "versionName": "V427",
+      "versionCode": 390,
+      "sourceCommit": "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e",
+      "signedAcceptanceRun": 46240146842,
+      "authorizedBy": "Owner in this conversation",
+      "instruction": "differ that and publish",
+      "recordedDate": "2026-11-29",
+      "scope": [
+        "fresh_backup_restored",
+        "time_management_timeout_investigation"
+      ],
+      "risk": "Fresh production recovery point and isolated restore not verified; Time Management timeout observed at 07:49:37 UTC remains unresolved. No existing data/history deletion or Stock activation authorized."
+    }
   }
 }
