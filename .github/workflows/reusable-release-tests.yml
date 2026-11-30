@@ -24,3 +24,4 @@ jobs:
       - run: node tests/reusable-release-approval.cjs
       - run: node tests/reusable-release-manifest.cjs
       - run: node tests/reusable-release-apk.cjs
+      - run: node tests/reusable-release-stock-policy.cjs
