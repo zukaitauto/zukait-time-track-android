@@ -1,13 +1,14 @@
 name: Reusable release validator tests
 on:
   push:
-    branches: [refactor/reusable-release-approval]
+    branches: [refactor/reusable-release-approval, refactor/protected-publisher-validator]
   pull_request:
     branches: [architecture-v2]
     paths:
       - 'scripts/reusable-release-*.cjs'
       - 'tests/reusable-release-*.cjs'
       - '.github/workflows/reusable-release-tests.yml'
+      - '.github/workflows/publish-approved-release.yml'
 permissions:
   contents: read
 jobs:
@@ -32,3 +33,4 @@ jobs:
       - run: node tests/reusable-release-deferral.cjs
       - run: node tests/reusable-release-parity.cjs
       - run: node scripts/reusable-release-recovery.cjs
+      - run: node tests/reusable-release-publisher.cjs
