@@ -23,6 +23,16 @@ const listed=n.normalizeServerEvent({event_id:'E3',event_type:'SPARE_PART_LISTED
 rows=n.eventPartsNotifications([listed,received]);
 assert.equal(rows.length,1);
 assert.equal(rows[0].title,'New Parts Entry');
+assert.equal(rows[0].partId,'P2','Purchaser notification must carry the individual part ID');
+const retry={...listed,eventId:'E3-retry',at:listed.at+1000};
+const additional={...listed,eventId:'E4',partId:'P3',name:'Bracket',at:listed.at+2000};
+const sameName={...additional,eventId:'E5',partId:'P4',at:listed.at+3000};
+rows=n.eventPartsNotifications([additional,retry,listed,sameName]);
+assert.equal(rows.length,3,'Repeated listing of one part must not create another notification');
+assert.deepEqual(Array.from(rows,x=>x.partId),['P2','P3','P4'],'Distinct added parts must remain independent even when names match');
+assert.equal(rows[0].id,'parts-event-E3','Original event receipt identity must be preserved');
+assert.match(rows[1].message,/Bracket/);
+
 
 window.me.role='Manager';
 rows=n.eventPartsNotifications([listed,received,verified]);
