@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const {verifyIdentity,verifyArchive,CERT,PACKAGE}=require('../scripts/reusable-release-apk.cjs');
+const archive=Buffer.from('fixture archive');
+const c={versionName:'V900',versionCode:900,signedArtifactDigest:'sha256:'+crypto.createHash('sha256').update(archive).digest('hex')};
+const cert='Signer #1 certificate SHA-256 digest: '+CERT+'\n';
+const badging="package: name='"+PACKAGE+"' versionCode='900' versionName='V900'\n";
+assert.equal(verifyIdentity(c,cert,badging),true);
+verifyArchive(c,archive);
+for(const invalid of ['',cert+cert,cert.replace(CERT,'a'.repeat(64)),cert.replace('#1','#2')])assert.throws(()=>verifyIdentity(c,invalid,badging));
+for(const invalid of ['',badging+badging,badging.replace(PACKAGE,'other.app'),badging.replace("'900'","'899'"),badging.replace("'V900'","'V901'")])assert.throws(()=>verifyIdentity(c,cert,invalid));
+assert.throws(()=>verifyArchive(c,Buffer.from('tampered archive')));
+console.log('PASS: 12 signed APK identity and artifact digest checks.');

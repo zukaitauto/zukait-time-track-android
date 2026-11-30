@@ -1,0 +1,46 @@
+name: ERP regression before release-system merge
+on:
+  push:
+    branches: [refactor/reusable-release-approval]
+  pull_request:
+    branches: [architecture-v2]
+    paths:
+      - 'scripts/reusable-release-*.cjs'
+      - 'tests/reusable-release-*.cjs'
+      - '.github/workflows/reusable-release-*.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --include=dev
+      - run: bash scripts/ci-full-regression.sh
+      - run: npm run test:reception
+      - run: npm run test:management
+      - run: npm run test:mechanical:inspection
+      - run: npm run test:consumables:stock
+      - run: npm run test:traffic
+      - if: ${{ !cancelled() }}
+        run: npm run test:consumables:pdf
+      - if: ${{ !cancelled() }}
+        run: node tests/workshop-history-preservation.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/cloud-sync-recovery.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/workshop-save-pressure.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/sync-request-deadlines.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/reusable-release-recovery.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/reusable-release-parity.cjs

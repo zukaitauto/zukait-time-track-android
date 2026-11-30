@@ -1,0 +1,34 @@
+name: Reusable release validator tests
+on:
+  push:
+    branches: [refactor/reusable-release-approval]
+  pull_request:
+    branches: [architecture-v2]
+    paths:
+      - 'scripts/reusable-release-*.cjs'
+      - 'tests/reusable-release-*.cjs'
+      - '.github/workflows/reusable-release-tests.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/reusable-release-approval.cjs
+      - run: node tests/reusable-release-manifest.cjs
+      - run: node tests/reusable-release-apk.cjs
+      - run: node tests/reusable-release-stock-policy.cjs
+      - run: node --check scripts/reusable-release-preflight.cjs
+      - run: node tests/reusable-release-trigger.cjs
+      - run: node tests/reusable-release-preflight.cjs
+      - run: node tests/reusable-release-apk-tampering.cjs
+      - run: node tests/reusable-release-deferral.cjs
+      - run: node tests/reusable-release-parity.cjs
+      - run: node scripts/reusable-release-recovery.cjs
