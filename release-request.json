@@ -2,29 +2,29 @@
   "versionName": "V430",
   "versionCode": 393,
   "releaseScope": "standard",
-  "approvedForStaff": false,
-  "ownerPublicationRequested": false,
+  "approvedForStaff": true,
+  "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
-  "releaseHeldByOwner": true,
+  "releaseHeldByOwner": false,
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "PENDING",
-  "freshProductionBackupRestoreStatus": "PENDING",
-  "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Eight exact-source automated workflows passed; physical, authenticated production and fresh backup restore acceptance remain pending. Staff publication remains held.",
+  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "reason": "Owner explicitly deferred seven unperformed manual acceptance gates. Eight exact-source automated checks passed. Publish exact signed V430 client source only.",
   "previousPublishedRelease": {
     "versionName": "V429",
     "versionCode": 392,
     "releaseTag": "release-V429-architecture-v2",
     "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f"
   },
-  "approvedAt": null,
-  "publishNonce": null,
+  "approvedAt": "2026-11-30T06:51:32.719Z",
+  "publishNonce": "v430-owner-deferral-dbeb1122",
   "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
   "signedAcceptanceRun": 46362514563,
-  "verificationRun": 46362514497,
+  "verificationRun": 46362514530,
   "receptionVerificationRun": 46362514517,
   "accountantVerificationRun": 46362514535,
   "releasePreparation": {
@@ -34,5 +34,24 @@
       "signedArtifactId": 15351326413,
       "signedArtifactDigest": "sha256:2a1140d18ae8dbed3b387cd7f5448e77471c584627b48c7e7a6f5424bac0fce6"
     }
+  },
+  "v430AcceptanceDeferral": {
+    "versionName": "V430",
+    "versionCode": 393,
+    "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
+    "signedAcceptanceRun": 46362514563,
+    "checks": [
+      "client_https_restart",
+      "physical_android",
+      "physical_safari",
+      "full_data_preservation",
+      "fresh_backup_restored",
+      "pc_site_reconciled",
+      "production_backend_smoke"
+    ],
+    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+    "authorizedBy": "Owner in this conversation",
+    "instruction": "defer the manual acceptance checks AND PUBLISH",
+    "recordedDate": "2026-11-30"
   }
 }

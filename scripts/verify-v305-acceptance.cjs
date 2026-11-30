@@ -104,6 +104,32 @@ function validate(approval,record) {
    assert.ok(typeof check.evidence==='string'&&check.evidence.trim().length>=12);
    continue;
   }
+  if(approval.v430AcceptanceDeferral) {
+   const waiver=approval.v430AcceptanceDeferral;
+   assert.equal(approval.versionName,'V430');
+   assert.equal(approval.versionCode,393);
+   assert.equal(approval.releaseScope,'standard');
+   assert.equal(approval.sourceCommit,'dbeb11224127bde839f4be680fd7550d02acee4c');
+   assert.equal(approval.signedAcceptanceRun,46362514563);
+   assert.equal(approval.verificationRun,46362514530);
+   assert.equal(approval.receptionVerificationRun,46362514517);
+   assert.equal(approval.accountantVerificationRun,46362514535);
+   assert.equal(approval.ownerPublicationRequested,true);
+   assert.equal(approval.ownerRequestedImmediateRelease,true);
+   assert.equal(approval.releaseHeldByOwner,false);
+   assert.equal(approval.productionBackendChanges,false);
+   assert.equal(approval.backendDeploymentRequired,false);
+   assert.equal(approval.phase2ActivationApproved,false);
+   assert.equal(approval.previousPublishedRelease?.versionName,'V429');
+   assert.deepEqual(waiver,{"versionName":"V430","versionCode":393,"sourceCommit":"dbeb11224127bde839f4be680fd7550d02acee4c","signedAcceptanceRun":46362514563,"checks":["client_https_restart","physical_android","physical_safari","full_data_preservation","fresh_backup_restored","pc_site_reconciled","production_backend_smoke"],"status":"DEFERRED_BY_OWNER_NOT_PERFORMED","authorizedBy":"Owner in this conversation","instruction":"defer the manual acceptance checks AND PUBLISH","recordedDate":"2026-11-30"});
+   assert.deepEqual(approval.releasePreparation?.verifiedCandidate,{"sourceCommit":"dbeb11224127bde839f4be680fd7550d02acee4c","automatedChecksPassed":8,"signedArtifactId":15351326413,"signedArtifactDigest":"sha256:2a1140d18ae8dbed3b387cd7f5448e77471c584627b48c7e7a6f5424bac0fce6"});
+   for(const field of ['physicalAcceptanceStatus','freshProductionBackupRestoreStatus','productionAuthenticatedAcceptance']) assert.equal(approval[field],waiver.status);
+   assert.equal(check?.passed,false,'Deferred check must remain not passed: '+key);
+   assert.equal(check?.status,waiver.status);
+   assert.deepEqual(check?.ownerWaiver,waiver,'V430 exception records must match');
+   assert.ok(typeof check.evidence==='string'&&check.evidence.trim().length>=12);
+   continue;
+  }
   if(approval.v429AcceptanceDeferral) {
    const waiver=approval.v429AcceptanceDeferral;
    assert.equal(approval.versionName,'V429');
