@@ -10,4 +10,13 @@ for(const p of ['.github/workflows/publish-approved-release.yml','.github/workfl
 assert.ok(policy.includes("process.env.GITHUB_SHA"),'Must bind exception to protected workflow commit');
 assert.ok(policy.includes("'Protected publisher drift: '"),'Must reject changed publisher blobs');
 assert.ok(policy.includes("['merge-base','--is-ancestor',head,approvalSha]"),'Must reject unrelated approval commit');
-console.log('PASS: 14 client-only Stock/backend path checks and protected publisher blob safeguards.');
+
+// Issue #178: historical release and infrastructure paths require separate
+// exact-blob verification; never grant them a general client-only exception.
+for(const p of [
+ '.github/workflows/stock-live-data-safety.yml',
+ 'docs/INSURANCE_V305_ACCEPTANCE_GATE.json',
+ 'latest-version.json',
+ 'scripts/verify-v305-acceptance.cjs'
+]) assert.throws(()=>checkChangedPaths([p]),'Unreviewed cross-release path allowed: '+p);
+console.log('PASS: client-only paths, Issue #178 regression guards and protected publisher safeguards.');
