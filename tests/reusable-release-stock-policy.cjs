@@ -21,4 +21,8 @@ for(const p of [
  'latest-version.json',
  'scripts/verify-v305-acceptance.cjs'
 ]) assert.throws(()=>checkChangedPaths([p]),'Unreviewed cross-release path allowed: '+p);
+
+// A matching protected-branch blob alone must not suffice: require fixed pins.
+for(const sha of ['e732c05c53903bbb9615942e6a7c214bb6e14110','b5ef53f105f8c7538f2e860778a422ef080a24f9','affe1962612fc65a1ca77f46f563405269b7f6cb','0921611ef056b38997e3029ab22f4c84e91a0cfe']) assert.ok(policy.includes(sha),'Missing historical blob pin: '+sha);
+assert.ok(policy.includes('Historical immutable blob mismatch: '),'Historical pins must be enforced');
 console.log('PASS: client-only paths, Issue #178 regression guards and protected publisher safeguards.');
