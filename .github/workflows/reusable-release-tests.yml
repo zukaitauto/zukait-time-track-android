@@ -1,0 +1,24 @@
+name: Reusable release validator tests
+on:
+  push:
+    branches: [refactor/reusable-release-approval]
+  pull_request:
+    branches: [architecture-v2]
+    paths:
+      - 'scripts/reusable-release-*.cjs'
+      - 'tests/reusable-release-*.cjs'
+      - '.github/workflows/reusable-release-tests.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/reusable-release-approval.cjs
