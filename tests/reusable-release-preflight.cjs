@@ -74,7 +74,7 @@ try {
  const historical='.github/workflows/stock-live-data-safety.yml';
  const pinned='e732c05c53903bbb9615942e6a7c214bb6e14110';
  function historicalGit(args){
-  if(args[0]==='diff')return historical+'\\0';
+  if(args[0]==='diff')return historical+'\0';
   if(args[0]==='rev-parse'&&args[1].endsWith(':'+historical))return pinned+'\\n';
   return git(args);
  }
