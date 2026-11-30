@@ -83,13 +83,13 @@ async function notificationScenario(before,hidden,role){
   assert.equal(h.hydrated().length,1000);assert.equal(h.api.all().length,role==='Purchaser'?1000:0);
   if(hidden&&!before)assert.equal(h.meter.totals().requests,initialRequests,'hidden refresh must not send requests');
   // Current notifications add partId for exact navigation; compare the shared historical contract separately.
-  const notifications=h.api.all().map(({partId,...shared})=>shared);
+  const sharedNotifications=h.api.all().map(({partId,...shared})=>shared);
   if(!before&&role==='Purchaser')for(const item of h.api.all()){
     const event=h.hydrated().find(row=>'parts-event-'+(row.event_id??row.eventId)===item.id);
     assert.ok(event,'notification must reference an existing event');
     assert.equal(item.partId,h.api.normalizeServerEvent(event).partId,'exact part navigation must be preserved');
   }
-  const contentHash=createHash('sha256').update(JSON.stringify({rows:h.hydrated(),notifications})).digest('hex');
+  const contentHash=createHash('sha256').update(JSON.stringify({rows:h.hydrated(),notifications:sharedNotifications})).digest('hex');
   return {actions:h.meter.actions,...h.meter.totals(),contentHash};
 }
 
