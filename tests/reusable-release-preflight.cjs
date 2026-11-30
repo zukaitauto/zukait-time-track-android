@@ -75,12 +75,12 @@ try {
  const pinned='e732c05c53903bbb9615942e6a7c214bb6e14110';
  function historicalGit(args){
   if(args[0]==='diff')return historical+'\0';
-  if(args[0]==='rev-parse'&&args[1].endsWith(':'+historical))return pinned+'\\n';
+  if(args[0]==='rev-parse'&&args[1].endsWith(':'+historical))return pinned+'\n';
   return git(args);
  }
  assert.equal(preflight({...input,git:historicalGit}).verified,true);
  assert.throws(()=>preflight({...input,git:args=>{
-  if(args[0]==='rev-parse'&&args[1].endsWith(':'+historical))return 'f'.repeat(40)+'\\n';
+  if(args[0]==='rev-parse'&&args[1].endsWith(':'+historical))return 'f'.repeat(40)+'\n';
   return historicalGit(args);
  }}),'Altered historical blob must fail');
  assert.throws(()=>preflight({...input,git:args=>{
