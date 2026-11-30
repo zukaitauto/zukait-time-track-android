@@ -24,6 +24,15 @@ const reviewedPublisherPaths=new Set(['.github/workflows/publish-approved-releas
 // Historical cross-release paths are NOT generic client changes. They may
 // cross the live baseline only as exact blobs pinned to the protected approval
 // commit, with the same ancestry and drift checks as publisher integration.
+// Independently review these immutable Git blob IDs before approving this PR.
+// These values are observed on architecture-v2, NOT proof of prior approval.
+// Never accept a changed historical blob merely because GITHUB_SHA contains it.
+const historicalBlobPins=Object.freeze({
+ '.github/workflows/stock-live-data-safety.yml':'e732c05c53903bbb9615942e6a7c214bb6e14110',
+ 'docs/INSURANCE_V305_ACCEPTANCE_GATE.json':'b5ef53f105f8c7538f2e860778a422ef080a24f9',
+ 'latest-version.json':'affe1962612fc65a1ca77f46f563405269b7f6cb',
+ 'scripts/verify-v305-acceptance.cjs':'0921611ef056b38997e3029ab22f4c84e91a0cfe'
+});
 const reviewedHistoricalPaths=new Set([
  '.github/workflows/stock-live-data-safety.yml',
  'docs/INSURANCE_V305_ACCEPTANCE_GATE.json',
@@ -57,6 +66,7 @@ function verifyClientOnly(manifest,verifiedLive,run=git){
    const expected=run(['rev-parse',approvalSha+':'+p]).trim();
    const actual=run(['rev-parse',head+':'+p]).trim();
    assert.match(expected,shaPattern);assert.equal(actual,expected,'Protected reviewed-path drift: '+p);
+   if(reviewedHistoricalPaths.has(p)) assert.equal(actual,historicalBlobPins[p],'Historical immutable blob mismatch: '+p);
    return false;
   }
   if(!foundationPaths.has(p))return true;
