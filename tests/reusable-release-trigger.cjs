@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const w=fs.readFileSync('.github/workflows/reusable-release-preflight.yml','utf8');
+assert.match(w,/branches: \[refactor\/reusable-release-approval\]/);
+assert.match(w,/paths: \[release-manifest\.json\]/);
+assert.match(w,/contents: read/);
+assert.match(w,/actions: read/);
+assert.doesNotMatch(w,/contents: write|pages: write|id-token: write|gh release create|deploy-pages/);
+assert.equal((w.match(/if: steps\.candidate\.outputs\.approved == 'true'/g)||[]).length,2);
+assert.match(w,/cancel-in-progress: false/);
+assert.match(w,/workflow_dispatch:/);
+console.log('PASS: 8 shadow trigger policy assertions.');
