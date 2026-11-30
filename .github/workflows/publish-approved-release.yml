@@ -313,6 +313,37 @@ jobs:
           fi
           echo "Approved source commit verified: $SOURCE_COMMIT"
 
+      - name: Verify reusable release provenance
+        if: env.UI_ONLY_PUBLICATION != 'true' && env.MANAGEMENT_PUBLICATION != 'true' && env.ACCOUNTANT_PUBLICATION != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SOURCE=$(jq -er '.sourceCommit' release-request.json)
+          RUN=$(jq -er '.signedAcceptanceRun' release-request.json)
+          ARTIFACT=$(jq -er '.releasePreparation.verifiedCandidate.signedArtifactId' release-request.json)
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SOURCE&per_page=100" | jq '[.[].workflow_runs[]]' > /tmp/reusable-runs.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts?per_page=100" | jq -e --argjson id "$ARTIFACT" '.artifacts[] | select(.id==$id)' > /tmp/reusable-artifact.json
+          node <<'NODE'
+          const fs=require('node:fs');
+          const assert=require('node:assert/strict');
+          const {nextVersion,verifyEvidence}=require('./scripts/reusable-release.cjs');
+          const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+          const request=read('release-request.json');
+          const previous=read('latest-version.json');
+          assert.equal(request.approvedForStaff,true);
+          assert.equal(request.ownerPublicationRequested,true);
+          assert.equal(request.previousPublishedRelease.sourceCommit,previous.sourceCommit);
+          assert.deepEqual({versionName:request.versionName,versionCode:request.versionCode},nextVersion(previous));
+          const evidence=verifyEvidence(request,read('/tmp/reusable-runs.json'),read('/tmp/reusable-artifact.json'));
+          assert.equal(evidence.signedAcceptanceRun,request.signedAcceptanceRun);
+          for(const key of ['sourceCommit','signedArtifactId','signedArtifactDigest']){
+            assert.equal(evidence[key],request.releasePreparation.verifiedCandidate[key],key+' mismatch');
+          }
+          console.log('PASS: reusable version and exact-source signed artifact provenance');
+          NODE
+
       - name: Verify complete V305 acceptance and recovery evidence
         if: env.UI_ONLY_PUBLICATION != 'true' && env.MANAGEMENT_PUBLICATION != 'true' && env.ACCOUNTANT_PUBLICATION != 'true'
         run: node scripts/verify-v305-acceptance.cjs
