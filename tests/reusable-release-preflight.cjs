@@ -84,7 +84,7 @@ try {
   return historicalGit(args);
  }}),'Altered historical blob must fail');
  assert.throws(()=>preflight({...input,git:args=>{
-  if(args[0]==='merge-base'&&args[2]===process.env.GITHUB_SHA)throw Error('Unrelated approval commit');
+  if(args[0]==='merge-base'&&args[3]===process.env.GITHUB_SHA)throw Error('Unrelated approval commit');
   return historicalGit(args);
  }}),'Unrelated protected approval commit must fail');
 } finally {
