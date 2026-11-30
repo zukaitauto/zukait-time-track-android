@@ -1,54 +1,28 @@
 {
-  "versionName": "V431",
-  "versionCode": 394,
+  "versionName": "V432",
+  "versionCode": 395,
   "releaseScope": "standard",
-  "approvedForStaff": true,
-  "ownerPublicationRequested": true,
-  "ownerRequestedImmediateRelease": true,
+  "approvedForStaff": false,
+  "ownerPublicationRequested": false,
+  "ownerRequestedImmediateRelease": false,
   "ownerRequestedProceed": true,
-  "releaseHeldByOwner": false,
+  "releaseHeldByOwner": true,
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "reason": "Owner deferred outstanding manual acceptance and authorized publication; ten automated checks passed; RC0043 CTL release verified read-only.",
+  "physicalAcceptanceStatus": "PENDING",
+  "freshProductionBackupRestoreStatus": "PENDING",
+  "productionAuthenticatedAcceptance": "PENDING",
+  "reason": "V432 Purchaser dashboard and additional-part notification candidate; acceptance pending; publication held until verified.",
   "previousPublishedRelease": {
-    "versionName": "V430",
-    "versionCode": 393,
-    "releaseTag": "release-V430-architecture-v2",
-    "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c"
-  },
-  "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
-  "signedAcceptanceRun": 46416498051,
-  "verificationRun": 46416498077,
-  "approvedAt": "2026-11-30T12:04:00Z",
-  "publishNonce": "v431-owner-deferral-14ecd950",
-  "receptionVerificationRun": 46416497962,
-  "accountantVerificationRun": 46416497967,
-  "releasePreparation": {
-    "verifiedCandidate": {
-      "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
-      "automatedChecksPassed": 10,
-      "signedArtifactId": 15376922028,
-      "signedArtifactDigest": "sha256:74781ecd9f379f0d1267990372cab642c2aa3c35c6090f10743b80eaba6c0c20"
-    }
-  },
-  "v431AcceptanceDeferral": {
     "versionName": "V431",
     "versionCode": 394,
-    "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
-    "signedAcceptanceRun": 46416498051,
-    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-    "authorizedBy": "Owner in this conversation",
-    "instruction": "DEFER",
-    "recordedDate": "2026-11-30",
-    "checks": [
-      "physical_android",
-      "physical_safari",
-      "fresh_backup_restored",
-      "production_authenticated_acceptance"
-    ]
-  }
+    "releaseTag": "release-V431-architecture-v2",
+    "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b"
+  },
+  "sourceCommit": null,
+  "signedAcceptanceRun": null,
+  "verificationRun": null,
+  "approvedAt": null,
+  "publishNonce": null
 }
