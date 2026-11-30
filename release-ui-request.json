@@ -1,6 +1,6 @@
 {
-  "versionName": "V431",
-  "versionCode": 394,
+  "versionName": "V432",
+  "versionCode": 395,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,12 +13,12 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Standalone UI publication disabled; coordinated V431 candidate.",
+  "reason": "Standalone UI publication disabled; coordinated V432 candidate.",
   "previousPublishedRelease": {
-    "versionName": "V430",
-    "versionCode": 393,
-    "releaseTag": "release-V430-architecture-v2",
-    "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c"
+    "versionName": "V431",
+    "versionCode": 394,
+    "releaseTag": "release-V431-architecture-v2",
+    "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
