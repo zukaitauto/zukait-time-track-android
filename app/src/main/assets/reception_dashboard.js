@@ -195,6 +195,7 @@
       '<option value="dated"'+(filters.dated_only?' selected':'')+'>With promise date</option></select></label>':'');
   }
   function locationBadge(location){const code=String(location||'').toUpperCase();return code==='DELIVERED'?'<span class="rdb-location" style="background:#dcfce7;color:#166534;font-weight:800">Delivered</span>':code==='VIW'||code==='VIG'?'<span class="rdb-location rdb-vig" title="Vehicle in Garage">VIG</span>':code==='VWC'?'<span class="rdb-location rdb-vwc" title="Vehicle With Customer">VWC</span>':'';}
+  function ctlReleased(row){return (String(row.repair_status||'').toUpperCase()==='CTL'||String(row.outcome||'').toUpperCase()==='CTL')&&!!(row.released_date||row.delivered);}
   function rowHtml(row,index){
     const isJob=!!row.job_card,live=!row.delivered&&isJob,canEdit=live&&writable();
     const title=section==="checklists"?safe(row.rc_no):isJob?"JC "+safe(row.job_card):safe(row.rc_no);
@@ -214,8 +215,8 @@
       (role()==="Manager"?"Open Ready List":"Vehicle Delivery")+'</button>':"";
     return '<div class="rdb-row'+(!isJob?' rdb-checklist-click':'')+'"'+(!isJob?' role="button" tabindex="0" data-rdb="open" data-rc="'+safe(row.rc_no)+'" data-job=""':'')+'><span class="rdb-no">'+(index+1+page*50)+'.</span>'+
       '<div class="rdb-row-content"><b>'+title+' · '+safe(row.vehicle||"Vehicle not recorded")+
-      '</b>'+locationBadge(row.location)+'<small>'+safe(row.registration||"Registration not recorded")+' · '+(row.insurance_company?'<span class="rdb-insurer">'+safe(row.insurance_company)+'</span>':safe(row.job_type||''))+
-      (row.rc_no&&isJob?' · '+safe(row.rc_no):'')+'</small><small>'+safe(date.replace(/(\d{4})-(\d{2})-(\d{2})/g,'$3-$2-$1'))+'</small><span class="rdb-state '+(String(row.status).toUpperCase()==='WAITING'?'waiting':String(row.status).toUpperCase()==='APPROVED'?'approved':'neutral')+'">'+safe(row.delivered?'Delivered':row.status==='WAITING'?'Approval Waiting':row.status||'Status not recorded')+'</span>'+(section==='checklists'&&isJob?'<button type="button" data-rdb="open-job" data-job="'+safe(row.job_card)+'">'+(row.delivered?'Delivered · JC ':'JC Opened · ')+safe(row.job_card)+'</button>':'')+age+promise+'</div>'+
+      '</b>'+(ctlReleased(row)?'':locationBadge(row.location))+'<small>'+safe(row.registration||"Registration not recorded")+' · '+(row.insurance_company?'<span class="rdb-insurer">'+safe(row.insurance_company)+'</span>':safe(row.job_type||''))+
+      (row.rc_no&&isJob?' · '+safe(row.rc_no):'')+'</small><small>'+safe(date.replace(/(\d{4})-(\d{2})-(\d{2})/g,'$3-$2-$1'))+'</small><span class="rdb-state '+(String(row.status).toUpperCase()==='WAITING'?'waiting':String(row.status).toUpperCase()==='APPROVED'?'approved':'neutral')+'">'+safe(ctlReleased(row)?'CTL · Delivered':row.delivered?'Delivered':row.status==='WAITING'?'Approval Waiting':row.status||'Status not recorded')+'</span>'+(section==='checklists'&&isJob?'<button type="button" data-rdb="open-job" data-job="'+safe(row.job_card)+'">'+(row.delivered?'Delivered · JC ':'JC Opened · ')+safe(row.job_card)+'</button>':'')+age+promise+'</div>'+
       '<div class="rdb-row-actions">'+open+(section==='checklists'&&!isJob?'<button type="button" data-rdb="link-existing" data-rc="'+safe(row.rc_no)+'">Link Existing Job Card</button>':'')+(section==='checklists'&&row.manually_linked&&role()==='Manager'?'<button type="button" data-rdb="correct-existing" data-rc="'+safe(row.rc_no)+'" data-job="'+safe(row.job_card)+'">Correct Link</button>':'')+deliver+(isJob&&canEditRow(row)?'<button type="button" data-rdb="edit-job" data-job="'+safe(row.job_card)+'">Full Edit</button>':'')+'</div></div>';
   }
   // Each Delivery Follow-up vehicle occupies one compact row; no changes to saved records.
