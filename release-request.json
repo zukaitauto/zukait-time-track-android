@@ -2,7 +2,7 @@
   "versionName": "V431",
   "versionCode": 394,
   "releaseScope": "standard",
-  "approvedForStaff": false,
+  "approvedForStaff": true,
   "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
@@ -10,10 +10,10 @@
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "PENDING",
-  "freshProductionBackupRestoreStatus": "PENDING",
-  "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Ten automated checks passed; RC0043 production CTL release date verified read-only. Physical acceptance and fresh backup restore not performed; publication authorization pending acceptance.",
+  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "reason": "Owner deferred outstanding manual acceptance and authorized publication; ten automated checks passed; RC0043 CTL release verified read-only.",
   "previousPublishedRelease": {
     "versionName": "V430",
     "versionCode": 393,
@@ -23,8 +23,8 @@
   "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
   "signedAcceptanceRun": 46416498051,
   "verificationRun": 46416498077,
-  "approvedAt": null,
-  "publishNonce": null,
+  "approvedAt": "2026-11-30T12:04:00Z",
+  "publishNonce": "v431-owner-deferral-14ecd950",
   "receptionVerificationRun": 46416497962,
   "accountantVerificationRun": 46416497967,
   "releasePreparation": {
@@ -34,5 +34,21 @@
       "signedArtifactId": 15376922028,
       "signedArtifactDigest": "sha256:74781ecd9f379f0d1267990372cab642c2aa3c35c6090f10743b80eaba6c0c20"
     }
+  },
+  "v431AcceptanceDeferral": {
+    "versionName": "V431",
+    "versionCode": 394,
+    "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+    "signedAcceptanceRun": 46416498051,
+    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+    "authorizedBy": "Owner in this conversation",
+    "instruction": "DEFER",
+    "recordedDate": "2026-11-30",
+    "checks": [
+      "physical_android",
+      "physical_safari",
+      "fresh_backup_restored",
+      "production_authenticated_acceptance"
+    ]
   }
 }
