@@ -1,9 +1,9 @@
 {
-  "versionCode": 393,
-  "versionName": "V430",
+  "versionCode": 394,
+  "versionName": "V431",
   "status": "current",
   "package": "com.zukait.timetrack",
-  "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-  "apkSha256": "1972e95f70d6eb845bbf1d53b426b12dda4f95ce16dce3e7cd49deaf8579b8ee",
-  "releaseTag": "release-V430-architecture-v2"
+  "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+  "apkSha256": "d7bf5954c3038863c42be43aabce4e0282172a30cc7f759b77bebf9ba1f99479",
+  "releaseTag": "release-V431-architecture-v2"
 }
