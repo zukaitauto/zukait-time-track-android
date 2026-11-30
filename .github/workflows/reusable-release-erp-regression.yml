@@ -30,10 +30,17 @@ jobs:
       - run: npm run test:mechanical:inspection
       - run: npm run test:consumables:stock
       - run: npm run test:traffic
-      - run: npm run test:consumables:pdf
-      - run: node tests/workshop-history-preservation.mjs
-      - run: node tests/cloud-sync-recovery.mjs
-      - run: node tests/workshop-save-pressure.mjs
-      - run: node tests/sync-request-deadlines.mjs
-      - run: node scripts/reusable-release-recovery.cjs
-      - run: node tests/reusable-release-parity.cjs
+      - if: ${{ !cancelled() }}
+        run: npm run test:consumables:pdf
+      - if: ${{ !cancelled() }}
+        run: node tests/workshop-history-preservation.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/cloud-sync-recovery.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/workshop-save-pressure.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/sync-request-deadlines.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/reusable-release-recovery.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/reusable-release-parity.cjs
