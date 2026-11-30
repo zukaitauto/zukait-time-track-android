@@ -1,188 +1,167 @@
 {
-  "versionName": "V430",
-  "versionCode": 393,
-  "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
+  "versionName": "V431",
+  "versionCode": 394,
+  "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
   "checks": {
     "client_https_restart": {
       "passed": false,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "evidence": "Not independently performed for V430; explicitly deferred by owner. Exact-source automated verification is separate.",
+      "evidence": "Manual acceptance not performed for V431; owner deferred remaining manual acceptance. Automated evidence is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
       "ownerWaiver": {
-        "versionName": "V430",
-        "versionCode": 393,
-        "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-        "signedAcceptanceRun": 46362514563,
-        "checks": [
-          "client_https_restart",
-          "physical_android",
-          "physical_safari",
-          "full_data_preservation",
-          "fresh_backup_restored",
-          "pc_site_reconciled",
-          "production_backend_smoke"
-        ],
+        "versionName": "V431",
+        "versionCode": 394,
+        "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+        "signedAcceptanceRun": 46416498051,
         "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "defer the manual acceptance checks AND PUBLISH",
-        "recordedDate": "2026-11-30"
+        "instruction": "DEFER",
+        "recordedDate": "2026-11-30",
+        "checks": [
+          "physical_android",
+          "physical_safari",
+          "fresh_backup_restored",
+          "production_authenticated_acceptance"
+        ]
       }
     },
     "physical_android": {
       "passed": false,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "evidence": "Not independently performed for V430; explicitly deferred by owner. Exact-source automated verification is separate.",
+      "evidence": "Manual acceptance not performed for V431; owner deferred remaining manual acceptance. Automated evidence is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
       "ownerWaiver": {
-        "versionName": "V430",
-        "versionCode": 393,
-        "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-        "signedAcceptanceRun": 46362514563,
-        "checks": [
-          "client_https_restart",
-          "physical_android",
-          "physical_safari",
-          "full_data_preservation",
-          "fresh_backup_restored",
-          "pc_site_reconciled",
-          "production_backend_smoke"
-        ],
+        "versionName": "V431",
+        "versionCode": 394,
+        "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+        "signedAcceptanceRun": 46416498051,
         "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "defer the manual acceptance checks AND PUBLISH",
-        "recordedDate": "2026-11-30"
+        "instruction": "DEFER",
+        "recordedDate": "2026-11-30",
+        "checks": [
+          "physical_android",
+          "physical_safari",
+          "fresh_backup_restored",
+          "production_authenticated_acceptance"
+        ]
       }
     },
     "physical_safari": {
       "passed": false,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "evidence": "Not independently performed for V430; explicitly deferred by owner. Exact-source automated verification is separate.",
+      "evidence": "Manual acceptance not performed for V431; owner deferred remaining manual acceptance. Automated evidence is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
       "ownerWaiver": {
-        "versionName": "V430",
-        "versionCode": 393,
-        "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-        "signedAcceptanceRun": 46362514563,
-        "checks": [
-          "client_https_restart",
-          "physical_android",
-          "physical_safari",
-          "full_data_preservation",
-          "fresh_backup_restored",
-          "pc_site_reconciled",
-          "production_backend_smoke"
-        ],
+        "versionName": "V431",
+        "versionCode": 394,
+        "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+        "signedAcceptanceRun": 46416498051,
         "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "defer the manual acceptance checks AND PUBLISH",
-        "recordedDate": "2026-11-30"
+        "instruction": "DEFER",
+        "recordedDate": "2026-11-30",
+        "checks": [
+          "physical_android",
+          "physical_safari",
+          "fresh_backup_restored",
+          "production_authenticated_acceptance"
+        ]
       }
     },
     "full_data_preservation": {
       "passed": false,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "evidence": "Not independently performed for V430; explicitly deferred by owner. Exact-source automated verification is separate.",
+      "evidence": "Manual acceptance not performed for V431; owner deferred remaining manual acceptance. Automated evidence is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
       "ownerWaiver": {
-        "versionName": "V430",
-        "versionCode": 393,
-        "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-        "signedAcceptanceRun": 46362514563,
-        "checks": [
-          "client_https_restart",
-          "physical_android",
-          "physical_safari",
-          "full_data_preservation",
-          "fresh_backup_restored",
-          "pc_site_reconciled",
-          "production_backend_smoke"
-        ],
+        "versionName": "V431",
+        "versionCode": 394,
+        "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+        "signedAcceptanceRun": 46416498051,
         "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "defer the manual acceptance checks AND PUBLISH",
-        "recordedDate": "2026-11-30"
+        "instruction": "DEFER",
+        "recordedDate": "2026-11-30",
+        "checks": [
+          "physical_android",
+          "physical_safari",
+          "fresh_backup_restored",
+          "production_authenticated_acceptance"
+        ]
       }
     },
     "fresh_backup_restored": {
       "passed": false,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "evidence": "Not independently performed for V430; explicitly deferred by owner. Exact-source automated verification is separate.",
+      "evidence": "Manual acceptance not performed for V431; owner deferred remaining manual acceptance. Automated evidence is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
       "ownerWaiver": {
-        "versionName": "V430",
-        "versionCode": 393,
-        "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-        "signedAcceptanceRun": 46362514563,
-        "checks": [
-          "client_https_restart",
-          "physical_android",
-          "physical_safari",
-          "full_data_preservation",
-          "fresh_backup_restored",
-          "pc_site_reconciled",
-          "production_backend_smoke"
-        ],
+        "versionName": "V431",
+        "versionCode": 394,
+        "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+        "signedAcceptanceRun": 46416498051,
         "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "defer the manual acceptance checks AND PUBLISH",
-        "recordedDate": "2026-11-30"
+        "instruction": "DEFER",
+        "recordedDate": "2026-11-30",
+        "checks": [
+          "physical_android",
+          "physical_safari",
+          "fresh_backup_restored",
+          "production_authenticated_acceptance"
+        ]
       }
     },
     "pc_site_reconciled": {
       "passed": false,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "evidence": "Not independently performed for V430; explicitly deferred by owner. Exact-source automated verification is separate.",
+      "evidence": "Manual acceptance not performed for V431; owner deferred remaining manual acceptance. Automated evidence is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
       "ownerWaiver": {
-        "versionName": "V430",
-        "versionCode": 393,
-        "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-        "signedAcceptanceRun": 46362514563,
-        "checks": [
-          "client_https_restart",
-          "physical_android",
-          "physical_safari",
-          "full_data_preservation",
-          "fresh_backup_restored",
-          "pc_site_reconciled",
-          "production_backend_smoke"
-        ],
+        "versionName": "V431",
+        "versionCode": 394,
+        "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+        "signedAcceptanceRun": 46416498051,
         "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "defer the manual acceptance checks AND PUBLISH",
-        "recordedDate": "2026-11-30"
+        "instruction": "DEFER",
+        "recordedDate": "2026-11-30",
+        "checks": [
+          "physical_android",
+          "physical_safari",
+          "fresh_backup_restored",
+          "production_authenticated_acceptance"
+        ]
       }
     },
     "production_backend_smoke": {
       "passed": false,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "evidence": "Not independently performed for V430; explicitly deferred by owner. Exact-source automated verification is separate.",
+      "evidence": "Manual acceptance not performed for V431; owner deferred remaining manual acceptance. Automated evidence is separate.",
       "verifiedBy": null,
       "verifiedAt": null,
       "ownerWaiver": {
-        "versionName": "V430",
-        "versionCode": 393,
-        "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-        "signedAcceptanceRun": 46362514563,
-        "checks": [
-          "client_https_restart",
-          "physical_android",
-          "physical_safari",
-          "full_data_preservation",
-          "fresh_backup_restored",
-          "pc_site_reconciled",
-          "production_backend_smoke"
-        ],
+        "versionName": "V431",
+        "versionCode": 394,
+        "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+        "signedAcceptanceRun": 46416498051,
         "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
         "authorizedBy": "Owner in this conversation",
-        "instruction": "defer the manual acceptance checks AND PUBLISH",
-        "recordedDate": "2026-11-30"
+        "instruction": "DEFER",
+        "recordedDate": "2026-11-30",
+        "checks": [
+          "physical_android",
+          "physical_safari",
+          "fresh_backup_restored",
+          "production_authenticated_acceptance"
+        ]
       }
     }
   }
