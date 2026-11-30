@@ -13,16 +13,26 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "CTL delivered checklist detail and list display; candidate pending exact-source build and acceptance.",
+  "reason": "Ten automated checks passed; RC0043 production CTL release date verified read-only. Physical acceptance and fresh backup restore not performed; publication authorization pending acceptance.",
   "previousPublishedRelease": {
     "versionName": "V430",
     "versionCode": 393,
     "releaseTag": "release-V430-architecture-v2",
     "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c"
   },
-  "sourceCommit": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null,
+  "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+  "signedAcceptanceRun": 46416498051,
+  "verificationRun": 46416498077,
   "approvedAt": null,
-  "publishNonce": null
+  "publishNonce": null,
+  "receptionVerificationRun": 46416497962,
+  "accountantVerificationRun": 46416497967,
+  "releasePreparation": {
+    "verifiedCandidate": {
+      "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b",
+      "automatedChecksPassed": 10,
+      "signedArtifactId": 15376922028,
+      "signedArtifactDigest": "sha256:74781ecd9f379f0d1267990372cab642c2aa3c35c6090f10743b80eaba6c0c20"
+    }
+  }
 }
