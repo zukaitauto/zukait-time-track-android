@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Owner requested deferral of outstanding manual acceptance for V432; exact-source Reception and Accountant automated verification and protected publication approval remain pending.",
+  "reason": "Owner expressly authorized V432 Android and Web publication with outstanding manual acceptance deferred. Eight automated workflows passed on pinned candidate; protected release validation and execution remain pending.",
   "previousPublishedRelease": {
     "versionName": "V431",
     "versionCode": 394,
@@ -44,10 +44,23 @@
       "publicationApprovalPending": true
     },
     "verifiedCandidate": {
-      "sourceCommit": "4843d48ea086df8f637d69f7c6922b81eef9f67a",
-      "automatedChecksPassed": 6,
-      "signedArtifactId": 15400081176,
-      "signedArtifactDigest": "sha256:d1b4bf89c9d595fd464f9d6b97bb2b1fcc9c34ceb15e645d66f78e568b208d6d"
+      "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
+      "automatedChecksPassed": 8,
+      "signedArtifactId": 15400975598,
+      "signedArtifactDigest": "sha256:0cd2eb9f193acc1a1121a6d873b4e1771ade50afe548c8d087f69b6168c3f2c1",
+      "signedAcceptanceRun": 46464533039,
+      "verificationRun": 46464533138,
+      "receptionVerificationRun": 46464532819,
+      "accountantVerificationRun": 46464533068
+    },
+    "ownerPublicationAuthorization": {
+      "versionName": "V432",
+      "versionCode": 395,
+      "instruction": "Defer and publish",
+      "authorizedBy": "Owner in this conversation",
+      "recordedDate": "2026-11-30",
+      "scope": "Android and Web; remaining manual acceptance deferred",
+      "status": "AUTHORIZED_PENDING_PROTECTED_RELEASE_VALIDATION"
     }
   }
 }
