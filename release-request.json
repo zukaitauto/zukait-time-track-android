@@ -1,8 +1,8 @@
 {
-  "versionName": "V430",
-  "versionCode": 393,
+  "versionName": "V431",
+  "versionCode": 394,
   "releaseScope": "standard",
-  "approvedForStaff": true,
+  "approvedForStaff": false,
   "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
@@ -10,48 +10,19 @@
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "reason": "Owner explicitly deferred seven unperformed manual acceptance gates. Eight exact-source automated checks passed. Publish exact signed V430 client source only.",
+  "physicalAcceptanceStatus": "PENDING",
+  "freshProductionBackupRestoreStatus": "PENDING",
+  "productionAuthenticatedAcceptance": "PENDING",
+  "reason": "CTL delivered checklist detail and list display; candidate pending exact-source build and acceptance.",
   "previousPublishedRelease": {
-    "versionName": "V429",
-    "versionCode": 392,
-    "releaseTag": "release-V429-architecture-v2",
-    "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f"
-  },
-  "approvedAt": "2026-11-30T06:51:32.719Z",
-  "publishNonce": "v430-owner-deferral-dbeb1122",
-  "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-  "signedAcceptanceRun": 46362514563,
-  "verificationRun": 46362514530,
-  "receptionVerificationRun": 46362514517,
-  "accountantVerificationRun": 46362514535,
-  "releasePreparation": {
-    "verifiedCandidate": {
-      "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-      "automatedChecksPassed": 8,
-      "signedArtifactId": 15351326413,
-      "signedArtifactDigest": "sha256:2a1140d18ae8dbed3b387cd7f5448e77471c584627b48c7e7a6f5424bac0fce6"
-    }
-  },
-  "v430AcceptanceDeferral": {
     "versionName": "V430",
     "versionCode": 393,
-    "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
-    "signedAcceptanceRun": 46362514563,
-    "checks": [
-      "client_https_restart",
-      "physical_android",
-      "physical_safari",
-      "full_data_preservation",
-      "fresh_backup_restored",
-      "pc_site_reconciled",
-      "production_backend_smoke"
-    ],
-    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-    "authorizedBy": "Owner in this conversation",
-    "instruction": "defer the manual acceptance checks AND PUBLISH",
-    "recordedDate": "2026-11-30"
-  }
+    "releaseTag": "release-V430-architecture-v2",
+    "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c"
+  },
+  "sourceCommit": null,
+  "signedAcceptanceRun": null,
+  "verificationRun": null,
+  "approvedAt": null,
+  "publishNonce": null
 }
