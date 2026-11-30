@@ -66,7 +66,11 @@ function verifyClientOnly(manifest,verifiedLive,run=git){
    const expected=run(['rev-parse',approvalSha+':'+p]).trim();
    const actual=run(['rev-parse',head+':'+p]).trim();
    assert.match(expected,shaPattern);assert.equal(actual,expected,'Protected reviewed-path drift: '+p);
-   if(reviewedHistoricalPaths.has(p)) assert.equal(actual,historicalBlobPins[p],'Historical immutable blob mismatch: '+p);
+   if(reviewedHistoricalPaths.has(p)) {
+    const foundationBlob=run(['rev-parse',FOUNDATION+':'+p]).trim();
+    assert.equal(foundationBlob,historicalBlobPins[p],'Historical foundation reference mismatch: '+p);
+    assert.equal(actual,foundationBlob,'Historical immutable blob mismatch: '+p);
+   }
    return false;
   }
   if(!foundationPaths.has(p))return true;
