@@ -35,3 +35,27 @@ for(const mutate of [
  x=>x.acceptance.production_authenticated_acceptance.status='PENDING'
 ])reject(validateApproval,ap,mutate);
 console.log('PASS: reusable release evidence and approval positive and negative fixtures (35 cases).');
+
+const {collect}=require('../scripts/reusable-release-live-evidence.cjs');
+const liveCandidate={...candidate,workflowRuns:Object.fromEntries(requiredWorkflows.map((name,i)=>[name,i+1]))};
+const repository='fixture-owner/fixture-repo';
+const fixtureApi=endpoint=>{
+ const prefix='repos/'+repository+'/actions/';
+ assert.ok(endpoint.startsWith(prefix));
+ const tail=endpoint.slice(prefix.length);
+ if(tail==='artifacts/100')return structuredClone(artifact);
+ const match=/^runs\/(\d+)$/.exec(tail);
+ assert.ok(match,'Unexpected API endpoint');
+ const result=runs.find(run=>run.id===Number(match[1]));
+ assert.ok(result);
+ return structuredClone(result);
+};
+assert.deepEqual(collect(liveCandidate,repository,fixtureApi).runs,runs);
+assert.throws(()=>collect(liveCandidate,repository,()=>{throw Error('API unavailable');}),/API unavailable/);
+assert.throws(()=>collect(liveCandidate,repository,e=>({...fixtureApi(e),id:999})));
+assert.throws(()=>collect(liveCandidate,repository,e=>({...fixtureApi(e),head_sha:'c'.repeat(40)})));
+assert.throws(()=>collect(liveCandidate,repository,e=>e.includes('/artifacts/')?{...fixtureApi(e),expired:true}:fixtureApi(e)));
+assert.throws(()=>collect({...liveCandidate,workflowRuns:{}},repository,fixtureApi),/Missing selected run/);
+assert.throws(()=>collect(liveCandidate,'bad/repo/extra',fixtureApi));
+assert.throws(()=>collect({...liveCandidate,signedArtifactId:-1},repository,fixtureApi));
+console.log('PASS: eight live evidence collector fixtures including API failure and tampering.');
