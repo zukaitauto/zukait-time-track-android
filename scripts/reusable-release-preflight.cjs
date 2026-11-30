@@ -1,0 +1,35 @@
+'use strict';
+// Read-only preflight for the future protected publisher. Owner identity must
+// come from a separately trusted environment configuration, not the manifest.
+const assert=require('node:assert/strict');
+const {validateManifest,approvalInput}=require('./reusable-release-manifest.cjs');
+const {validateApproval}=require('./reusable-release-approval.cjs');
+const {collectManifest}=require('./reusable-release-live-evidence.cjs');
+const {verifyClientOnly}=require('./reusable-release-stock-policy.cjs');
+function preflight({manifest,live,owner,repository,api,git}){
+ validateManifest(manifest);
+ assert.equal(repository,'zukaitauto/zukait-time-track-android');
+ const safety=verifyClientOnly(manifest,live,git);
+ validateApproval({candidate:manifest.candidate,approval:approvalInput(manifest),acceptance:manifest.acceptance,previous:live,authorizedOwner:owner,backendChanged:safety.backendChanged});
+ const evidence=collectManifest(manifest,repository,api);
+ return {verified:true,publicationAuthorizedByThisModule:false,sourceCommit:evidence.candidate.sourceCommit,artifactId:evidence.artifact.id,workflowIds:evidence.runs.map(r=>r.id)};
+}
+module.exports={preflight};
+if(require.main===module){
+ const fs=require('node:fs'),{execFileSync}=require('node:child_process');
+ const [manifestPath]=process.argv.slice(2);
+ assert.ok(manifestPath);
+ const repository=process.env.GITHUB_REPOSITORY;
+ const api=endpoint=>JSON.parse(execFileSync('gh',['api',endpoint],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024}));
+ assert.equal(repository,'zukaitauto/zukait-time-track-android');
+ const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
+ // Read current release independently from the production branch and release API.
+ const liveRecord=api('repos/'+repository+'/contents/latest-version.json?ref=architecture-v2');
+ const current=JSON.parse(Buffer.from(liveRecord.content,'base64').toString('utf8'));
+ const live=Object.fromEntries(['versionName','versionCode','sourceCommit','releaseTag','apkSha256'].map(k=>[k,current[k]]));
+ const release=api('repos/'+repository+'/releases/tags/'+encodeURIComponent(live.releaseTag));
+ assert.equal(release.tag_name,live.releaseTag);assert.equal(release.draft,false);assert.equal(release.prerelease,false);
+ const assets=release.assets.filter(a=>a.name==='ZUKAIT_TIME_TRACK_LATEST.apk');
+ assert.equal(assets.length,1);assert.equal(assets[0].digest,'sha256:'+live.apkSha256);
+ console.log(JSON.stringify(preflight({manifest,live,owner:process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER,repository,api})));
+}

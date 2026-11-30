@@ -1,0 +1,41 @@
+name: Reusable protected release preflight
+# Read-only shadow mode: no release creation, Pages deployment or DB access.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/refactor/reusable-release-approval'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify manifest and trusted live evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
+        run: |
+          set -euo pipefail
+          test -n "$ZUKAIT_AUTHORIZED_RELEASE_OWNER"
+          node scripts/reusable-release-preflight.cjs release-manifest.json
+      - name: Download and verify exact signed artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ID=$(jq -er '.candidate.signedArtifactId' release-manifest.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > "$RUNNER_TEMP/approved-artifact.zip"
+          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          test -x "$BT/apksigner"
+          test -x "$BT/aapt"
+          node scripts/reusable-release-apk.cjs release-manifest.json "$RUNNER_TEMP/approved-artifact.zip" "$RUNNER_TEMP/verified.apk" "$BT"
+      - name: Record shadow result
+        run: echo 'Read-only preflight completed; no publication performed.' >> "$GITHUB_STEP_SUMMARY"
