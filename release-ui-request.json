@@ -1,6 +1,6 @@
 {
-  "versionName": "V430",
-  "versionCode": 393,
+  "versionName": "V431",
+  "versionCode": 394,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -10,15 +10,15 @@
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "NOT_RUN",
-  "freshProductionBackupRestoreStatus": "NOT_RUN",
-  "productionAuthenticatedAcceptance": "NOT_RUN",
-  "reason": "V430 coordinated connection-loss candidate; standalone UI publication remains disabled.",
+  "physicalAcceptanceStatus": "PENDING",
+  "freshProductionBackupRestoreStatus": "PENDING",
+  "productionAuthenticatedAcceptance": "PENDING",
+  "reason": "Standalone UI publication disabled; coordinated V431 candidate.",
   "previousPublishedRelease": {
-    "versionName": "V429",
-    "versionCode": 392,
-    "releaseTag": "release-V429-architecture-v2",
-    "sourceCommit": "2a0a7472a4e5d6f6822f574e1393a975515f788f"
+    "versionName": "V430",
+    "versionCode": 393,
+    "releaseTag": "release-V430-architecture-v2",
+    "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
