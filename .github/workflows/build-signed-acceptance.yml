@@ -7,6 +7,10 @@ on:
   push:
     branches: [architecture-v2]
     paths:
+      # Rebuild the signed candidate for any shared runtime or acceptance-test change.
+      - "app/src/main/assets/**"
+      - "app/src/main/java/**"
+      - "tests/**"
       - scripts/verify-reception-platform-assets.py
       - app/src/main/assets/mechanical_*
       - .github/workflows/pages.yml

@@ -6,6 +6,10 @@ on:
   push:
     branches: [architecture-v2]
     paths:
+      # Shared runtime and acceptance tests must stay aligned with the signed candidate.
+      - "app/src/main/assets/**"
+      - "app/src/main/java/**"
+      - "tests/**"
       - "app/src/main/assets/v74_updates.js"
       - "app/src/main/assets/mechanical_*"
       - "tests/mechanical-*"
