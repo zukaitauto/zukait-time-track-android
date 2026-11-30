@@ -65,4 +65,30 @@ for(const change of [
  r=>({...r,head_branch:'main'}),r=>({...r,path:'.github/workflows/other.yml'})
 ])assert.throws(()=>preflight({...input,api:e=>e.includes('/runs/')?change(api(e)):api(e)}));
 assert.throws(()=>preflight({...input,api:()=>{throw Error('Unavailable')}}));
-console.log('PASS: integrated preflight positive case and 25 negative scenarios.');
+
+// Issue #178 behavioral checks: an approval-commit match cannot override an
+// immutable historical pin, and an unrelated approval commit is rejected.
+const savedApprovalSha=process.env.GITHUB_SHA;
+try {
+ process.env.GITHUB_SHA='e'.repeat(40);
+ const historical='.github/workflows/stock-live-data-safety.yml';
+ const pinned='e732c05c53903bbb9615942e6a7c214bb6e14110';
+ function historicalGit(args){
+  if(args[0]==='diff')return historical+'\\0';
+  if(args[0]==='rev-parse'&&args[1].endsWith(':'+historical))return pinned+'\\n';
+  return git(args);
+ }
+ assert.equal(preflight({...input,git:historicalGit}).verified,true);
+ assert.throws(()=>preflight({...input,git:args=>{
+  if(args[0]==='rev-parse'&&args[1].endsWith(':'+historical))return 'f'.repeat(40)+'\\n';
+  return historicalGit(args);
+ }}),'Altered historical blob must fail');
+ assert.throws(()=>preflight({...input,git:args=>{
+  if(args[0]==='merge-base'&&args[2]===process.env.GITHUB_SHA)throw Error('Unrelated approval commit');
+  return historicalGit(args);
+ }}),'Unrelated protected approval commit must fail');
+} finally {
+ if(savedApprovalSha===undefined)delete process.env.GITHUB_SHA;
+ else process.env.GITHUB_SHA=savedApprovalSha;
+}
+console.log('PASS: integrated preflight, historical blob pin behavioral checks and negative scenarios.');
