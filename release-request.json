@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "V432 Purchaser dashboard and additional-part notification candidate; acceptance pending; publication held until verified.",
+  "reason": "Owner requested deferral of outstanding manual acceptance for V432; exact-source Reception and Accountant automated verification and protected publication approval remain pending.",
   "previousPublishedRelease": {
     "versionName": "V431",
     "versionCode": 394,
@@ -24,5 +24,30 @@
   "signedAcceptanceRun": null,
   "verificationRun": null,
   "approvedAt": null,
-  "publishNonce": null
+  "publishNonce": null,
+  "releasePreparation": {
+    "manualAcceptanceDeferralRequest": {
+      "versionName": "V432",
+      "versionCode": 395,
+      "sourceCommit": "4843d48ea086df8f637d69f7c6922b81eef9f67a",
+      "signedAcceptanceRun": 46462647792,
+      "authorizedBy": "Owner in this conversation",
+      "instruction": "Defer",
+      "recordedDate": "2026-11-30",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "checks": [
+        "physical_android",
+        "physical_safari",
+        "fresh_backup_restored",
+        "production_authenticated_acceptance"
+      ],
+      "publicationApprovalPending": true
+    },
+    "verifiedCandidate": {
+      "sourceCommit": "4843d48ea086df8f637d69f7c6922b81eef9f67a",
+      "automatedChecksPassed": 6,
+      "signedArtifactId": 15400081176,
+      "signedArtifactDigest": "sha256:d1b4bf89c9d595fd464f9d6b97bb2b1fcc9c34ceb15e645d66f78e568b208d6d"
+    }
+  }
 }
