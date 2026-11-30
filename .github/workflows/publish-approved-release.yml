@@ -454,8 +454,9 @@ jobs:
         id: draft_release
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.ZUKAIT_RELEASE_TOKEN }}
         run: |
+          test -n "$GH_TOKEN" || { echo 'Required repository publication secret is missing'; exit 1; }
           TAG="release-${{ steps.approved.outputs.version_name }}${{ github.ref_name == 'architecture-v2' && '-architecture-v2' || '' }}"
           if gh release view "$TAG" --json databaseId >/tmp/existing-release.json 2>/dev/null; then
             RELEASE_ID=$(jq -r .databaseId /tmp/existing-release.json)
@@ -655,8 +656,9 @@ jobs:
       - name: Make approved release public and latest
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.ZUKAIT_RELEASE_TOKEN }}
         run: |
+          test -n "$GH_TOKEN" || { echo 'Required repository publication secret is missing'; exit 1; }
           RELEASE_ID="${{ steps.draft_release.outputs.release_id }}"
           EXPECTED_TAG="release-${{ steps.approved.outputs.version_name }}${{ github.ref_name == 'architecture-v2' && '-architecture-v2' || '' }}"
           test -n "$RELEASE_ID" || { echo "Missing draft release ID"; exit 1; }
