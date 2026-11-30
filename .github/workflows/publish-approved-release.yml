@@ -387,6 +387,22 @@ jobs:
           test -s /tmp/zukait-release-verifier.cjs
           node --check /tmp/zukait-release-verifier.cjs
 
+      - name: Validate reusable manifest at protected approval commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ZUKAIT_AUTHORIZED_RELEASE_OWNER"
+          node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");require("./scripts/reusable-release-manifest.cjs").validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);assert.equal(m.approval.approvedForStaff,true)'
+          node scripts/reusable-release-preflight.cjs release-manifest.json > "$RUNNER_TEMP/reusable-preflight.json"
+          mkdir -p "$RUNNER_TEMP/reusable-validator"
+          cp scripts/reusable-release-*.cjs "$RUNNER_TEMP/reusable-validator/"
+          cp release-manifest.json "$RUNNER_TEMP/reusable-manifest.json"
+          ID=$(jq -er '.candidate.signedArtifactId' "$RUNNER_TEMP/reusable-manifest.json")
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > "$RUNNER_TEMP/reusable-approved.zip"
+
       - name: Pin both clients to the approved source
         shell: bash
         run: |
@@ -438,6 +454,15 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Verify independently approved APK using staged approval-commit validator
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          test -x "$BT/apksigner"
+          test -x "$BT/aapt"
+          node "$RUNNER_TEMP/reusable-validator/reusable-release-apk.cjs" "$RUNNER_TEMP/reusable-manifest.json" "$RUNNER_TEMP/reusable-approved.zip" "$RUNNER_TEMP/reusable-approved.apk" "$BT" > "$RUNNER_TEMP/reusable-apk-evidence.json"
+
       - name: ${{ (env.UI_ONLY_PUBLICATION == 'true' || env.ACCOUNTANT_PUBLICATION == 'true' || env.SOURCE_VERSION_NAME == 'V421' || env.SOURCE_VERSION_NAME == 'V422' || env.SOURCE_VERSION_NAME == 'V423' || env.SOURCE_VERSION_NAME == 'V424' || env.SOURCE_VERSION_NAME == 'V425' || env.SOURCE_VERSION_NAME == 'V426' || env.SOURCE_VERSION_NAME == 'V427' || env.SOURCE_VERSION_NAME == 'V428' || env.SOURCE_VERSION_NAME == 'V429' || env.SOURCE_VERSION_NAME == 'V430' || env.SOURCE_VERSION_NAME == 'V431' || env.SOURCE_VERSION_NAME == 'V432') && 'Retrieve owner-approved signed candidate; physical acceptance NOT_RUN' || 'Retrieve the exact physically accepted signed APK' }}
         shell: bash
         env:
@@ -462,6 +487,9 @@ jobs:
           grep -q "package: name='$EXPECTED_PACKAGE'" /tmp/apk-badging.txt
           grep -q "versionCode='${{ steps.approved.outputs.version_code }}'" /tmp/apk-badging.txt
           grep -q "versionName='${{ steps.approved.outputs.version_name }}'" /tmp/apk-badging.txt
+
+      - name: Require publisher APK to match reusable verified bytes
+        run: cmp "$RUNNER_TEMP/reusable-approved.apk" ZUKAIT_TIME_TRACK_LATEST.apk
 
       - name: Verify accepted APK embedded Reception assets
         run: python3 scripts/verify-reception-platform-assets.py --apk ZUKAIT_TIME_TRACK_LATEST.apk

@@ -17,6 +17,11 @@ function checkChangedPaths(paths){
  }
  return true;
 }
+// Only the exact reviewed validation foundation may be carried across the
+// previous live source boundary. Any later infrastructure change stays held.
+const FOUNDATION='a0ea2cf53de9ac2848e21d4b4cc9147b9b161381';
+const reviewedPublisherPaths=new Set(['.github/workflows/publish-approved-release.yml','.github/workflows/reusable-release-tests.yml','scripts/reusable-release-stock-policy.cjs']);
+const foundationPaths=new Set(['.github/workflows/reusable-release-erp-regression.yml','.github/workflows/reusable-release-preflight.yml','.github/workflows/reusable-release-tests.yml','docs/REUSABLE_RELEASE_TRIGGER.md','scripts/reusable-release-apk.cjs','scripts/reusable-release-approval.cjs','scripts/reusable-release-evidence.cjs','scripts/reusable-release-live-evidence.cjs','scripts/reusable-release-manifest.cjs','scripts/reusable-release-parity.cjs','scripts/reusable-release-preflight.cjs','scripts/reusable-release-recovery.cjs','scripts/reusable-release-stock-policy.cjs']);
 function verifyClientOnly(manifest,verifiedLive,run=git){
  validateManifest(manifest);
  assert.deepEqual(manifest.previous,verifiedLive,'Previous live release mismatch');
@@ -29,7 +34,29 @@ function verifyClientOnly(manifest,verifiedLive,run=git){
  const diff=run(['diff','--no-renames','--name-only','-z',base,head,'--']);
  assert.ok(typeof diff==='string'&&(diff===''||diff.endsWith('\0')));
  const paths=diff.split('\0').filter(Boolean);
- checkChangedPaths(paths);
+ // Do not grant a general infrastructure exception. The exact foundation
+ // blobs are accepted only when unchanged; all other paths use the strict policy.
+ const approvalSha=process.env.GITHUB_SHA;
+ // Publisher integration may cross the previous-live boundary only when its
+ // exact blobs are present in the protected approval commit, not merely in
+ // the candidate or an arbitrary workflow input.
+ const ordinary=paths.filter(p=>{
+  if(reviewedPublisherPaths.has(p)){
+   assert.match(approvalSha||'',shaPattern,'Protected approval commit required');
+   assert.equal(run(['rev-parse',approvalSha+'^{commit}']).trim(),approvalSha);
+   run(['merge-base','--is-ancestor',head,approvalSha]);
+   const expected=run(['rev-parse',approvalSha+':'+p]).trim();
+   const actual=run(['rev-parse',head+':'+p]).trim();
+   assert.match(expected,shaPattern);assert.equal(actual,expected,'Protected publisher drift: '+p);
+   return false;
+  }
+  if(!foundationPaths.has(p))return true;
+  const expected=run(['rev-parse',FOUNDATION+':'+p]).trim();
+  const actual=run(['rev-parse',head+':'+p]).trim();
+  assert.match(expected,shaPattern);assert.equal(actual,expected,'Reviewed foundation drift: '+p);
+  return false;
+ });
+ checkChangedPaths(ordinary);
  const html=run(['show',head+':app/src/main/assets/offline_test.html']);
  assert.ok(html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'),'Stock preview guard missing');
  return {backendChanged:false,phase2ActivationApproved:false,changedPaths:paths};
