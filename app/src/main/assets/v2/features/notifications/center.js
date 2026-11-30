@@ -96,9 +96,9 @@ async function loadServerPartEvents(hydrateLists=false){
  return serverPartsEvents;
 }
 function eventPartsNotifications(events){
- const r=role(),out=[];
- for(const x of events||[]){
-  if(r==='Purchaser'&&x.eventType==='SPARE_PART_LISTED')out.push({id:'parts-event-'+x.eventId,type:'SPARE_PART_LISTED',at:x.at,title:'New Parts Entry',message:'JC '+(x.jobCard||'')+' · '+(x.name||'Part')+' is ready for Purchaser action.',listNo:x.listNo});
+ const r=role(),out=[],listed=new Set();
+ for(const x of [...(events||[])].sort((a,b)=>a.at-b.at)){
+  if(r==='Purchaser'&&x.eventType==='SPARE_PART_LISTED'){const key=x.partId?x.listNo+'\u001f'+x.partId:x.eventId;if(listed.has(key))continue;listed.add(key);out.push({id:'parts-event-'+x.eventId,type:'SPARE_PART_LISTED',at:x.at,title:'New Parts Entry',message:'JC '+(x.jobCard||'')+' · '+(x.name||'Part')+' is ready for Purchaser action.',listNo:x.listNo,partId:x.partId});}
   if(r==='Purchaser'&&x.eventType==='SPARE_PART_STATUS_CHANGED'&&x.from==='RECEIVED'&&x.to==='ORDERED'&&x.targetRole==='Purchaser')out.push({id:'parts-event-'+x.eventId,type:'SPARE_PART_ARRIVAL_REJECTED',at:x.at,title:'Arrival Rejected',message:'JC '+(x.jobCard||'')+' · '+(x.name||'Part')+' returned to Parts Pending. Reason: '+(x.reason||'Arrival not confirmed'),listNo:x.listNo});
   if(r==='Supervisor'&&x.eventType==='SPARE_PART_STATUS_CHANGED'&&x.to==='RECEIVED')out.push({id:'parts-event-'+x.eventId,type:'SPARE_PART_RECEIVED',at:x.at,title:'Parts Arrived',message:'JC '+(x.jobCard||'')+' · '+(x.name||'Part')+' was marked arrived by Purchaser.',listNo:x.listNo});
  }
@@ -113,7 +113,7 @@ function statePartsNotifications(){
  }
  return out;
 }
-function partsNotifications(){return serverPartsEvents===null?statePartsNotifications():eventPartsNotifications(serverPartsEvents)}
+function partsNotifications(){return serverPartsEvents===null?(role()==='Purchaser'?[]:statePartsNotifications()):eventPartsNotifications(serverPartsEvents)}
 function systemNotifications(){
  const u=meNow(),rows=Array.isArray(stateNow().systemNotifications)?stateNow().systemNotifications:[];
  return rows.filter(n=>n&&!n.read&&(n.target===u?.id||n.target===role())).map(n=>({id:'system-'+n.id,type:'SYSTEM',at:Number(n.createdAt)||0,title:'System Notification',message:String(n.message||''),systemId:n.id}));
@@ -163,7 +163,7 @@ function openItem(id){
  const n=all().find(x=>x.id===id);if(!n)return;
  const owner=readKey();
  if(n.listNo){const sp=window.zukaitV2?.sparePartsMain;if(typeof sp?.openList!=='function')return;
-  try{const result=sp.openList(n.listNo);Promise.resolve(result).then(ok=>{if(ok!==false&&readKey()===owner)markRead(id)}).catch(e=>console.warn('Notification could not open',e));}catch(e){console.warn('Notification could not open',e)}return;}
+  try{const result=sp.openList(n.listNo,role()==='Purchaser'&&n.type==='SPARE_PART_LISTED'?n.partId:undefined);Promise.resolve(result).then(ok=>{if(ok!==false&&readKey()===owner)markRead(id)}).catch(e=>console.warn('Notification could not open',e));}catch(e){console.warn('Notification could not open',e)}return;}
  if(typeof openModal!=='function')return;
  openModal('<h3>'+esc(n.title)+'</h3><p>'+esc(n.message)+'</p><button onclick="closeModal()">Close</button>');markRead(id);
 }
