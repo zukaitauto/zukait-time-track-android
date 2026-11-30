@@ -19,13 +19,19 @@ function collect(candidate,repository,api){
  validateEvidence({candidate,runs,artifact});
  return {candidate,runs,artifact};
 }
+function collectManifest(manifest,repository,api){
+ const {validateManifest}=require('./reusable-release-manifest.cjs');
+ validateManifest(manifest);
+ return collect(manifest.candidate,repository,api);
+}
 function githubApi(endpoint){
  return JSON.parse(execFileSync('gh',['api',endpoint],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024}));
 }
 if(require.main===module){
  const fs=require('node:fs');
- const candidate=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
- const evidence=collect(candidate,process.env.GITHUB_REPOSITORY,githubApi);
+ const manifest=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+ const evidence=collectManifest(manifest,process.env.GITHUB_REPOSITORY,githubApi);
+ const candidate=evidence.candidate;
  console.log(JSON.stringify({verified:true,sourceCommit:candidate.sourceCommit,workflowIds:evidence.runs.map(r=>r.id),artifactId:evidence.artifact.id}));
 }
-module.exports={collect};
+module.exports={collect,collectManifest};
