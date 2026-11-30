@@ -25,7 +25,7 @@ else if (request.remainingAcceptanceDeferral) {
 } else if (required.some(key=>actual.checks[key]?.passed!==true)) {
  assert.throws(()=>validate(request,actual),'Incomplete evidence must not validate under another release scope');
 } else assert.equal(validate(request,actual),true);
-const good={...request,v431AcceptanceDeferral:undefined,v430AcceptanceDeferral:undefined,v429AcceptanceDeferral:undefined,v428AcceptanceDeferral:undefined,v427AcceptanceDeferral:undefined,v426AcceptanceDeferral:undefined,v425AcceptanceDeferral:undefined,v424AcceptanceDeferral:undefined,v423AcceptanceDeferral:undefined,v422AcceptanceDeferral:undefined,v421AcceptanceDeferral:undefined,remainingAcceptanceDeferral:undefined,physicalDeviceDeferral:undefined,backupRestoreDeferral:undefined,ownerBackupRestoreWaiver:undefined,ownerBrowserBuildWaiver:undefined,approvedForStaff:true,sourceCommit:'a'.repeat(40),approvedAt:'2026-10-10T06:00:00Z',publishNonce:'fixture-only-nonce',signedAcceptanceRun:12345};
+const good={...request,v432AcceptanceDeferral:undefined,v431AcceptanceDeferral:undefined,v430AcceptanceDeferral:undefined,v429AcceptanceDeferral:undefined,v428AcceptanceDeferral:undefined,v427AcceptanceDeferral:undefined,v426AcceptanceDeferral:undefined,v425AcceptanceDeferral:undefined,v424AcceptanceDeferral:undefined,v423AcceptanceDeferral:undefined,v422AcceptanceDeferral:undefined,v421AcceptanceDeferral:undefined,remainingAcceptanceDeferral:undefined,physicalDeviceDeferral:undefined,backupRestoreDeferral:undefined,ownerBackupRestoreWaiver:undefined,ownerBrowserBuildWaiver:undefined,approvedForStaff:true,sourceCommit:'a'.repeat(40),approvedAt:'2026-10-10T06:00:00Z',publishNonce:'fixture-only-nonce',signedAcceptanceRun:12345};
 const complete={...actual,versionName:good.versionName,versionCode:good.versionCode,sourceCommit:good.sourceCommit,checks:Object.fromEntries(required.map(k=>[k,{passed:true,evidence:'docs/QA-'+k+'.md',verifiedBy:'QA Reviewer',verifiedAt:'2026-10-10T05:00:00Z'}]))};
 assert.equal(validate(good,complete),true,'Synthetic complete attestation must validate');
 for(const key of required) {
@@ -250,3 +250,23 @@ if(request.v431AcceptanceDeferral){
  for(const key of required){const fake=structuredClone(actual);fake.checks[key].passed=true;assert.throws(()=>validate(request,fake),/must remain not passed/);const missing=structuredClone(actual);delete missing.checks[key].ownerWaiver;assert.throws(()=>validate(request,missing),/records must match/);}
  for(const [key,value] of Object.entries({sourceCommit:'b'.repeat(40),signedAcceptanceRun:1,verificationRun:1,receptionVerificationRun:1,accountantVerificationRun:1,productionBackendChanges:true,phase2ActivationApproved:true,ownerPublicationRequested:false})){assert.throws(()=>validate({...request,[key]:value},{...actual,[key]:value}));}
 }
+
+ // Independent synthetic V432 fixture: exercise the deferral even while the live request is held.
+const v432Waiver={versionName:'V432',versionCode:395,sourceCommit:'e512804889f92e19781516cd940ca06ad5f44d7a',signedAcceptanceRun:46464533039,status:'DEFERRED_BY_OWNER_NOT_PERFORMED',authorizedBy:'Owner in this conversation',instruction:'Defer and publish',recordedDate:'2026-11-30',checks:['physical_android','physical_safari','fresh_backup_restored','production_authenticated_acceptance']};
+const v432Fixture={...good,versionName:'V432',versionCode:395,sourceCommit:v432Waiver.sourceCommit,signedAcceptanceRun:46464533039,verificationRun:46464533138,receptionVerificationRun:46464532819,accountantVerificationRun:46464533068,releaseScope:'standard',ownerPublicationRequested:true,ownerRequestedImmediateRelease:true,releaseHeldByOwner:false,productionBackendChanges:false,backendDeploymentRequired:false,phase2ActivationApproved:false,previousPublishedRelease:{versionName:'V431'},v432AcceptanceDeferral:v432Waiver,physicalAcceptanceStatus:v432Waiver.status,freshProductionBackupRestoreStatus:v432Waiver.status,productionAuthenticatedAcceptance:v432Waiver.status,releasePreparation:{verifiedCandidate:{sourceCommit:v432Waiver.sourceCommit,automatedChecksPassed:8,signedArtifactId:15400975598,signedArtifactDigest:'sha256:0cd2eb9f193acc1a1121a6d873b4e1771ade50afe548c8d087f69b6168c3f2c1',signedAcceptanceRun:46464533039,verificationRun:46464533138,receptionVerificationRun:46464532819,accountantVerificationRun:46464533068}}};
+const v432Record={versionName:'V432',versionCode:395,sourceCommit:v432Waiver.sourceCommit,checks:Object.fromEntries(required.map(key=>[key,{passed:false,status:v432Waiver.status,verifiedBy:null,verifiedAt:null,evidence:'Synthetic test only: manual acceptance not performed.',ownerWaiver:structuredClone(v432Waiver)}]))};
+assert.equal(validate(v432Fixture,v432Record),true);
+assert.throws(()=>validate({...v432Fixture,v432AcceptanceDeferral:undefined},v432Record));
+for(const key of required){
+ for(const change of [c=>{c.passed=true},c=>{delete c.ownerWaiver},c=>{c.verifiedBy='Fake reviewer'},c=>{c.verifiedAt='2026-11-30T12:00:00Z'},c=>{c.status='PASSED'}]){
+  const bad=structuredClone(v432Record);change(bad.checks[key]);assert.throws(()=>validate(v432Fixture,bad));
+ }
+}
+for(const [key,value] of Object.entries({versionName:'V433',versionCode:396,sourceCommit:'b'.repeat(40),signedAcceptanceRun:1,verificationRun:1,receptionVerificationRun:1,accountantVerificationRun:1,productionBackendChanges:true,backendDeploymentRequired:true,phase2ActivationApproved:true,ownerPublicationRequested:false,ownerRequestedImmediateRelease:false,releaseHeldByOwner:true,approvedForStaff:false})){
+ assert.throws(()=>validate({...v432Fixture,[key]:value},v432Record));
+}
+for(const change of [a=>{a.releasePreparation.verifiedCandidate.automatedChecksPassed=7},a=>{a.releasePreparation.verifiedCandidate.signedArtifactId=1},a=>{a.releasePreparation.verifiedCandidate.signedArtifactDigest='sha256:'+'b'.repeat(64)},a=>{a.v432AcceptanceDeferral.instruction='publish'},a=>{a.previousPublishedRelease.versionName='V430'}]){
+ const bad=structuredClone(v432Fixture);change(bad);assert.throws(()=>validate(bad,v432Record));
+}
+if(request.v432AcceptanceDeferral){assert.equal(validate(request,actual),true);}
+console.log('PASS: V432 exact-source synthetic deferral and tampering rejection fixtures.');
