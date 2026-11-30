@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Connection-loss handling and safe save recovery; candidate pending exact-source automated and physical acceptance.",
+  "reason": "Eight exact-source automated workflows passed; physical, authenticated production and fresh backup restore acceptance remain pending. Staff publication remains held.",
   "previousPublishedRelease": {
     "versionName": "V429",
     "versionCode": 392,
@@ -22,7 +22,17 @@
   },
   "approvedAt": null,
   "publishNonce": null,
-  "sourceCommit": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null
+  "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
+  "signedAcceptanceRun": 46362514563,
+  "verificationRun": 46362514497,
+  "receptionVerificationRun": 46362514517,
+  "accountantVerificationRun": 46362514535,
+  "releasePreparation": {
+    "verifiedCandidate": {
+      "sourceCommit": "dbeb11224127bde839f4be680fd7550d02acee4c",
+      "automatedChecksPassed": 8,
+      "signedArtifactId": 15351326413,
+      "signedArtifactDigest": "sha256:2a1140d18ae8dbed3b387cd7f5448e77471c584627b48c7e7a6f5424bac0fce6"
+    }
+  }
 }
