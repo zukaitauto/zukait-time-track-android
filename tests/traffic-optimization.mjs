@@ -107,24 +107,24 @@ n.c.window.zukaitV2.reports.page=async()=>({rows:events,nextCursor:null,source:'
 const h=cloud(false);h.c.fetch=async()=>{throw Error('failure')};
 for(let i=0;i<60;i++){await h.c.probe();h.tick()};assert.equal(h.warnings(),1);
 await h.c.probe();assert.equal(h.warnings(),2);
-h.c.fetch=h.meter.fetch.bind(h.meter);await h.c.probe();h.tick();h.c.fetch=async()=>{throw Error('failure')};await h.c.probe();assert.equal(h.warnings(),3);
+h.c.fetch=h.meter.fetch.bind(h.meter);h.tick(h.c.api.retryAfter('revision'));await h.c.probe();h.tick();h.c.fetch=async()=>{throw Error('failure')};await h.c.probe();assert.equal(h.warnings(),3);
 // Offline checks send nothing and do not apply server data.
 const off=cloud(false);off.c.navigator.onLine=false;await off.c.focus();await off.c.probe();await off.c.live();assert.equal(off.meter.totals().requests,0);
 
 // Execute the real scheduler with a deterministic clock, including lifecycle races.
 const cloudSource=read(paths.cloud,false);
 let timerNow=0,timerId=0,probes=0,lives=0;const timers=new Map();
-const scheduler={pollGeneration:1,pollActive:false,pollTimer:null,livePollTimer:null,pushTimer:null,dashboardRenderTimer:null,
+const scheduler={api:{retryAfter:()=>0},Math:Object.assign(Object.create(Math),{random:()=>0}),Date:{now:()=>timerNow},revisionProbeInFlight:false,liveStatusLastFetchedAt:0,sessionEpoch:0,requestControllers:new Set(),managerEditInFlight:false,dashboardRenderPending:false,pollGeneration:1,pollActive:false,pollTimer:null,livePollTimer:null,pushTimer:null,dashboardRenderTimer:null,
   document:{visibilityState:'visible'},navigator:{onLine:true},sessionToken:()=>true,liveRole:()=>true,
   probeRevision:async()=>{probes++},pullLiveStatus:()=>{lives++},
   setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,at:timerNow+ms});return id},clearTimeout:id=>timers.delete(id)};
 vm.createContext(scheduler);vm.runInContext(slice(cloudSource,'  function beginPolling(', '  async function init(')+slice(cloudSource,'  function stop(){','  // V100')+';this.start=beginPolling;this.halt=stop;',scheduler);
 async function advance(ms){const end=timerNow+ms;while(true){const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>end)break;timerNow=next[1].at;timers.delete(next[0]);await next[1].fn()}timerNow=end}
-scheduler.start(1);await advance(60000);assert.equal(probes,60);assert.equal(lives,4);
+scheduler.start(1);await advance(60000);assert.equal(probes,8);assert.equal(lives,4);
 scheduler.document.visibilityState='hidden';scheduler.start(++scheduler.pollGeneration);probes=0;lives=0;
-await advance(60000);assert.equal(probes,2);assert.equal(lives,1);
+await advance(60000);assert.equal(probes,0);assert.equal(lives,0);
 scheduler.document.visibilityState='visible';scheduler.start(++scheduler.pollGeneration);probes=0;
-await advance(1000);assert.equal(probes,1,'resume restores 1s polling immediately');
+await advance(5000);assert.equal(probes,1,'resume restores foreground scheduled polling within 5s at zero jitter');
 let finishProbe;scheduler.probeRevision=()=>new Promise(r=>finishProbe=r);
 const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];timers.delete(next[0]);const oldTick=next[1].fn();
 scheduler.start(++scheduler.pollGeneration);const count=timers.size;finishProbe();await oldTick;
@@ -138,7 +138,7 @@ for(let i=0;i<60;i++){await warningBaseline.c.probe();warningBaseline.tick()}
 assert.equal(warningBaseline.warnings(),60);
 const report={baseline,fixture:{jobs:1000,sparePartEvents:1000,pageSize:500},measurement:'UTF-8 JSON bodies through real client functions and synthetic fetch; excludes compression, headers, TLS and database traffic',scenarios,
   logging:{scenario:'60 revision-check failures at 1s intervals',beforeWarnings:warningBaseline.warnings(),afterWarnings:1,savingsPct:98.33},
-  scheduler:{foregroundRevisionChecksPer60s:60,backgroundRevisionChecksPer60s:2,foregroundLiveRepairPer60s:4,backgroundLiveRepairPer60s:1,visibilityResumeAndStopRace:'passed'}};
+  scheduler:{foregroundRevisionChecksPer60s:8,backgroundRevisionChecksPer60s:0,foregroundLiveRepairPer60s:4,backgroundLiveRepairPer60s:0,visibilityResumeAndStopRace:'passed'}};
 if(process.env.TRAFFIC_REPORT)fs.writeFileSync(process.env.TRAFFIC_REPORT,JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));
 console.log('Traffic regression: counts, cache parity, pagination completeness, overlap, error recovery, warning throttle and offline checks passed.');
