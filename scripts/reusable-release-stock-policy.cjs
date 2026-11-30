@@ -21,6 +21,24 @@ function checkChangedPaths(paths){
 // previous live source boundary. Any later infrastructure change stays held.
 const FOUNDATION='a0ea2cf53de9ac2848e21d4b4cc9147b9b161381';
 const reviewedPublisherPaths=new Set(['.github/workflows/publish-approved-release.yml','.github/workflows/reusable-release-tests.yml','scripts/reusable-release-stock-policy.cjs']);
+// Historical cross-release paths are NOT generic client changes. They may
+// cross the live baseline only as exact blobs pinned to the protected approval
+// commit, with the same ancestry and drift checks as publisher integration.
+// Independently review these immutable Git blob IDs before approving this PR.
+// These values are observed on architecture-v2, NOT proof of prior approval.
+// Never accept a changed historical blob merely because GITHUB_SHA contains it.
+const historicalBlobPins=Object.freeze({
+ '.github/workflows/stock-live-data-safety.yml':'e732c05c53903bbb9615942e6a7c214bb6e14110',
+ 'docs/INSURANCE_V305_ACCEPTANCE_GATE.json':'b5ef53f105f8c7538f2e860778a422ef080a24f9',
+ 'latest-version.json':'affe1962612fc65a1ca77f46f563405269b7f6cb',
+ 'scripts/verify-v305-acceptance.cjs':'0921611ef056b38997e3029ab22f4c84e91a0cfe'
+});
+const reviewedHistoricalPaths=new Set([
+ '.github/workflows/stock-live-data-safety.yml',
+ 'docs/INSURANCE_V305_ACCEPTANCE_GATE.json',
+ 'latest-version.json',
+ 'scripts/verify-v305-acceptance.cjs'
+]);
 const foundationPaths=new Set(['.github/workflows/reusable-release-erp-regression.yml','.github/workflows/reusable-release-preflight.yml','.github/workflows/reusable-release-tests.yml','docs/REUSABLE_RELEASE_TRIGGER.md','scripts/reusable-release-apk.cjs','scripts/reusable-release-approval.cjs','scripts/reusable-release-evidence.cjs','scripts/reusable-release-live-evidence.cjs','scripts/reusable-release-manifest.cjs','scripts/reusable-release-parity.cjs','scripts/reusable-release-preflight.cjs','scripts/reusable-release-recovery.cjs','scripts/reusable-release-stock-policy.cjs']);
 function verifyClientOnly(manifest,verifiedLive,run=git){
  validateManifest(manifest);
@@ -41,13 +59,18 @@ function verifyClientOnly(manifest,verifiedLive,run=git){
  // exact blobs are present in the protected approval commit, not merely in
  // the candidate or an arbitrary workflow input.
  const ordinary=paths.filter(p=>{
-  if(reviewedPublisherPaths.has(p)){
+  if(reviewedPublisherPaths.has(p)||reviewedHistoricalPaths.has(p)){
    assert.match(approvalSha||'',shaPattern,'Protected approval commit required');
    assert.equal(run(['rev-parse',approvalSha+'^{commit}']).trim(),approvalSha);
    run(['merge-base','--is-ancestor',head,approvalSha]);
    const expected=run(['rev-parse',approvalSha+':'+p]).trim();
    const actual=run(['rev-parse',head+':'+p]).trim();
-   assert.match(expected,shaPattern);assert.equal(actual,expected,'Protected publisher drift: '+p);
+   assert.match(expected,shaPattern);assert.equal(actual,expected,'Protected reviewed-path drift: '+p);
+   if(reviewedHistoricalPaths.has(p)) {
+    const foundationBlob=run(['rev-parse',FOUNDATION+':'+p]).trim();
+    assert.equal(foundationBlob,historicalBlobPins[p],'Historical foundation reference mismatch: '+p);
+    assert.equal(actual,foundationBlob,'Historical immutable blob mismatch: '+p);
+   }
    return false;
   }
   if(!foundationPaths.has(p))return true;
