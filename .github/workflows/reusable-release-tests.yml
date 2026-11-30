@@ -27,3 +27,4 @@ jobs:
       - run: node tests/reusable-release-stock-policy.cjs
       - run: node --check scripts/reusable-release-preflight.cjs
       - run: node tests/reusable-release-trigger.cjs
+      - run: node tests/reusable-release-preflight.cjs
