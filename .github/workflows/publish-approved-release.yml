@@ -302,7 +302,8 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533039" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464532819" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15400975598" | jq -e --arg sha "$SOURCE_COMMIT" '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:0cd2eb9f193acc1a1121a6d873b4e1771ade50afe548c8d087f69b6168c3f2c1" and .workflow_run.id==46464533039 and .workflow_run.head_sha==$sha'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
+            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/stock-live-data-safety.yml")" = "e732c05c53903bbb9615942e6a7c214bb6e14110"
+            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/stock-live-data-safety.yml')
           fi
           # V431 exact-source owner-authorized manual acceptance deferral.
           if [ "$(jq -r '.versionName' release-request.json)" = "V431" ] && [ "$SOURCE_COMMIT" = "14ecd950d263defcf6323f73555ddc4cb862059b" ] && [ "$(jq -r '.v431AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then

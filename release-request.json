@@ -2,29 +2,29 @@
   "versionName": "V432",
   "versionCode": 395,
   "releaseScope": "standard",
-  "approvedForStaff": false,
-  "ownerPublicationRequested": false,
-  "ownerRequestedImmediateRelease": false,
+  "approvedForStaff": true,
+  "ownerPublicationRequested": true,
+  "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
-  "releaseHeldByOwner": true,
+  "releaseHeldByOwner": false,
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "PENDING",
-  "freshProductionBackupRestoreStatus": "PENDING",
-  "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Owner expressly authorized V432 Android and Web publication with outstanding manual acceptance deferred. Eight automated workflows passed on pinned candidate; protected release validation and execution remain pending.",
+  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "reason": "Owner authorized V432 Android and Web publication with remaining manual acceptance deferred; eight exact-source automated workflows passed. Protected publication and final live verification remain required.",
   "previousPublishedRelease": {
     "versionName": "V431",
     "versionCode": 394,
     "releaseTag": "release-V431-architecture-v2",
     "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b"
   },
-  "sourceCommit": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null,
-  "approvedAt": null,
-  "publishNonce": null,
+  "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
+  "signedAcceptanceRun": 46464533039,
+  "verificationRun": 46464533138,
+  "approvedAt": "2026-11-30T17:28:22.533Z",
+  "publishNonce": "v432-e512804889f92e19781516cd940ca06ad5f44d7a",
   "releasePreparation": {
     "manualAcceptanceDeferralRequest": {
       "versionName": "V432",
@@ -62,5 +62,23 @@
       "scope": "Android and Web; remaining manual acceptance deferred",
       "status": "AUTHORIZED_PENDING_PROTECTED_RELEASE_VALIDATION"
     }
+  },
+  "receptionVerificationRun": 46464532819,
+  "accountantVerificationRun": 46464533068,
+  "v432AcceptanceDeferral": {
+    "versionName": "V432",
+    "versionCode": 395,
+    "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
+    "signedAcceptanceRun": 46464533039,
+    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+    "authorizedBy": "Owner in this conversation",
+    "instruction": "Defer and publish",
+    "recordedDate": "2026-11-30",
+    "checks": [
+      "physical_android",
+      "physical_safari",
+      "fresh_backup_restored",
+      "production_authenticated_acceptance"
+    ]
   }
 }
