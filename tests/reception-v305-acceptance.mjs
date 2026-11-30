@@ -25,7 +25,7 @@ else if (request.remainingAcceptanceDeferral) {
 } else if (required.some(key=>actual.checks[key]?.passed!==true)) {
  assert.throws(()=>validate(request,actual),'Incomplete evidence must not validate under another release scope');
 } else assert.equal(validate(request,actual),true);
-const good={...request,v430AcceptanceDeferral:undefined,v429AcceptanceDeferral:undefined,v428AcceptanceDeferral:undefined,v427AcceptanceDeferral:undefined,v426AcceptanceDeferral:undefined,v425AcceptanceDeferral:undefined,v424AcceptanceDeferral:undefined,v423AcceptanceDeferral:undefined,v422AcceptanceDeferral:undefined,v421AcceptanceDeferral:undefined,remainingAcceptanceDeferral:undefined,physicalDeviceDeferral:undefined,backupRestoreDeferral:undefined,ownerBackupRestoreWaiver:undefined,ownerBrowserBuildWaiver:undefined,approvedForStaff:true,sourceCommit:'a'.repeat(40),approvedAt:'2026-10-10T06:00:00Z',publishNonce:'fixture-only-nonce',signedAcceptanceRun:12345};
+const good={...request,v431AcceptanceDeferral:undefined,v430AcceptanceDeferral:undefined,v429AcceptanceDeferral:undefined,v428AcceptanceDeferral:undefined,v427AcceptanceDeferral:undefined,v426AcceptanceDeferral:undefined,v425AcceptanceDeferral:undefined,v424AcceptanceDeferral:undefined,v423AcceptanceDeferral:undefined,v422AcceptanceDeferral:undefined,v421AcceptanceDeferral:undefined,remainingAcceptanceDeferral:undefined,physicalDeviceDeferral:undefined,backupRestoreDeferral:undefined,ownerBackupRestoreWaiver:undefined,ownerBrowserBuildWaiver:undefined,approvedForStaff:true,sourceCommit:'a'.repeat(40),approvedAt:'2026-10-10T06:00:00Z',publishNonce:'fixture-only-nonce',signedAcceptanceRun:12345};
 const complete={...actual,versionName:good.versionName,versionCode:good.versionCode,sourceCommit:good.sourceCommit,checks:Object.fromEntries(required.map(k=>[k,{passed:true,evidence:'docs/QA-'+k+'.md',verifiedBy:'QA Reviewer',verifiedAt:'2026-10-10T05:00:00Z'}]))};
 assert.equal(validate(good,complete),true,'Synthetic complete attestation must validate');
 for(const key of required) {
@@ -240,6 +240,13 @@ if(request.v429AcceptanceDeferral){
 if(request.v430AcceptanceDeferral){
  assert.equal(validate(request,actual),true);
  assert.throws(()=>validate({...request,v430AcceptanceDeferral:undefined},actual));
+ for(const key of required){const fake=structuredClone(actual);fake.checks[key].passed=true;assert.throws(()=>validate(request,fake),/must remain not passed/);const missing=structuredClone(actual);delete missing.checks[key].ownerWaiver;assert.throws(()=>validate(request,missing),/records must match/);}
+ for(const [key,value] of Object.entries({sourceCommit:'b'.repeat(40),signedAcceptanceRun:1,verificationRun:1,receptionVerificationRun:1,accountantVerificationRun:1,productionBackendChanges:true,phase2ActivationApproved:true,ownerPublicationRequested:false})){assert.throws(()=>validate({...request,[key]:value},{...actual,[key]:value}));}
+}
+
+if(request.v431AcceptanceDeferral){
+ assert.equal(validate(request,actual),true);
+ assert.throws(()=>validate({...request,v431AcceptanceDeferral:undefined},actual));
  for(const key of required){const fake=structuredClone(actual);fake.checks[key].passed=true;assert.throws(()=>validate(request,fake),/must remain not passed/);const missing=structuredClone(actual);delete missing.checks[key].ownerWaiver;assert.throws(()=>validate(request,missing),/records must match/);}
  for(const [key,value] of Object.entries({sourceCommit:'b'.repeat(40),signedAcceptanceRun:1,verificationRun:1,receptionVerificationRun:1,accountantVerificationRun:1,productionBackendChanges:true,phase2ActivationApproved:true,ownerPublicationRequested:false})){assert.throws(()=>validate({...request,[key]:value},{...actual,[key]:value}));}
 }
