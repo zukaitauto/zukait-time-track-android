@@ -25,8 +25,12 @@ function cloud(before){
     me:{id:'QA',role:'Manager'},window:{},localStorage:{setItem(){}},sessionToken:()=> 'synthetic',status(){},setServerConnection(){},
     clone:structuredClone,normalizeRemote(data){c.state=structuredClone(data)},scheduleDashboardRender(){},publishLiveStatus(){},
     push:async()=>{c.cloudDirty=false},liveRole:()=>true,Date:{now:()=>clock},AbortController,setTimeout,clearTimeout,
-    fetch:meter.fetch.bind(meter),console:{warn(){warnings++},error(){warnings++}},pollWarnings:new Map()};
+    fetch:meter.fetch.bind(meter),console:{warn(){warnings++},error(){warnings++}},pollWarnings:new Map(),sessionEpoch:0,requestControllers:new Set()};
+  c.stale=epoch=>epoch!==c.sessionEpoch;
+  c.Math=Object.create(Math);c.Math.random=()=>0;
+  c.Date.parse=Date.parse;
   vm.createContext(c);
+  if(!before)vm.runInContext(slice(source,'  const syncRecovery=new Map();','  async function api(payload){'),c);
   const code=slice(source,'  async function api(payload){','  async function employeeTimeAction')+
     slice(source,'  async function pullLiveStatus(','  function payloadState')+
     slice(source,'  async function pull(force){','  async function push(')+
