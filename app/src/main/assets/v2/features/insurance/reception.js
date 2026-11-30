@@ -673,6 +673,9 @@
     return Number.isFinite(n)?new Date(n).toLocaleDateString('en-GB',{timeZone:'Asia/Muscat'}):'';
   }
   function badges(r) {
+    const ctl=String(r.repair_status||'').toUpperCase()==='CTL'||String(r.outcome||'').toUpperCase()==='CTL';
+    if(ctl&&(r.released_date||checklistDelivered(r)))return badge('CTL')+badge('Delivered');
+    if(ctl)return badge('CTL')+badge(r.location);
     if(checklistDelivered(r))return badge('Delivered')+(checklistDeliveryDate(r)?badge(checklistDeliveryDate(r)):'');
     return (
       badge(r.location) + (r.released_date?badge("Vehicle Released"):r.repair_status&&r.repair_status!=="PENDING"?badge(r.repair_status):"") +
