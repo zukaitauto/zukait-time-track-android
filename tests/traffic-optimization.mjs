@@ -82,7 +82,14 @@ async function notificationScenario(before,hidden,role){
   for(let i=0;i<12;i++){await h.api.refresh();h.tick(5000)}
   assert.equal(h.hydrated().length,1000);assert.equal(h.api.all().length,role==='Purchaser'?1000:0);
   if(hidden&&!before)assert.equal(h.meter.totals().requests,initialRequests,'hidden refresh must not send requests');
-  const contentHash=createHash('sha256').update(JSON.stringify({rows:h.hydrated(),notifications:h.api.all()})).digest('hex');
+  // Current notifications add partId for exact navigation; compare the shared historical contract separately.
+  const notifications=h.api.all().map(({partId,...shared})=>shared);
+  if(!before&&role==='Purchaser')for(const item of h.api.all()){
+    const event=h.hydrated().find(row=>'parts-event-'+(row.event_id??row.eventId)===item.id);
+    assert.ok(event,'notification must reference an existing event');
+    assert.equal(item.partId,h.api.normalizeServerEvent(event).partId,'exact part navigation must be preserved');
+  }
+  const contentHash=createHash('sha256').update(JSON.stringify({rows:h.hydrated(),notifications})).digest('hex');
   return {actions:h.meter.actions,...h.meter.totals(),contentHash};
 }
 
@@ -95,7 +102,7 @@ for(const [name,fn] of [
     [`${role}: 60s hidden notifications, 1000 events`,b=>notificationScenario(b,true,role)]])
 ]){
   const before=await fn(true),after=await fn(false);
-  if(before.contentHash)assert.equal(after.contentHash,before.contentHash,'notification contents and reducer input must remain identical');
+  if(before.contentHash)assert.equal(after.contentHash,before.contentHash,`${name}: shared notification contents and reducer input must remain identical`);
   scenarios.push({name,before,after,requestSavingsPct:+((1-after.requests/before.requests)*100).toFixed(2),responseSavingsPct:+((1-after.responseBytes/before.responseBytes)*100).toFixed(2)});
 }
 
