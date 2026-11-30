@@ -8,7 +8,7 @@ import {trafficMeter} from './helpers/traffic-meter.mjs';
 const baseline=process.env.TRAFFIC_BASELINE_REF||'26163d2a6f7bbcaa464ed7c2e4426ac1b31fc5d4';
 const paths={cloud:'app/src/main/assets/cloud_sync.js',notifications:'app/src/main/assets/v2/features/notifications/center.js'};
 const read=(path,before)=>before?(process.env.TRAFFIC_BASELINE_DIR?fs.readFileSync(`${process.env.TRAFFIC_BASELINE_DIR}/${path}`,'utf8'):execFileSync('git',['show',`${baseline}:${path}`],{encoding:'utf8'})):fs.readFileSync(path,'utf8');
-const slice=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);assert.ok(start>=0&&end>start);return s.slice(start,end)};
+const slice=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);assert.ok(start>=0&&end>start,`Missing or reordered source boundaries: ${a} -> ${b}`);return s.slice(start,end)};
 const fixture={jobs:Array.from({length:1000},(_,i)=>({no:`JC${i}`,vehicle:'Synthetic vehicle',registration:`QA${i}`,status:'Active',notes:'x'.repeat(120)})),assign:[],leaves:[]};
 const events=Array.from({length:1000},(_,i)=>({event_id:`E${i}`,event_type:'SPARE_PART_LISTED',sort_time:'2026-10-10T00:00:00Z',payload:{listNo:`PL${i}`,name:'Synthetic part',jobCard:`JC${i}`,targetRole:'Purchaser'}}));
 
@@ -28,7 +28,7 @@ function cloud(before){
     fetch:meter.fetch.bind(meter),console:{warn(){warnings++},error(){warnings++}},pollWarnings:new Map()};
   vm.createContext(c);
   const code=slice(source,'  async function api(payload){','  async function employeeTimeAction')+
-    slice(source,'  async function pullLiveStatus(){','  function payloadState')+
+    slice(source,'  async function pullLiveStatus(','  function payloadState')+
     slice(source,'  async function pull(force){','  async function push(')+
     slice(source,'  async function refreshVisibleSharedState(){',"  document.addEventListener('visibilitychange'");
   if(!before)vm.runInContext(slice(source,'  function warnPoll(', '  function ensureServerConnectionUi'),c);
