@@ -66,7 +66,7 @@ function notifications(before,role='Purchaser'){
     navigator:{onLine:true},localStorage:{getItem:()=>null,setItem(){}},MutationObserver:class{observe(){}},setTimeout(){},setInterval(){},Date:{now:()=>clock,parse:Date.parse},console};
   // Run the real existing paginated hydrator with a synthetic storage sink.
   const main=fs.readFileSync('app/src/main/assets/v2/features/spare-parts/main_module.js','utf8');
-  c.reconcileSyncMarkers=()=>{};c.read=()=>hydrated;c.hydrateFromServerRows=rows=>{hydrated=rows;return rows};
+  c.statusSaveGeneration=0;c.reconcileSyncMarkers=()=>{};c.read=()=>hydrated;c.hydrateFromServerRows=rows=>{hydrated=rows;return rows};
   vm.createContext(c);vm.runInContext(slice(main,'async function hydrateAuthoritativeLists(', 'async function loadAuthoritativeManagerReport('),c);
   c.window.zukaitV2.sparePartsMain={hydrateAuthoritativeLists:c.hydrateAuthoritativeLists,hydrateFromServerRows:c.hydrateFromServerRows,reportRows:()=>hydrated};
   vm.runInContext(read(paths.notifications,before),c);
@@ -74,9 +74,14 @@ function notifications(before,role='Purchaser'){
 }
 
 async function notificationScenario(before,hidden,role){
-  const h=notifications(before,role);h.c.document.visibilityState=hidden?'hidden':'visible';
+  const h=notifications(before,role);
+  // Seed the cache while visible, then verify hidden polling does not add requests; totals include the initial hydration.
+  if(hidden)await h.api.refresh();
+  const initialRequests=h.meter.totals().requests;
+  h.c.document.visibilityState=hidden?'hidden':'visible';
   for(let i=0;i<12;i++){await h.api.refresh();h.tick(5000)}
   assert.equal(h.hydrated().length,1000);assert.equal(h.api.all().length,role==='Purchaser'?1000:0);
+  if(hidden&&!before)assert.equal(h.meter.totals().requests,initialRequests,'hidden refresh must not send requests');
   const contentHash=createHash('sha256').update(JSON.stringify({rows:h.hydrated(),notifications:h.api.all()})).digest('hex');
   return {actions:h.meter.actions,...h.meter.totals(),contentHash};
 }
