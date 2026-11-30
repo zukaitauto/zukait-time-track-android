@@ -31,3 +31,4 @@ jobs:
       - run: node tests/reusable-release-apk-tampering.cjs
       - run: node tests/reusable-release-deferral.cjs
       - run: node tests/reusable-release-parity.cjs
+      - run: node scripts/reusable-release-recovery.cjs
