@@ -36,7 +36,7 @@ c.liveStatusLastFetchedAt=93000;await tasks.at(-1).fn();assert.equal(live,2,'exp
 const previous=probes;await tasks[0].fn();assert.equal(probes,previous,'old-generation timer cannot duplicate polling');
 assert.match(cloud,/if\(cloudDirty&&!cloudPushing\)await push\(0\)/,'resume flushes queued actions');
 assert.match(cloud,/if\(document.visibilityState==='visible'\)refreshVisibleSharedState\(\)/,'visibility resume retains immediate shared-state refresh');
-const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');assert.match(html,/cloud_sync\.js\?v=2026112501/);assert.match(html,/notifications\/center\.js\?v=20261110-server-receipts/);
+const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');assert.match(html,/cloud_sync\.js\?v=2026112501/);assert.match(html,/notifications\/center\.js\?v=20261201-refresh-receipts/);
 console.log('Hidden read traffic: no hidden report/live requests, foreground cadence, resume, offline/login and timer generation passed.');
 
 // Exercise the actual live reader, not only the scheduler stub.
@@ -65,3 +65,18 @@ let old=read();const oldRejected=assert.rejects(old,/STALE_SESSION/);rc.sessionE
 let current=read();assert.equal(calls.at(-1).known_revision,undefined);pending.shift()({ok:true,revision:5,data:{jobs:[{id:'OLD'}]}});await oldRejected;
 let currentDuplicate=read();assert.equal(pending.length,1,'old request cannot clear new single-flight');pending.shift()({ok:true,revision:6,data:{jobs:[{id:'NEW'}]}});assert.equal((await current).data.jobs[0].id,'NEW');assert.equal((await currentDuplicate).data.jobs[0].id,'NEW');
 console.log('Conditional report downloads and account switching passed');
+
+// Notification refresh identity and legacy receipt regression.
+const storage=new Map();const actor={id:'S1',role:'Supervisor'};let rows=[{event_id:'E1',event_type:'SPARE_PART_STATUS_CHANGED',server_time:'2026-12-01T04:00:00Z',entity_id:'P1',payload:{to:'RECEIVED',listNo:'PL1',name:'Part'}}];
+const nw={me:actor,state:{systemNotifications:[{id:'N1',target:'S1',createdAt:1,message:'Notice'}]},addEventListener(){},zukaitV2:{reports:{page:async()=>({rows,nextCursor:null})},sparePartsMain:{hydrateFromServerRows(){},openList:()=>true}}};
+const nd={...document,visibilityState:'visible'};
+vm.runInNewContext(code,{...ctx,window:nw,document:nd,navigator:{onLine:true},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}});
+const nc=nw.zukaitNotificationCenter;
+await nc.refresh();assert.equal(nc.unread(),2);
+nc.openItem('parts-event-E1');await Promise.resolve();assert.equal(nc.unread(),1);
+nc.ackSystem('N1');assert.equal(nc.isSystemRead('N1'),true);assert.equal(nc.unread(),0);
+await nc.refresh();assert.equal(nc.unread(),0,'read events stay cleared after refresh');
+rows=[...rows,{...rows[0],event_id:'E2'}];await nc.refresh();assert.equal(nc.unread(),1,'new arrival remains visible');
+nw.me={id:'S2',role:'Supervisor'};assert.equal(nc.unread(),0,'old actor cache is not exposed');
+await nc.refresh();assert.equal(nc.unread(),2,'new actor has independent receipts');
+console.log('Notification refresh and actor isolation regression passed');

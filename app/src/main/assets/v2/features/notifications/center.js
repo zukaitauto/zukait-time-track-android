@@ -1,6 +1,6 @@
 (function(){'use strict';
 const POLL_MS=15000;
-let serverPartsEvents=null;
+let serverPartsEvents=null,serverPartsActor='';
 let refreshInFlight=false;
 let receiptsInFlight=false,receiptResyncPending=false,receiptsActor='',receiptsLastFetch=0,remoteIds=new Set(),remoteThrough=0;
 const RECEIPT_REFRESH_MS=30000;
@@ -17,7 +17,7 @@ async function syncReceipts(force=false){
     const response=await window.zukaitReception.action({action:'notification_receipts',operation:'GET'});
     if(readKey()!==actor)return;
     if(!Array.isArray(response.ids))throw Error('Notification server read is incomplete');
-    remoteIds=new Set(response.ids);remoteThrough=Math.max(0,Number(response.through)||0);
+    remoteIds=new Set([...(receiptsActor===actor?remoteIds:[]),...response.ids]);remoteThrough=Math.max(receiptsActor===actor?remoteThrough:0,Number(response.through)||0);
     receiptsActor=actor;receiptsLastFetch=Date.now();
     const missing=[...new Set([...readIds(),...paintReadIds()])].filter(id=>!remoteIds.has(id));
     const localThrough=getReadThroughLocal();
@@ -84,14 +84,16 @@ function normalizeServerEvent(x={}){
 }
 async function loadServerPartEvents(hydrateLists=false){
  if(!navigator.onLine||!window.zukaitV2?.reports?.page)return null;
- let cursor=null,rows=[],pages=0;
+ const actor=readKey();let cursor=null,rows=[],pages=0;
  do{
   const r=await window.zukaitV2.reports.page('SPARE_PARTS',{cursor,limit:500,filters:{}});
   if(!Array.isArray(r?.rows)||r.source==='server-required')throw Error('SPARE_PARTS_REPORT_UNAVAILABLE');
   rows.push(...r.rows);cursor=r.nextCursor??null;pages++;
  }while(cursor&&pages<20);
  if(cursor)throw Error('SPARE_PART_SERVER_HISTORY_INCOMPLETE');
+ if(readKey()!==actor)return null;
  if(hydrateLists)window.zukaitV2?.sparePartsMain?.hydrateFromServerRows?.(rows);
+ serverPartsActor=actor;
  serverPartsEvents=rows.map(normalizeServerEvent).filter(x=>x.eventId&&x.at);
  return serverPartsEvents;
 }
@@ -113,7 +115,7 @@ function statePartsNotifications(){
  }
  return out;
 }
-function partsNotifications(){return serverPartsEvents===null?(role()==='Purchaser'?[]:statePartsNotifications()):eventPartsNotifications(serverPartsEvents)}
+function partsNotifications(){return serverPartsEvents===null||serverPartsActor!==readKey()?[]:eventPartsNotifications(serverPartsEvents)}
 function systemNotifications(){
  const u=meNow(),rows=Array.isArray(stateNow().systemNotifications)?stateNow().systemNotifications:[];
  return rows.filter(n=>n&&!n.read&&(n.target===u?.id||n.target===role())).map(n=>({id:'system-'+n.id,type:'SYSTEM',at:Number(n.createdAt)||0,title:'System Notification',message:String(n.message||''),systemId:n.id}));
@@ -170,7 +172,9 @@ function openItem(id){
 async function refresh(){
  // Never compete with authentication on the login screen. Server notification
  // hydration starts only after secure_auth has established the logged-in user.
- const u=meNow();if(!u||!u.id){inject();updateBadges();return}
+ const u=meNow();if(!u||!u.id){serverPartsEvents=null;serverPartsActor='';return}
+ if(window.zukaitSessionPrivacy?.locked){serverPartsEvents=null;serverPartsActor='';return}
+ const actor=readKey();
  if(refreshInFlight)return;
  // Hidden screens do not consume complete report history. Resume refreshes immediately.
  if(document.visibilityState==='hidden')return;
@@ -192,10 +196,11 @@ async function refresh(){
    }
   }
  }catch(_){}finally{refreshInFlight=false}
- inject();updateBadges();
+ if(readKey()!==actor||window.zukaitSessionPrivacy?.locked)return;
  await syncReceipts();
+ if(readKey()===actor&&!window.zukaitSessionPrivacy?.locked){inject();updateBadges();}
 }
-window.zukaitNotificationCenter={open:openCenter,markAllRead,openPart,openItem,openPaintRecord,paintNotifications,refresh,all,unread,inject,eventPartsNotifications,normalizeServerEvent,loadServerPartEvents};
+window.zukaitNotificationCenter={isSystemRead:id=>{const key='system-'+id;return readIds().has(key)||effectiveRemoteIds().has(key)},ackSystem:id=>markRead('system-'+id),open:openCenter,markAllRead,openPart,openItem,openPaintRecord,paintNotifications,refresh,all,unread,inject,eventPartsNotifications,normalizeServerEvent,loadServerPartEvents};
 document.addEventListener('DOMContentLoaded',()=>{inject();refresh()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){receiptsLastFetch=0;refresh()}});window.addEventListener('online',refresh);window.addEventListener('focus',()=>{receiptsLastFetch=0;refresh()});setTimeout(()=>{inject();refresh()},700);setInterval(refresh,POLL_MS);
 new MutationObserver(()=>inject()).observe(document.documentElement,{childList:true,subtree:true});
 window.addEventListener('zukait-live-status',updateBadges);

@@ -47,7 +47,7 @@ assert.match(code,/renderPurchaserDashboard\?\.\(true\)/,'Visible Purchaser dash
 assert.match(code,/refreshManagerSparePartsSummary\?\.\(true\)/,'Manager Spare Parts summary must refresh from the same hydrated server cache');
 assert.match(code,/if\(b\.innerHTML!==html\)b\.innerHTML=html/,'notification observer must not rewrite an unchanged bell and recursively trigger itself');
 assert.match(code,/const u=meNow\(\);if\(!u\|\|!u\.id\)/,'notification refresh must use the shared logged-in user resolver');
-assert.match(code,/if\(!u\|\|!u\.id\)\{inject\(\);updateBadges\(\);return\}/,'notification network hydration must stay off the unauthenticated Web login path');
+assert.match(code,/if\(!u\|\|!u\.id\)\{serverPartsEvents=null;serverPartsActor='';return\}/,'notification network hydration must stay off the unauthenticated Web login path');
 assert.match(code,/if\(typeof closeModal==='function'\)closeModal\(\)/,'notification actions must close the notification modal before routing');
 assert.match(code,/sp\.openList\(no\)/,'notification actions must open the concerned Spare Parts list');
 console.log('V2 notification center event history: ok');
@@ -86,3 +86,5 @@ console.log('PASS per-notification acknowledgement for all dashboard roles; bell
 sandbox.openModal=html=>sandbox.visible=html;window.me={id:'QA-CLEAR',role:'Manager'};window.state={systemNotifications:Array.from({length:105},(_,i)=>({id:'clear-'+i,target:'QA-CLEAR',message:'Message '+i,createdAt:i+1}))};
 assert.equal(n.unread(),105);n.open();assert.match(sandbox.visible,/Message 104/);n.openItem('system-clear-104');assert.equal(n.unread(),104);n.open();assert.doesNotMatch(sandbox.visible,/Message 104</);assert.match(sandbox.visible,/Message 103/);assert.equal(n.all().length,105,'Read history is preserved');
 console.log('PASS opened notification leaves unread list, exact backlog count decreases, history preserved');
+
+assert.match(code,/if\(window\.zukaitSessionPrivacy\?\.locked\)\{serverPartsEvents=null;serverPartsActor='';return\}/,'locked session must clear event cache and skip network hydration');
