@@ -5,9 +5,11 @@ const w=fs.readFileSync('.github/workflows/publish-approved-release.yml','utf8')
 const job=w.slice(w.indexOf('  release:\n'),w.indexOf('\n  accounts-visual-preview:',w.indexOf('  release:\n'))>0?w.indexOf('\n  accounts-visual-preview:',w.indexOf('  release:\n')):undefined);
 const find=(s)=>{const n=job.indexOf(s);assert.ok(n>=0,'Missing protected publisher gate: '+s);return n;};
 const sdk=find('      - name: Install Android SDK packages');
-const manifestRequired=find('require("./release-manifest.json")');
 const pinnedScripts=find('cp scripts/reusable-release-*.cjs "$RUNNER_TEMP/reusable-validator/"');
 const preflight=find('      - name: Validate reusable manifest at protected approval commit');
+const gateEnd=job.indexOf('\n      - name: ',preflight+10);
+const manifestRequired=job.indexOf('require("./release-manifest.json")',preflight);
+assert.ok(manifestRequired>=preflight && manifestRequired<gateEnd,'Protected preflight must read the approval manifest');
 const checkout=find('      - name: Pin both clients to the approved source');
 const apkVerify=find('      - name: Verify independently approved APK using staged approval-commit validator');
 
