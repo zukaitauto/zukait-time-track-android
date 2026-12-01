@@ -98,14 +98,14 @@ const followupJobs={jobs:[
  {no:"JC206",createdAt:"2026-10-01T10:00:00+04:00",promiseDate:"2026-10-14",delivered:true}
 ]};
 const followupOrder=filters=>receptionDashboardProjection(followupJobs,[],{section:"followup",...filters}).rows.map(row=>row.job_card);
-assert.deepEqual(followupOrder(),["JC201","JC202","JC203","JC204","JC205"]);
-assert.deepEqual(followupOrder({dated_only:true}),["JC201","JC202","JC203"]);
+assert.deepEqual(followupOrder(),["JC204","JC205","JC203","JC201","JC202"]);
+assert.deepEqual(followupOrder({dated_only:true}),["JC203","JC201","JC202"]);
 assert.deepEqual(followupOrder({missing_only:true}),["JC204","JC205"]);
-// Job numbers sort numerically before pagination, irrespective of promise date or creation time.
+// Job lists sort numerically; delivery follow-up uses promise date or creation date, then numeric JC.
 const numericJobs={jobs:[{no:"JC10",createdAt:"2026-12-01",promiseDate:"2026-12-02"},{no:"JC2",createdAt:"2026-12-02",promiseDate:"2026-12-04"},{no:"JC100",createdAt:"2026-12-03"},{no:"JC11",createdAt:"2026-12-04"}]};
 for(const section of ["jobs","followup"]){
  const rows=receptionDashboardProjection(numericJobs,[],{section}).rows;
- assert.deepEqual(rows.map(x=>x.job_card),["JC2","JC10","JC11","JC100"],section+" must sort numerically ascending");
+ assert.deepEqual(rows.map(x=>x.job_card),section==="followup"?["JC10","JC100","JC2","JC11"]:["JC2","JC10","JC11","JC100"],section+" must preserve its business ordering");
 }
 const paginationJobs={jobs:Array.from({length:65},(_,i)=>({no:"JC"+(65-i),createdAt:"2026-12-01",status:"Open"}))};
 const pg0=receptionDashboardProjection(paginationJobs,[],{section:"jobs",page:0});
