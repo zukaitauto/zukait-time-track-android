@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "candidate": {
+    "versionName": "V433",
+    "versionCode": 396,
+    "sourceCommit": "d0c63d144b7e4af80f31703d672d561ac9a16038",
+    "signedAcceptanceRun": 46683161777,
+    "signedArtifactId": 15506921715,
+    "signedArtifactDigest": "sha256:9b0f3dc0decfe99fa54e83b4bd8dad2ff0fc06a11e8219ce3068b17d73f78226",
+    "workflowRuns": {
+      "build-apk.yml": 46683161788,
+      "accountant-qa.yml": 46688080586,
+      "architecture-v2-android.yml": 46683161874,
+      "stock-live-data-safety.yml": 46683162039,
+      "connection-outage-safety.yml": 46683161786,
+      "mechanical-accounting-contracts.yml": 46683161879,
+      "build-signed-acceptance.yml": 46683161777,
+      "reception-check.yml": 46688454566
+    }
+  },
+  "previous": {
+    "versionName": "V432",
+    "versionCode": 395,
+    "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
+    "releaseTag": "release-V432-architecture-v2",
+    "apkSha256": "e41e47e3023e950b501d38402fec9ea061f65b37cadf3b4d38e5ac9f1adcecb6"
+  },
+  "approval": {
+    "approvedForStaff": false,
+    "ownerPublicationRequested": false,
+    "releaseHeldByOwner": true,
+    "releaseScope": "standard",
+    "authorizedBy": null,
+    "approvedAt": null,
+    "publishNonce": null,
+    "productionBackendChanges": false,
+    "backendDeploymentRequired": false,
+    "phase2ActivationApproved": false,
+    "manualDeferral": null
+  },
+  "acceptance": {
+    "client_https_restart": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "physical_android": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "physical_safari": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "full_data_preservation": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "fresh_backup_restored": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "pc_site_reconciled": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "production_backend_smoke": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "production_authenticated_acceptance": {
+      "status": "PENDING",
+      "passed": false,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    }
+  }
+}
