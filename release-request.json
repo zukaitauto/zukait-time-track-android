@@ -25,5 +25,11 @@
     "status": "CANDIDATE_VERIFICATION_PENDING",
     "change": "Job Card numeric ascending sorting across dashboards",
     "sourceVersionCommit": "85e7f3e3b6332f774e1c57a554a78dd90abc2b84"
-  }
+  },
+  "approvedAt": null,
+  "signedAcceptanceRun": null,
+  "verificationRun": null,
+  "publishNonce": null,
+  "receptionVerificationRun": null,
+  "accountantVerificationRun": null
 }
