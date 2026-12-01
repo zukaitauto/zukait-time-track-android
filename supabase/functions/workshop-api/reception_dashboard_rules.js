@@ -113,7 +113,7 @@ export function receptionDashboardProjection(data,receptions,opts={},now=Date.no
  "not-repaired":checklists.filter(r=>r.repair_status==="NOT_REPAIRED"),
  "vwc-checklists":vwcChecklists,"vwc-jobs":vwcJobs.sort(sortJobs),
  ready:ready.sort(sortJobs),delivered:delivered.sort(sortJobs),
- followup:followup.sort((a,b)=>String(a.promise_date||a.created_at||"9999").slice(0,10).localeCompare(String(b.promise_date||b.created_at||"9999").slice(0,10))||sortJobs(a,b))};
+ followup:followup.sort((a,b)=>(a.promise_date||(a.created_at?omanDate(a.created_at):"")||"9999").localeCompare(b.promise_date||(b.created_at?omanDate(b.created_at):"")||"9999")||sortJobs(a,b))};
  const counts=Object.fromEntries(Object.entries(lists).map(([k,v])=>[k,v.length]));
  counts.vwc=counts["vwc-checklists"]+counts["vwc-jobs"];
  counts.no_promise_date=followup.filter(r=>!r.promise_date).length;
