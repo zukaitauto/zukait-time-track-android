@@ -172,7 +172,8 @@ function openItem(id){
 async function refresh(){
  // Never compete with authentication on the login screen. Server notification
  // hydration starts only after secure_auth has established the logged-in user.
- const u=meNow();if(!u||!u.id||window.zukaitSessionPrivacy?.locked){serverPartsEvents=null;serverPartsActor='';return}
+ const u=meNow();if(!u||!u.id){serverPartsEvents=null;serverPartsActor='';return}
+ if(window.zukaitSessionPrivacy?.locked){serverPartsEvents=null;serverPartsActor='';return}
  const actor=readKey();
  if(refreshInFlight)return;
  // Hidden screens do not consume complete report history. Resume refreshes immediately.
