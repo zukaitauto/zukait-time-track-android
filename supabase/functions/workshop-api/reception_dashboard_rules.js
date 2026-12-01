@@ -19,7 +19,8 @@ function omanDate(value) {
 const serial=(a,b)=>String(b).localeCompare(String(a),"en",{numeric:true});
 const sortRc=(a,b)=>(Number(b.sequence_no||0)-Number(a.sequence_no||0))||serial(a.rc_no,b.rc_no);
 const createdTime=value=>{if(value==null||value==='')return 0;const n=typeof value==='number'?value:/^\d+$/.test(String(value))?Number(value):Date.parse(value);return Number.isFinite(n)?n:0};
-// Numeric JC order is stable across refreshes and applied before pagination.\nconst sortJobs=(a,b)=>String(a.job_card||"").localeCompare(String(b.job_card||""),"en",{numeric:true})||createdTime(a.created_at)-createdTime(b.created_at)||String(a.job_id||"").localeCompare(String(b.job_id||""),"en",{numeric:true});
+// Numeric JC order is stable across refreshes and applied before pagination.
+const sortJobs=(a,b)=>String(a.job_card||"").localeCompare(String(b.job_card||""),"en",{numeric:true})||createdTime(a.created_at)-createdTime(b.created_at)||String(a.job_id||"").localeCompare(String(b.job_id||""),"en",{numeric:true});
 function safeRc(r,company) {
  const d=r?.details||{};
  return {rc_no:text(r.rc_no),sequence_no:Number(r.sequence_no||0),
