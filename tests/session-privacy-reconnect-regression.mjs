@@ -36,10 +36,11 @@ function harness({online=true}={}){
     constructor(){this.signal={addEventListener(){},removeEventListener(){}}}
     abort(){}
   }
-  let status=200,requests=0,retryTimers=0;
+  let status=200,requests=0,retryTimers=0,reloads=0;
+  const listeners=new Map();
   const window={
     me:user,
-    addEventListener(){},
+    addEventListener(type,handler){listeners.set(type,handler);},
     fetch:async()=>({
       status,
       json:async()=>{
@@ -56,10 +57,10 @@ function harness({online=true}={}){
     setTimeout(){return ++retryTimers},
     clearTimeout(){},
     AbortController:FakeAbortController,
-    location:{reload(){},replace(){}},
+    location:{reload(){reloads++;},replace(){}},
     console,
   });
-  return {window,root,elements,setStatus(value){status=value},requests:()=>requests,retryTimers:()=>retryTimers};
+  return {window,root,elements,setStatus(value){status=value},requests:()=>requests,retryTimers:()=>retryTimers,reloads:()=>reloads,storageEvent(event){listeners.get('storage')?.(event);}};
 }
 
 {
@@ -92,5 +93,31 @@ function harness({online=true}={}){
   const h=harness({online:false});
   assert.equal(await h.window.zukaitSessionPrivacy.reconnect(true),false);
   assert.match(h.elements.get('sessionPrivacyMessage').textContent,/no internet/i);
+}
+{
+  const h=harness();
+  h.window.zukaitSessionPrivacy.unlock();
+  const session={token:'qa-test-token',user:{id:'MGR001',role:'Manager'}};
+  h.storageEvent({key:'zukait_secure_session_v42',oldValue:JSON.stringify({...session,savedAt:1}),newValue:JSON.stringify({...session,savedAt:2})});
+  assert.equal(h.reloads(),0,'same verified browser identity must not reload');
+  assert.equal(h.root.locked,false);
+}
+for(const change of [
+  {token:'replacement-token',user:{id:'MGR001',role:'Manager'}},
+  {token:'qa-test-token',user:{id:'MGR002',role:'Manager'}},
+  {token:'qa-test-token',user:{id:'MGR001',role:'Supervisor'}},
+  {user:{id:'MGR001',role:'Manager'}},
+  null
+]){
+  const h=harness();h.window.zukaitSessionPrivacy.unlock();
+  h.storageEvent({key:'zukait_secure_session_v42',oldValue:JSON.stringify({token:'qa-test-token',user:{id:'MGR001',role:'Manager'}}),newValue:change===null?null:JSON.stringify(change)});
+  assert.equal(h.reloads(),1,'changed or unavailable token/identity must reload');
+  assert.equal(h.root.locked,true,'changed identity must lock');
+}
+{
+  const h=harness();h.window.zukaitSessionPrivacy.unlock();
+  h.storageEvent({key:null,oldValue:null,newValue:null});
+  assert.equal(h.reloads(),1,'storage clearing must invalidate identity');
+  assert.equal(h.root.locked,true);
 }
 console.log('session privacy reconnect regression: PASS');
