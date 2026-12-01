@@ -13,23 +13,25 @@
   "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "V433 numeric Job Card sorting candidate. Source and Android version synchronized for CI; signed APK and exact-source acceptance pending. No publication approval until verified.",
+  "reason": "V433 numeric Job Card sorting: eight exact-source CI workflows passed and signed acceptance artifact recorded. Owner publication requested; manual acceptance and protected publisher approval remain pending. Not approved for staff.",
   "previousPublishedRelease": {
     "versionName": "V432",
     "versionCode": 395,
     "releaseTag": "release-V432-architecture-v2",
     "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a"
   },
-  "sourceCommit": "85e7f3e3b6332f774e1c57a554a78dd90abc2b84",
+  "sourceCommit": "d0c63d144b7e4af80f31703d672d561ac9a16038",
   "releasePreparation": {
-    "status": "CANDIDATE_VERIFICATION_PENDING",
+    "status": "AUTOMATED_EVIDENCE_VERIFIED_MANUAL_ACCEPTANCE_PENDING",
     "change": "Job Card numeric ascending sorting across dashboards",
-    "sourceVersionCommit": "85e7f3e3b6332f774e1c57a554a78dd90abc2b84"
+    "sourceVersionCommit": "d0c63d144b7e4af80f31703d672d561ac9a16038",
+    "signedArtifactId": 15506921715,
+    "manifest": "release-manifest.json"
   },
   "approvedAt": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null,
+  "signedAcceptanceRun": 46683161777,
+  "verificationRun": 46683161874,
   "publishNonce": null,
-  "receptionVerificationRun": null,
-  "accountantVerificationRun": null
+  "receptionVerificationRun": 46688454566,
+  "accountantVerificationRun": 46688080586
 }
