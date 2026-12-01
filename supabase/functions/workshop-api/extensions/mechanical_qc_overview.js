@@ -32,5 +32,6 @@ export async function mechanicalQcOverview(context,at=Date.now()){
    actor.id==='SUP002'?row.canPaint:actor.id==='SUP001'?(row.workComplete&&row.finalRequired&&(!row.painting||!row.final)):false;
   if(actor.role!=='Mechanical Supervisor'||row.mechanical)rows.push(row);
  }
+ rows.sort((a,b)=>String(a.jobCard||'').localeCompare(String(b.jobCard||''),'en',{numeric:true}));
  return {ok:true,actorId:actor.id,actorRole:actor.role,recordsRevision:records.revision,workshopRevision:snapshot.revision,capturedAt:at,rows,counts:{qc:rows.filter(r=>r.qcVisible).length,ready:rows.filter(r=>r.deliveryReady).length,review:rows.filter(r=>r.reviewRequired).length}};
 }

@@ -13,6 +13,14 @@ const before=JSON.stringify(state);let html='',fullPageCount=0;const ctx={state,
 ctx.window=ctx;ctx.zukaitJobCardMaster={costs:()=>({paint:15,materials:3})};ctx.zukaitReception={call:async()=>({record:{details:{customer:'Customer Name',contact:'72440918'}}})};ctx.zukaitV2={sparePartsMain:{reportRows:()=>[{jobCard:'NEW',name:'Bumper',qty:1,status:'ORDERED'},{jobCard:'NEW',name:'Fitted Part',qty:1,status:'FITTED'}]}};
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/manager_work_in_progress.js','utf8'),ctx);
 assert.equal(ctx.zukaitManagerWip.count(),4);assert.deepEqual(Array.from(ctx.zukaitManagerWip.rows(),j=>j.no),['OLD','NEW','UNASSIGNED','DONE']);
+
+// Numeric Job Card IDs must sort before pagination even when their creation dates differ.
+const numericState={jobs:[
+ {no:'JC100',createdAt:1},{no:'JC2',createdAt:3},{no:'JC10',createdAt:2}
+],assign:[],sessions:[]};
+const numericCtx={state:numericState,me:{role:'Manager'},console,Date:FollowupDate,window:null};numericCtx.window=numericCtx;
+vm.runInNewContext(fs.readFileSync('app/src/main/assets/manager_work_in_progress.js','utf8'),numericCtx);
+assert.deepEqual(Array.from(numericCtx.zukaitManagerWip.rows(),j=>j.no),['JC2','JC10','JC100']);
 await ctx.zukaitManagerWip.open();assert.ok(html.indexOf('data-jc="OLD"')<html.indexOf('data-jc="NEW"'));assert.ok(fullPageCount>0,'Manager WIP must use full-page modal class');assert.match(html,/class="mwip mwip-page"/);
 assert.match(html,/<span>No\.<\/span><span>Opened<\/span>/,'The serial-number heading must precede Opened');assert.match(html,/<span>Registration<\/span>/);assert.match(html,/<span>Technicians<\/span>/);assert.match(html,/class="mwip-reg">/);assert.match(html,/class="mwip-assigned">/);
 assert.match(html,/data-jc="OLD"[^>]*><span class="mwip-serial">1<\/span>/,'Oldest Job Card receives serial 1');
