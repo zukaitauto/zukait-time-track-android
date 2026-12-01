@@ -9,7 +9,18 @@ assert.equal(required.length,7);
 // A standard release may complete the real evidence record. Validate its linkage
 // rather than treating the historical incomplete record as a permanent fixture.
 if (!request.approvedForStaff) assert.throws(()=>validate(request,actual),/Staff approval required/);
-else if (request.remainingAcceptanceDeferral) {
+else if (fs.existsSync('release-manifest.json') && JSON.parse(fs.readFileSync('release-manifest.json','utf8')).candidate.versionName===request.versionName) {
+ const manifest=JSON.parse(fs.readFileSync('release-manifest.json','utf8'));
+ const {validateManifest}=createRequire(import.meta.url)('../scripts/reusable-release-manifest.cjs');
+ assert.equal(validateManifest(manifest),manifest);
+ for(const key of ['versionName','versionCode','sourceCommit','signedAcceptanceRun']) assert.equal(request[key],manifest.candidate[key],key);
+ for(const key of ['approvedForStaff','ownerPublicationRequested','releaseHeldByOwner','releaseScope','productionBackendChanges','backendDeploymentRequired','phase2ActivationApproved','publishNonce']) assert.equal(request[key],manifest.approval[key],key);
+ // Structural CI validation only. Protected publisher independently authenticates owner and live evidence.
+ for(const key of Object.keys(manifest.acceptance)){
+  const bad=structuredClone(manifest);bad.acceptance[key].passed=!bad.acceptance[key].passed;
+  assert.throws(()=>validateManifest(bad));
+ }
+} else if (request.remainingAcceptanceDeferral) {
  assert.equal(validate(request,actual),true);
  assert.throws(()=>validate({...request,remainingAcceptanceDeferral:undefined},actual),/client_https_restart/);
  const changed=structuredClone(actual);
