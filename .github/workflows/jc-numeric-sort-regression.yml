@@ -1,0 +1,34 @@
+name: Job Card numeric sorting regression
+on:
+  pull_request:
+    branches: [architecture-v2]
+    paths:
+      - 'app/src/main/assets/manager_work_in_progress.js'
+      - 'app/src/main/assets/workshop_overview.js'
+      - 'app/src/main/assets/supervisor_stable.js'
+      - 'supabase/functions/workshop-api/**'
+      - 'tests/accountant-jc-numeric-sort.mjs'
+      - 'tests/mechanical-qc-overview.mjs'
+      - 'tests/manager-work-in-progress.mjs'
+      - 'tests/reception-dashboard-rules.mjs'
+      - '.github/workflows/jc-numeric-sort-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numeric-sorting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Reception, Manager, Mechanical QC and Accountant sorting
+        run: |
+          node tests/reception-dashboard-rules.mjs
+          node tests/reception-feature8.mjs
+          node tests/insurance-management.mjs
+          node tests/manager-work-in-progress.mjs
+          node tests/mechanical-qc-overview.mjs
+          node tests/accountant-jc-numeric-sort.mjs
