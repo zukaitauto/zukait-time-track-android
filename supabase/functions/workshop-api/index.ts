@@ -1849,20 +1849,25 @@ Deno.serve(async (req: Request) => {
       if(!validated.ok)return reply({ok:false,code:validated.code},409);
       if(validated.duplicate)return reply({ok:true,probe_only:true,saved:false,duplicate:true,audit:validated.audit});
       const session=validated.session, assignment=validated.assignment;
-      if(!session||!assignment||String(session.job)==="ID001"||
-          (validated.closedSessions||[]).length||(state.sessions||[]).some((s:any)=>String(s.id)===String(session.id))) {
+      if(!session||!assignment||(state.sessions||[]).some((s:any)=>String(s.id)===String(session.id))) {
         return reply({ok:false,code:"qa_timer_probe_unsupported_transition"},409);
       }
       const expected=(state.assign||[]).find((a:any)=>String(a.id)===String(assignment.id)&&String(a.emp)===String(user.id));
       if(!expected)return reply({ok:false,code:"employee_time_assignment_not_open"},409);
       const audit=validated.audit;
-      const {data:probe,error:writeError}=await admin.rpc("qa_timer_start_validated_probe",{
+      const {data:probe,error:writeError}=await admin.rpc("qa_timer_start_id001_validated_probe",{
         p_emp:String(user.id),p_job:String(session.job),p_assignment:String(assignment.id),p_session:String(session.id),
-        p_request:String(audit.id),p_expected_assignment:expected,p_client_at:audit.clientAt,p_device_id:audit.deviceId
+        p_request:String(audit.id),p_expected_assignment:expected,
+        p_expected_open_sessions:(state.sessions||[]).filter((s:any)=>String(s.emp)===String(user.id)&&s.end==null&&!s.cancelled),
+        p_expected_idle_assignments:(state.assign||[]).filter((a:any)=>String(a.emp)===String(user.id)&&String(a.job)==="ID001"&&!a.cancelled),
+        p_client_at:audit.clientAt,p_device_id:audit.deviceId
       });
-      if(writeError)throw writeError;
+      if(writeError){
+        if(["stale_assignment","stale_snapshot","stale_waiting_records","assignment_not_open","employee_time_already_active","employee_time_session_id_conflict","request_conflict","waiting_start_in_future"].includes(writeError.message))return reply({ok:false,code:writeError.message},409);
+        throw writeError;
+      }
       if(probe?.rolled_back!==true)return reply({ok:false,code:"qa_timer_probe_invalid_response"},503);
-      return reply({ok:true,probe_only:true,saved:false,rolled_back:true,audit:probe.audit});
+      return reply({ok:true,probe_only:true,saved:false,rolled_back:true,audit:probe.audit,session:probe.session,closed_sessions:probe.closed_sessions,closed_assignments:probe.closed_assignments});
     }
 
     if (action === "employee_time_action") {

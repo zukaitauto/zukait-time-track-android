@@ -1,0 +1,487 @@
+{
+  "step": "6.4",
+  "project_ref": "omqgkqknbdcnotabffek",
+  "run": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd",
+  "mode": "enabled",
+  "started_at": "2026-12-01T12:55:59.519Z",
+  "checks": [
+    {
+      "name": "normal Start",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-normal-request",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-normal",
+          "job": "QA64-JC",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 123,
+          "deviceId": "http-device",
+          "serverAt": 1796129763695,
+          "confirmed": true,
+          "sessionId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-normal-new",
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-normal-a"
+        },
+        "session": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-normal-new",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-normal",
+          "end": null,
+          "job": "QA64-JC",
+          "start": 1796129763695,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-normal-a",
+          "v79Integrity": true,
+          "serverStartedAt": 1796129763695,
+          "serverAuthoritative": true
+        },
+        "closed_sessions": [],
+        "closed_assignments": []
+      }
+    },
+    {
+      "name": "ID001 auto-close Start",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-request",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+          "job": "QA64-JC",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 123,
+          "deviceId": "http-device",
+          "serverAt": 1796129766819,
+          "confirmed": true,
+          "sessionId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-new",
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-a",
+          "autoStoppedSessionIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-idle"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-h"
+          ]
+        },
+        "session": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-new",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+          "end": null,
+          "job": "QA64-JC",
+          "start": 1796129766819,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-a",
+          "v79Integrity": true,
+          "serverStartedAt": 1796129766819,
+          "serverAuthoritative": true
+        },
+        "closed_sessions": [
+          {
+            "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-idle",
+            "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+            "end": 1796129766819,
+            "job": "ID001",
+            "start": 1000,
+            "paused": false,
+            "reason": "parts",
+            "finished": true,
+            "metadata": {
+              "preserve": 3
+            },
+            "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-h",
+            "autoStoppedAt": 1796129766819,
+            "serverFinishedAt": 1796129766819,
+            "serverAuthoritative": true,
+            "autoStoppedForNormalWork": true
+          }
+        ],
+        "closed_assignments": [
+          {
+            "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-h",
+            "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+            "job": "ID001",
+            "reason": "parts",
+            "metadata": {
+              "preserve": 2
+            },
+            "completed": true,
+            "completedAt": 1796129766819,
+            "autoStoppedForNormalWork": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "rollback retry",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-request",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+          "job": "QA64-JC",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 123,
+          "deviceId": "http-device",
+          "serverAt": 1796129767072,
+          "confirmed": true,
+          "sessionId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-new",
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-a",
+          "autoStoppedSessionIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-idle"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-h"
+          ]
+        },
+        "session": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-new",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+          "end": null,
+          "job": "QA64-JC",
+          "start": 1796129767072,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-a",
+          "v79Integrity": true,
+          "serverStartedAt": 1796129767072,
+          "serverAuthoritative": true
+        },
+        "closed_sessions": [
+          {
+            "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-idle",
+            "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+            "end": 1796129767072,
+            "job": "ID001",
+            "start": 1000,
+            "paused": false,
+            "reason": "parts",
+            "finished": true,
+            "metadata": {
+              "preserve": 3
+            },
+            "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-h",
+            "autoStoppedAt": 1796129767072,
+            "serverFinishedAt": 1796129767072,
+            "serverAuthoritative": true,
+            "autoStoppedForNormalWork": true
+          }
+        ],
+        "closed_assignments": [
+          {
+            "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto-h",
+            "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-auto",
+            "job": "ID001",
+            "reason": "parts",
+            "metadata": {
+              "preserve": 2
+            },
+            "completed": true,
+            "completedAt": 1796129767072,
+            "autoStoppedForNormalWork": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "Resume with ID001 auto-close",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-request",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume",
+          "job": "QA64-JC",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 123,
+          "deviceId": "http-device",
+          "serverAt": 1796129767333,
+          "confirmed": true,
+          "sessionId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-new",
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-a",
+          "autoStoppedSessionIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-idle"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-h"
+          ]
+        },
+        "session": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-new",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume",
+          "end": null,
+          "job": "QA64-JC",
+          "start": 1796129767333,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-a",
+          "v79Integrity": true,
+          "serverStartedAt": 1796129767333,
+          "serverAuthoritative": true
+        },
+        "closed_sessions": [
+          {
+            "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-idle",
+            "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume",
+            "end": 1796129767333,
+            "job": "ID001",
+            "start": 1000,
+            "paused": false,
+            "reason": "parts",
+            "finished": true,
+            "metadata": {
+              "preserve": 3
+            },
+            "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-h",
+            "autoStoppedAt": 1796129767333,
+            "serverFinishedAt": 1796129767333,
+            "serverAuthoritative": true,
+            "autoStoppedForNormalWork": true
+          }
+        ],
+        "closed_assignments": [
+          {
+            "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume-h",
+            "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-resume",
+            "job": "ID001",
+            "reason": "parts",
+            "metadata": {
+              "preserve": 2
+            },
+            "completed": true,
+            "completedAt": 1796129767333,
+            "autoStoppedForNormalWork": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "preserve ID001 Start",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-idstart-request",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-idstart",
+          "job": "ID001",
+          "type": "START",
+          "status": "ID001",
+          "clientAt": 123,
+          "deviceId": "http-device",
+          "serverAt": 1796129767565,
+          "confirmed": true,
+          "sessionId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-idstart-new",
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-idstart-a"
+        },
+        "session": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-idstart-new",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-idstart",
+          "end": null,
+          "job": "ID001",
+          "start": 1796129767565,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "idealCard": true,
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-idstart-a",
+          "v79Integrity": true,
+          "serverStartedAt": 1796129767565,
+          "idealSafeVersion": 1,
+          "serverAuthoritative": true
+        },
+        "closed_sessions": [],
+        "closed_assignments": []
+      }
+    },
+    {
+      "name": "invalid assignment does not close waiting",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_assignment_not_open"
+      }
+    },
+    {
+      "name": "other employee assignment rejected",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_assignment_not_open"
+      }
+    },
+    {
+      "name": "invalid target job rejected",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_assignment_not_open"
+      }
+    },
+    {
+      "name": "conflicting productive session rejected",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "qa_timer_probe_unsupported_transition"
+      }
+    },
+    {
+      "name": "conflicting session identity rejected",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_session_id_conflict"
+      }
+    },
+    {
+      "name": "duplicate receipt preserves closure metadata",
+      "status": 200,
+      "response": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "duplicate": true,
+        "audit": {
+          "id": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-duplicate-request",
+          "emp": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-duplicate",
+          "job": "QA64-JC",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 123,
+          "deviceId": "original-device",
+          "serverAt": 2000,
+          "confirmed": true,
+          "sessionId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-duplicate-new",
+          "assignmentId": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-duplicate-a",
+          "autoStoppedSessionIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-duplicate-idle"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd-duplicate-h"
+          ]
+        }
+      }
+    },
+    {
+      "name": "conflicting duplicate job",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_action_id_conflict"
+      }
+    },
+    {
+      "name": "conflicting duplicate assignment",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_action_id_conflict"
+      }
+    },
+    {
+      "name": "duplicate request owned by another employee",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_action_id_conflict"
+      }
+    },
+    {
+      "name": "non-employee role",
+      "status": 403,
+      "response": {
+        "ok": false,
+        "code": "employee_time_forbidden"
+      }
+    },
+    {
+      "name": "missing session",
+      "status": 401,
+      "response": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "invalid session",
+      "status": 401,
+      "response": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "revoked session",
+      "status": 401,
+      "response": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "inactive employee",
+      "status": 401,
+      "response": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "password change required",
+      "status": 401,
+      "response": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "invalid API key",
+      "status": 401,
+      "response": {
+        "ok": false,
+        "code": "bad_api_key"
+      }
+    },
+    {
+      "name": "unsupported PAUSE",
+      "status": 409,
+      "response": {
+        "ok": false,
+        "code": "employee_time_action_invalid"
+      }
+    },
+    {
+      "name": "persistent timer route unavailable",
+      "status": 400,
+      "response": {
+        "ok": false,
+        "code": "unknown_action"
+      }
+    }
+  ],
+  "result": "PASS",
+  "finished_at": "2026-12-01T12:56:09.255Z"
+}

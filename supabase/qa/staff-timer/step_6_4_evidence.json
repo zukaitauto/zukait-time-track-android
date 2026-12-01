@@ -1,0 +1,105 @@
+{
+  "step": "6.4",
+  "result": "PASS",
+  "project_ref": "omqgkqknbdcnotabffek",
+  "baseline_before": {
+    "audits": 23,
+    "history": 862,
+    "revision": 867,
+    "sessions": 22,
+    "audit_hash": "ab53d146cdebb5966683ba0f2f2362fc",
+    "state_hash": "fcd618df8f58ca86c7b2cd76d66f9d9b",
+    "assignments": 18,
+    "reader_hash": "39f45cdb513713af491491c1b6afa277",
+    "history_hash": "9d08092c2a48b842b7df2c1b9429873b",
+    "session_hash": "bec861585095651a3d72da065c20f0c7",
+    "assignment_hash": "76c434152fe9f3e3fa999f5b62d74372"
+  },
+  "baseline_after": {
+    "audits": 23,
+    "history": 862,
+    "revision": 867,
+    "sessions": 22,
+    "audit_hash": "ab53d146cdebb5966683ba0f2f2362fc",
+    "state_hash": "fcd618df8f58ca86c7b2cd76d66f9d9b",
+    "assignments": 18,
+    "reader_hash": "39f45cdb513713af491491c1b6afa277",
+    "history_hash": "9d08092c2a48b842b7df2c1b9429873b",
+    "session_hash": "bec861585095651a3d72da065c20f0c7",
+    "assignment_hash": "76c434152fe9f3e3fa999f5b62d74372"
+  },
+  "hashes_match": true,
+  "database_regression": [
+    {
+      "result": "PASS: 17 Step 6.4 database scenarios, all fixtures rolled back"
+    }
+  ],
+  "legacy_regression": [
+    {
+      "result": "qa_probe_resume_prerequisite_audit_stale_assignment_rollback_passed"
+    }
+  ],
+  "http_fixture_readback": [
+    {
+      "fixture_readback": {
+        "new_sessions": 0,
+        "seeded_audits": 1,
+        "waiting_still_open": 3,
+        "persisted_http_audits": 0,
+        "seeded_closed_waiting": 1,
+        "waiting_assignments_unmodified": 3
+      }
+    }
+  ],
+  "final_checks": [
+    {
+      "final_checks": {
+        "fixture_staff": 0,
+        "probe_service": true,
+        "writer_public": false,
+        "fixture_audits": 0,
+        "fixture_timers": 0,
+        "fixture_sessions": 0,
+        "fixture_assignments": 0,
+        "probe_authenticated": false
+      }
+    }
+  ],
+  "functions": [
+    {
+      "id": "56f135d2-ac48-4b21-a2e7-1eecedf1bd86",
+      "slug": "workshop-api",
+      "name": "workshop-api",
+      "status": "ACTIVE",
+      "version": 60,
+      "created_at": 1791576276313,
+      "updated_at": 1796054103328,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_56f135d2-ac48-4b21-a2e7-1eecedf1bd86_56/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_56f135d2-ac48-4b21-a2e7-1eecedf1bd86_56/source/deno.json",
+      "ezbr_sha256": "877335c2a8e31c2bc266c1be517818fe81beab87769889f0a857a344097a5e41"
+    },
+    {
+      "id": "0b273357-26b1-4d05-ac55-ba7eaf3fdb1c",
+      "slug": "workshop-api-atomic-start-qa",
+      "name": "workshop-api-atomic-start-qa",
+      "status": "ACTIVE",
+      "version": 6,
+      "created_at": 1796128635289,
+      "updated_at": 1796129613417,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_0b273357-26b1-4d05-ac55-ba7eaf3fdb1c_4/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_0b273357-26b1-4d05-ac55-ba7eaf3fdb1c_4/source/deno.json",
+      "ezbr_sha256": "595eecd57c50637fb7fc0059cb9b78a2fbacc0e05efa969c9ac5643ab8fa94be"
+    }
+  ],
+  "flag": {
+    "name": "ZUKAIT_QA_ATOMIC_START_PROBE_ENABLED",
+    "initial": false,
+    "final": false,
+    "final_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+  },
+  "verified_at": "2026-12-01T13:06:19.560Z"
+}

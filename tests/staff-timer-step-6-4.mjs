@@ -1,0 +1,35 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import {stripTypeScriptTypes} from 'node:module';
+import {webcrypto} from 'node:crypto';
+const api=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8');
+const probe=fs.readFileSync('supabase/qa/staff-timer/workshop-api-atomic-start-qa/index.ts','utf8');
+// Execute the real validation function, not a second implementation.
+const start=api.indexOf('function employeeTimeTransition('), end=api.indexOf('\n// ID001_ASSIGNMENT_RULE_BEGIN',start);
+const source=api.slice(start,end);
+assert.ok(probe.includes(source.trim()),'isolated probe must reuse exact transition rules');
+const c={crypto:webcrypto,cloneValue:structuredClone};vm.createContext(c);
+vm.runInContext(stripTypeScriptTypes(source),c);
+const user={id:'E',role:'Employee'},now=5000;
+const a={id:'A',emp:'E',job:'JC',rework:true,completed:false};
+const h={id:'H',emp:'E',job:'ID001',completed:false,reason:'waiting',extra:{keep:1}};
+const idle={id:'S',emp:'E',job:'ID001',assignmentId:'H',start:1000,end:null,reason:'parts',extra:{keep:2}};
+const body={event_type:'START',job:'JC',assignment_id:'A',new_session_id:'N',action_id:'R',client_time:99,device_id:'phone'};
+function run(state={},b={},u=user){return c.employeeTimeTransition({assign:[a,h],sessions:[idle],...state},u,{...body,...b},now);}
+let r=run();assert.equal(r.ok,true);assert.equal(r.session.start,now);assert.equal(r.closedSessions[0].end,now);assert.equal(r.audit.serverAt,now);assert.equal(r.closedAssignments[0].completedAt,now);
+assert.deepEqual(JSON.parse(JSON.stringify(r.audit.autoStoppedSessionIds)),['S']);assert.deepEqual(JSON.parse(JSON.stringify(r.audit.autoStoppedAssignmentIds)),['H']);
+assert.equal(r.closedSessions[0].start,1000);assert.equal(r.closedSessions[0].reason,'parts');assert.equal(r.closedSessions[0].extra.keep,2);assert.equal(r.closedAssignments[0].extra.keep,1);assert.equal(r.session.rework,true);
+assert.equal(idle.end,null,'input is immutable');assert.equal(h.completed,false);
+assert.equal(run({}, {assignment_id:'missing'}).ok,false);
+assert.equal(run({}, {},{id:'other',role:'Employee'}).ok,false);
+assert.equal(run({}, {},{id:'E',role:'Manager'}).ok,false);
+assert.equal(run({sessions:[idle,{id:'conflict',emp:'E',job:'JC2',start:1000,end:null}]}).ok,false);
+assert.equal(run({}, {new_session_id:'S'}).ok,false);
+assert.equal(run({assign:[{...a,completed:true},h]}).ok,false);
+assert.equal(run({sessions:[{...idle,end:2000,paused:true}]}).session.start,now,'Resume creates new period');
+assert.equal(run({sessions:[]},{assignment_id:'H',job:'ID001'}).session.idealCard,true);
+assert.equal(run({sessions:[]},{assignment_id:'H',job:'ID001'}).status,'ID001');
+assert.equal(c.employeeTimeTransition(r.data,user,body,9999).duplicate,true);
+assert.equal(c.employeeTimeTransition(r.data,user,{...body,job:'OTHER'},9999).ok,false);
+console.log('PASS Step 6.4: real transition ID001 closing, shared timestamp, waiting metadata, ownership, invalid/conflicting targets, Resume, ID001 Start and retry rules');

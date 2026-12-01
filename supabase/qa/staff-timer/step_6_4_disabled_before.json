@@ -1,0 +1,19 @@
+{
+  "step": "6.4",
+  "project_ref": "omqgkqknbdcnotabffek",
+  "run": "qa64-7e67bf61-3d70-487e-95d7-62ac3fc41ddd",
+  "mode": "disabled",
+  "started_at": "2026-12-01T12:55:42.062Z",
+  "checks": [
+    {
+      "name": "probe flag disabled",
+      "status": 404,
+      "response": {
+        "ok": false,
+        "code": "qa_timer_probe_disabled"
+      }
+    }
+  ],
+  "result": "PASS",
+  "finished_at": "2026-12-01T12:55:46.411Z"
+}
