@@ -1,0 +1,10 @@
+name: Consumables Stock live-data release safety
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  branch-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Select architecture-v2 to run the actual Stock verification.'; exit 1
