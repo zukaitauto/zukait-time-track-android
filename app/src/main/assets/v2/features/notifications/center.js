@@ -172,7 +172,8 @@ function openItem(id){
 async function refresh(){
  // Never compete with authentication on the login screen. Server notification
  // hydration starts only after secure_auth has established the logged-in user.
- const u=meNow();if(!u||!u.id){inject();updateBadges();return}
+ const u=meNow();if(!u||!u.id||window.zukaitSessionPrivacy?.locked){serverPartsEvents=null;serverPartsActor='';return}
+ const actor=readKey();
  if(refreshInFlight)return;
  // Hidden screens do not consume complete report history. Resume refreshes immediately.
  if(document.visibilityState==='hidden')return;
@@ -194,8 +195,9 @@ async function refresh(){
    }
   }
  }catch(_){}finally{refreshInFlight=false}
- inject();updateBadges();
+ if(readKey()!==actor||window.zukaitSessionPrivacy?.locked)return;
  await syncReceipts();
+ if(readKey()===actor&&!window.zukaitSessionPrivacy?.locked){inject();updateBadges();}
 }
 window.zukaitNotificationCenter={isSystemRead:id=>{const key='system-'+id;return readIds().has(key)||effectiveRemoteIds().has(key)},ackSystem:id=>markRead('system-'+id),open:openCenter,markAllRead,openPart,openItem,openPaintRecord,paintNotifications,refresh,all,unread,inject,eventPartsNotifications,normalizeServerEvent,loadServerPartEvents};
 document.addEventListener('DOMContentLoaded',()=>{inject();refresh()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){receiptsLastFetch=0;refresh()}});window.addEventListener('online',refresh);window.addEventListener('focus',()=>{receiptsLastFetch=0;refresh()});setTimeout(()=>{inject();refresh()},700);setInterval(refresh,POLL_MS);
