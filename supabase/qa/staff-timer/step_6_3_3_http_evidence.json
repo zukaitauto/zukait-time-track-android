@@ -1,0 +1,333 @@
+{
+  "step": "6.3.3",
+  "result": "PASS",
+  "verified_at": "2026-12-01T12:45:56.881Z",
+  "project_ref": "omqgkqknbdcnotabffek",
+  "repository": "zukaitauto/zukait-time-track-android",
+  "branch": "optimisation/staff-timer-row-level-20261201",
+  "source_commit": "d8a2f735d995ab1244db3b321ff5b084eb54cb45",
+  "function": {
+    "name": "workshop-api-atomic-start-qa",
+    "verify_jwt": false,
+    "authentication": "Exact project publishable-key allowlist and existing opaque staff session validation; gateway JWT verification disabled because the handler authenticates these custom staff sessions.",
+    "version_at_deployment": 1,
+    "final_version": 3
+  },
+  "flag": {
+    "name": "ZUKAIT_QA_ATOMIC_START_PROBE_ENABLED",
+    "initial": "absent (default off)",
+    "during_tests": "true",
+    "final": "false",
+    "final_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+    "version_effect": "Supabase advanced function metadata versions when project secrets changed: existing workshop-api 56→58, probe 1→3. Source checksums and source updated_at stayed unchanged."
+  },
+  "fixture_run": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff",
+  "fixture_method": "Six synthetic staff identities with random, unshared opaque session tokens. Two private assignments, one paused session, and one prior audit fixture. No existing staff credentials or shared workshop state were changed. All test identities revoked and removed afterward.",
+  "limitations": [
+    "Resume is START against an assignment with a paused prior session, matching the existing API contract.",
+    "Duplicate HTTP acceptance uses a synthetic prior audit. Successful rollback probes intentionally leave no audit, so replay of a rolled-back request executes another rollback probe.",
+    "This completes rollback-probe acceptance only; persistent or mixed read/write workflows remain disabled."
+  ],
+  "tests": [
+    {
+      "name": "default_off_authenticated",
+      "status": 404,
+      "body": {
+        "ok": false,
+        "code": "qa_timer_probe_disabled"
+      }
+    },
+    {
+      "name": "missing_session",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "bad_api_key",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "bad_api_key"
+      }
+    },
+    {
+      "name": "start",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-http-start",
+          "emp": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start",
+          "job": "QA633-start",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 12345,
+          "deviceId": "qa633-device",
+          "serverAt": 1796128711347,
+          "confirmed": true,
+          "sessionId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-http-start-session",
+          "assignmentId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start-a"
+        }
+      }
+    },
+    {
+      "name": "resume",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-http-resume",
+          "emp": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-resume",
+          "job": "QA633-resume",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 12345,
+          "deviceId": "qa633-device",
+          "serverAt": 1796128711689,
+          "confirmed": true,
+          "sessionId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-http-resume-session",
+          "assignmentId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-resume-a"
+        }
+      }
+    },
+    {
+      "name": "invalid_assignment",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_assignment_not_open"
+      }
+    },
+    {
+      "name": "other_employee_assignment",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_assignment_not_open"
+      }
+    },
+    {
+      "name": "role_forbidden",
+      "status": 403,
+      "body": {
+        "ok": false,
+        "code": "employee_time_forbidden"
+      }
+    },
+    {
+      "name": "inactive_session",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "mustchange_session",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "revoked_session",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "invalid_session",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "name": "unsupported_event",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_action_invalid"
+      }
+    },
+    {
+      "name": "persistent_action_unavailable",
+      "status": 400,
+      "body": {
+        "ok": false,
+        "code": "unknown_action"
+      }
+    },
+    {
+      "name": "duplicate_prior_request",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "duplicate": true,
+        "audit": {
+          "id": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-duplicate",
+          "emp": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start",
+          "job": "QA633-start",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 12345,
+          "deviceId": "qa633-device",
+          "serverAt": 12346,
+          "confirmed": true,
+          "sessionId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-duplicate-session",
+          "assignmentId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start-a"
+        }
+      }
+    },
+    {
+      "name": "duplicate_replay",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "duplicate": true,
+        "audit": {
+          "id": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-duplicate",
+          "emp": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start",
+          "job": "QA633-start",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 12345,
+          "deviceId": "qa633-device",
+          "serverAt": 12346,
+          "confirmed": true,
+          "sessionId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-duplicate-session",
+          "assignmentId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start-a"
+        }
+      }
+    },
+    {
+      "name": "duplicate_payload_conflict",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_action_id_conflict"
+      }
+    },
+    {
+      "name": "duplicate_other_employee",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_action_id_conflict"
+      }
+    },
+    {
+      "name": "rollback_replay",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "probe_only": true,
+        "saved": false,
+        "rolled_back": true,
+        "audit": {
+          "id": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-http-start",
+          "emp": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start",
+          "job": "QA633-start",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 12345,
+          "deviceId": "qa633-device",
+          "serverAt": 1796128734846,
+          "confirmed": true,
+          "sessionId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-http-start-session",
+          "assignmentId": "qa633-fa20cfb2-3be2-42b5-8a9d-79aebb533cff-start-a"
+        }
+      }
+    },
+    {
+      "name": "disabled_after_tests",
+      "status": 404,
+      "body": {
+        "ok": false,
+        "code": "qa_timer_probe_disabled"
+      }
+    }
+  ],
+  "assertions": "All 20 HTTP expectations checked; Start/Resume audit metadata checked; persisted test sessions and audits both zero; paused prerequisite preserved.",
+  "rollback_readback": {
+    "persisted_test_sessions": 0,
+    "persisted_test_audits": 0,
+    "prior_session_still_paused": true
+  },
+  "verification": {
+    "baseline": {
+      "revision": 867,
+      "shared_hash": "39f45cdb513713af491491c1b6afa277",
+      "assignment_hash": "76c434152fe9f3e3fa999f5b62d74372",
+      "session_hash": "bec861585095651a3d72da065c20f0c7",
+      "audit_hash": "ab53d146cdebb5966683ba0f2f2362fc",
+      "history_count": 862
+    },
+    "final": {
+      "revision": 867,
+      "shared_hash": "39f45cdb513713af491491c1b6afa277",
+      "assignment_hash": "76c434152fe9f3e3fa999f5b62d74372",
+      "session_hash": "bec861585095651a3d72da065c20f0c7",
+      "audit_hash": "ab53d146cdebb5966683ba0f2f2362fc",
+      "history_count": 862
+    },
+    "counts": {
+      "assignments": 18,
+      "sessions": 22,
+      "audit": 23,
+      "state_hash": "39f45cdb513713af491491c1b6afa277",
+      "fixture_accounts": 0,
+      "fixture_sessions": 0
+    }
+  },
+  "production": "No tools targeted production; no production reads, writes, deployments or settings changes.",
+  "existing_qa_api": "Source deployment checksum and updated_at unchanged; metadata version 56 to 58 after the two project secret updates. No workshop-api source deployment was performed.",
+  "cost_changes": "None: no paid add-ons, compute changes, projects, subscriptions or upgrades requested.",
+  "final_function_metadata": [
+    {
+      "id": "56f135d2-ac48-4b21-a2e7-1eecedf1bd86",
+      "slug": "workshop-api",
+      "name": "workshop-api",
+      "status": "ACTIVE",
+      "version": 58,
+      "created_at": 1791576276313,
+      "updated_at": 1796054103328,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_56f135d2-ac48-4b21-a2e7-1eecedf1bd86_56/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_56f135d2-ac48-4b21-a2e7-1eecedf1bd86_56/source/deno.json",
+      "ezbr_sha256": "877335c2a8e31c2bc266c1be517818fe81beab87769889f0a857a344097a5e41"
+    },
+    {
+      "id": "0b273357-26b1-4d05-ac55-ba7eaf3fdb1c",
+      "slug": "workshop-api-atomic-start-qa",
+      "name": "workshop-api-atomic-start-qa",
+      "status": "ACTIVE",
+      "version": 3,
+      "created_at": 1796128635289,
+      "updated_at": 1796128635289,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_0b273357-26b1-4d05-ac55-ba7eaf3fdb1c_1/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_0b273357-26b1-4d05-ac55-ba7eaf3fdb1c_1/source/deno.json",
+      "ezbr_sha256": "b90abf40dd0630d2c471e488341357e97e3eeffe3e7f3951498d447ece52a70b"
+    }
+  ]
+}

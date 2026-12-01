@@ -1,0 +1,374 @@
+[
+  {
+    "path": "supabase/functions/workshop-api/accountant/accounts_parts_cost.js",
+    "bytes": 4298,
+    "sha256": "53547c42b19406831782b92495ae86184999ac3dd3a15cf97b2f814483807b60",
+    "git_blob_sha": "f2a6a1ab97753a80ca409214298ed9552885c170"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/accounts_reports.js",
+    "bytes": 9799,
+    "sha256": "c49b03334a37864575c003a48d32db7b15349586799562c815c23b6155cd6b16",
+    "git_blob_sha": "6439af06abd9f8035246bc72e8e243be0f37fc2b"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/api.js",
+    "bytes": 18181,
+    "sha256": "e0d05110fc5e90f53cf4a80897925095726b9ab5202befacbbe17c867d7d9794",
+    "git_blob_sha": "aa86b2c7ffbc3d54f9bf035937ac91b4494d87d2"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/context_reader.js",
+    "bytes": 2517,
+    "sha256": "d459e6522320181f4c3ab8a990135d5334f4931f72a2697d840eb923fbbf826a",
+    "git_blob_sha": "b97c4bbbdd13fea6a550b1a163b19626b0a730fd"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/extensions/bill_route.js",
+    "bytes": 3138,
+    "sha256": "729134ab1c7570954c46a7c21277699410ccea505ccbc808c4bfec2d1b0a703f",
+    "git_blob_sha": "a193a350f888130dc9b4be9ca1fe0c0a719a0905"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/finance_rules.js",
+    "bytes": 24893,
+    "sha256": "00e8301ef9ddb6917d281919dd9855113bb6b91ebe3a796e0dfa0b2e8ddd36ce",
+    "git_blob_sha": "75ad01366e04bee8644277e04aa8852dade86756"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/leave_commands.js",
+    "bytes": 8128,
+    "sha256": "7d9d56c020bbd889159232063bd18aa9cec9d22936a15dc62d68310e55737ce3",
+    "git_blob_sha": "bc04b84c7c5053f1da8ec8a93d8b59eedc58cfb6"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/profit_performance.js",
+    "bytes": 6173,
+    "sha256": "bdd72001766a75167db7a6b47c5ccc6d0acf5517482c6ec45a11e6b9d2af99b4",
+    "git_blob_sha": "c366856b128fa9aa6ab566b235482a559e88ae6a"
+  },
+  {
+    "path": "supabase/functions/workshop-api/accountant/spare_projection.js",
+    "bytes": 9619,
+    "sha256": "949857fd2d4f0360ac10ccd91bd7b4dc72b44415071f5e5e123a8e6f66451718",
+    "git_blob_sha": "3f8639175a1d4682b4f611127ff6c3c1d295323e"
+  },
+  {
+    "path": "supabase/functions/workshop-api/database_fetch.js",
+    "bytes": 2251,
+    "sha256": "51074e554f5df700e59430a886e9a32de2f0801a6eda0582f6dbbff08c3765c3",
+    "git_blob_sha": "58abfe5723a24674bf8adc59ef412b3f378b4033"
+  },
+  {
+    "path": "supabase/functions/workshop-api/deno.json",
+    "bytes": 2,
+    "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "git_blob_sha": "9e26dfeeb6e641a33dae4961196235bdb965b21b"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/command_contracts.js",
+    "bytes": 3662,
+    "sha256": "0d95cedfb38e00fb1656df89e1ee2ab1a389545af617345080176f802eb27297",
+    "git_blob_sha": "3e99ae618e79a72c0dca7899df85a6e121f5c7ed"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/consumables_stock_api.js",
+    "bytes": 21759,
+    "sha256": "bb713b2b4ace4fda20502a395731b979ad2439d29408fbaaa697b52dae68f68f",
+    "git_blob_sha": "71712a3877d521897a7bf990fe42142d6d874fbe"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/employee_time_sections.js",
+    "bytes": 669,
+    "sha256": "3a209fb51799d0124b613103d275c081b1b3e34c5fd834e1ed5cb4a9cebd6522",
+    "git_blob_sha": "ae199c2a68541b9f1da5a757b4f08f79c20659c4"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/invoice_price_apply_api.js",
+    "bytes": 5871,
+    "sha256": "8fb7cbe9f4c916ef49dad37d226ba88fd071513a055885b43132184bf848eb7c",
+    "git_blob_sha": "5ef9c6c8a7fdd04d85aaa90a97c03ebf4bf329b8"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/invoice_price_core.js",
+    "bytes": 34309,
+    "sha256": "5a5c5952af082c4f7ed8580f07b1188bea3c8b4be5d94f530dea32373677b764",
+    "git_blob_sha": "4bb3a640df393231e68113287af1f939b0d970c0"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/invoice_price_reconcile_api.js",
+    "bytes": 5999,
+    "sha256": "fa517054e55eb662249135912834772f4cd83da004fdc7f697a08fcc75ddc654",
+    "git_blob_sha": "c25583ffd094866f48d0415278fb5c376e1104a9"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_api.js",
+    "bytes": 4462,
+    "sha256": "c1b6f04bd24b56e0ad5bc71b5b39c02210b5ad73d4be7e9f555b728d532d6c8a",
+    "git_blob_sha": "6ed2950294d4b52cfd7e1be88a321fb560a8b96a"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_delivery_api.js",
+    "bytes": 2811,
+    "sha256": "2aa7368e7d74cea2eae441030bcaa4469fcda399777308cfc8f7f8b0c62470a0",
+    "git_blob_sha": "b47adc134c8e329f001f3c037654ab86022c65f3"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_delivery_plan.js",
+    "bytes": 2783,
+    "sha256": "deecfaeda5d6f4fead02f0e0426e17ba9e75d86069d679842c1ecf44e0f5d32c",
+    "git_blob_sha": "a20cbfcce0652da97ec35ccf7f94ad842fb331c1"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_document.js",
+    "bytes": 4297,
+    "sha256": "d769b55a4b7ef6ea4416a2f994044b2b0dfa2287aaa5fb4431a7bb7f649c60fb",
+    "git_blob_sha": "44c6765fc94a66dd9b38a9d1b8b136dd8acfb9af"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_inspection_api.js",
+    "bytes": 4947,
+    "sha256": "c6c70dc44f817f0519a999876ff59ab4260a5cf5a0eea84e7092eeb8ed51ebc8",
+    "git_blob_sha": "98531c6e6fcfc45f19b98008c9eef6fd6825ed0b"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_inspection_boundary.js",
+    "bytes": 1330,
+    "sha256": "e8ad7d04987a5fb23b6f956784a1be8b75461f2a121299c4a5b12890b22c54f6",
+    "git_blob_sha": "b738458c7b20984f0957d72ef57e5e5ac1f4bde3"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_inspection_contract.js",
+    "bytes": 2505,
+    "sha256": "f0cdf1d041626c3b7e6c9d6a2f8a3aecd82f29c5af4370d58f9f70aa923ab364",
+    "git_blob_sha": "9c0979803677f6e4983748049aa786465609c7fc"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_inspection_read_adapter.js",
+    "bytes": 2287,
+    "sha256": "73653d18c7d0b34fe7ed1cc2f4c8097283ef8c690529b67bcaad3cfc9ee61db8",
+    "git_blob_sha": "bf644fb84f49656ce1dd85d09c72d3a3229fbe8a"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_inspection_save_adapter.js",
+    "bytes": 1965,
+    "sha256": "e63137a056c37944d7ad96edd09285dc7aaa6e1cbf8c8033cf078308cb7eb2ca",
+    "git_blob_sha": "df4fafb0c2912c90d6e322253d762b4ce0766584"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_inspection_session.js",
+    "bytes": 813,
+    "sha256": "0816cf5856c7540cda7d69c11c0e008efd209d616e20210d34710f03a9914a2a",
+    "git_blob_sha": "18a25c8a1c1a59e5f22dad3a9ca3bff85c7eb4f6"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_inspection_storage.js",
+    "bytes": 2266,
+    "sha256": "7b5d1ed0c3e851396cbd4163c078203984503712f6bf05f23a85e77a496a1a86",
+    "git_blob_sha": "3724864db2883335a8aa830efe0d8203b7862381"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_persistence_plan.js",
+    "bytes": 2561,
+    "sha256": "ef218a94f904bcc7ca619778dcd9ba99e2af5dbf1cab1319a53b5c6dd4860cbc",
+    "git_blob_sha": "4395aa99b00ea87b16566452b414eafd95e6b263"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_qc_boundary.js",
+    "bytes": 5336,
+    "sha256": "5614e9bcdc19f65c6cb494bd41bfbdca1064752ae1e9cc9b8793bb82a23348fc",
+    "git_blob_sha": "08fadde83f9c0bd5d3837b01f29549e23b32460b"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_qc_overview.js",
+    "bytes": 5073,
+    "sha256": "0d8a18b35e5fe6033da6c2126bd2504b6abc4d31fcefd996f82d05c779084538",
+    "git_blob_sha": "cefa7738126d16f27707afa0d02fc32170f8094c"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_qc_rules.js",
+    "bytes": 7603,
+    "sha256": "36855b331b871f1c11923f6d0c9f29278bcc3dfeb345a4c3130eef3e00fa8f3e",
+    "git_blob_sha": "1316d81c5083e4033e25d1603c5a485755c2fb9c"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_repeat_rules.js",
+    "bytes": 3779,
+    "sha256": "ec93aa8c6ba355c5418ed9a482b88d1ade9768a1a2a2f9323f852572b7958d20",
+    "git_blob_sha": "d25e810df52d6174661678f951ed71a222a5f8d3"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_report_periods.js",
+    "bytes": 2106,
+    "sha256": "fb10d281f31d77a8515b70b8652eb921caf75c8936c1d6919fc9c4f0206021a6",
+    "git_blob_sha": "3aa514cecd5e533c9f78aaa18e7ace976594cddf"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_report.js",
+    "bytes": 8631,
+    "sha256": "f468f6feecd86576f3bf8af1490fd221b5ed9eb41b4b25beb10220e58ed1dba5",
+    "git_blob_sha": "a6ec9a3cd697e10bad01276d43890b0bea89aecf"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_route.js",
+    "bytes": 23905,
+    "sha256": "1539d6be6124a58c3022b3572902a6b894af4e8bdfbe1db468183690cffb5b35",
+    "git_blob_sha": "a2810a564fc47106981c2144308162cd7595c4fc"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_rules.js",
+    "bytes": 10929,
+    "sha256": "1e03d7eca004e74e00a67f1967fe8b3cfef2946a446c02c5da5d52a37acde5fd",
+    "git_blob_sha": "ecb16160767eb2a791063a5851cb1c3aab74d1f8"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_section_api.js",
+    "bytes": 3696,
+    "sha256": "0abed327275007874b21c4c413bfa18b391f707ba79b4f3b09f8839eaba9fb47",
+    "git_blob_sha": "85658551c5376f5a06c0a5d41ecd27ab8c78e4f7"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_signature_correction.js",
+    "bytes": 2821,
+    "sha256": "61e46164de307d6d5e092d2c724324922ada6c330a83bc8cefcab45b26383f3a",
+    "git_blob_sha": "7110d0f9464ba89b76061e6594222b62284e84d5"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_signature.js",
+    "bytes": 3632,
+    "sha256": "088256fc88ef65fbda2d63d7383c5ba6f9cf7a7e5966ab0284a85a6415e71145",
+    "git_blob_sha": "65a121fe35afc5fe2b49354970f1cc1099694626"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_signed_document.js",
+    "bytes": 2611,
+    "sha256": "14be150c31bb02c5d47750ed9d47fd10a8eef537d54f092ab08f1860fa4ca7ab",
+    "git_blob_sha": "974a9a1dfbd98f17e273f0e9e6bda213b8c0c713"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_time_api.js",
+    "bytes": 5848,
+    "sha256": "e02a9759c9bd50741e7284671e35abb0314b53cc09e27dfdaf6af0b516f19205",
+    "git_blob_sha": "48a40cb117733765d4edc48f76c6880b91f50a84"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_time_rules.js",
+    "bytes": 5927,
+    "sha256": "6bfcaf404e91d9a68eaca92ba17137f0d4de7e8916a6095e9d95b53d05f41d35",
+    "git_blob_sha": "c24eff9024404e9afd0767c16bd8d470af954160"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/mechanical_tracking.js",
+    "bytes": 4520,
+    "sha256": "9810dbb329dd059bbf9ea15a7bf47e1793bc444daed6038c57e76cb00746f895",
+    "git_blob_sha": "a66bf904fd3f46e25fca678feb947b3125516cb0"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/shared_workshop_sections.js",
+    "bytes": 565,
+    "sha256": "9309d548a65488ba19ee7f9f78bc34e5e7cc2009f22a62bda4e2fcbf4f324e93",
+    "git_blob_sha": "aa54463f6594b76bb290879bbb3166e7d1536650"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/stock_master_api.js",
+    "bytes": 8306,
+    "sha256": "df13367724006be6848c25f6c7b8eb82cd42a6c4af873ab5d07f472801ff1953",
+    "git_blob_sha": "c346e32e4e49ab4d1e546fa14c37a6b6970dfaa9"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/vehicle_index_approval_api.js",
+    "bytes": 2564,
+    "sha256": "d9bd39a08884b69c566a9a7bd72aae852d382c841083fcfe19217d7716f28f6a",
+    "git_blob_sha": "a74c973e3191f00c3fb11a7660444efd8f6c11e2"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/vehicle_index_intake_queue_api.js",
+    "bytes": 3400,
+    "sha256": "284565dcceefa02eb0b652082c467757a93029b66c43d79a6a0f35cc4632274e",
+    "git_blob_sha": "d76b5ee5f728ca0195a48d1bee36ed69573b464e"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/vehicle_index_intake.js",
+    "bytes": 3894,
+    "sha256": "0173e64c948438452d57869b73267a9625b45279e13b9f811d708a277ab8b794",
+    "git_blob_sha": "88b7729254d368d53a53447f8f0fae60fc4245ae"
+  },
+  {
+    "path": "supabase/functions/workshop-api/extensions/vehicle_index_read_api.js",
+    "bytes": 1433,
+    "sha256": "d272b570e6c1748afedff0e878ed9a06c1dc926280f4975e1f22738793f2af6b",
+    "git_blob_sha": "9a2197924e46909fcf99576d17e836cbe36c524a"
+  },
+  {
+    "path": "supabase/functions/workshop-api/index.ts",
+    "bytes": 184740,
+    "sha256": "68c39a661144bea326e1adf1bd966b765a46be86517a2622a334393e648bae51",
+    "git_blob_sha": "e64f386f17dcb5d9053f8aaa0ab435ff76d5432c"
+  },
+  {
+    "path": "supabase/functions/workshop-api/insurance_management_rules.js",
+    "bytes": 7690,
+    "sha256": "cd7f8c8f5d1aa413913bb6fd6dcf05a3d47986a467415e7823a9328169b833d0",
+    "git_blob_sha": "951bd153fe7411c66c13ba76d8c929641649b904"
+  },
+  {
+    "path": "supabase/functions/workshop-api/job_edit_rules.js",
+    "bytes": 19107,
+    "sha256": "b5e0f8ae39aada45f7078119a4e6a28a67f4bc09039a2cee519cd17135418e8f",
+    "git_blob_sha": "3991d96001aa741d6213f09447ff3589a6430c46"
+  },
+  {
+    "path": "supabase/functions/workshop-api/job_type_authority.js",
+    "bytes": 1536,
+    "sha256": "5a2c48d0b7642b4053ded9901d5b0872c0f572cb61c4105c33d5a0b80c36d1d6",
+    "git_blob_sha": "f65111fc5b265e40f3cc54d92afca1d0d057ef7b"
+  },
+  {
+    "path": "supabase/functions/workshop-api/paint_order_rules.js",
+    "bytes": 2881,
+    "sha256": "16c129e5d77a3bbd3eb409e728fcbb314120239433ad99791e16c24f6690cd24",
+    "git_blob_sha": "9a9d0c2063bfdcfd47a9c67e9abc44facf7fbc96"
+  },
+  {
+    "path": "supabase/functions/workshop-api/qc_delivery_rules.js",
+    "bytes": 18782,
+    "sha256": "9b85184c3a2a1c632ec4d9599da4742dd321f1fc4831be48c282cb688143e0dd",
+    "git_blob_sha": "d9a179a90019411485bac63ca6324f4cefba8cec"
+  },
+  {
+    "path": "supabase/functions/workshop-api/reception_dashboard_rules.js",
+    "bytes": 13643,
+    "sha256": "121c1f2859405c01f20a4e8b05d2b1795deb4805375866cc732e1638e491ca1c",
+    "git_blob_sha": "7600656bf08dc4557b01ffe1a567e28a485b527c"
+  },
+  {
+    "path": "supabase/functions/workshop-api/receptionist_delivery_rules.js",
+    "bytes": 3061,
+    "sha256": "1dec915521493c8c13dc5d39e17b866c31eb40ed62188d5818519a0f7bb6217a",
+    "git_blob_sha": "ffe6c6697dca22a22b58ae55974f8c0ccde0ec5e"
+  },
+  {
+    "path": "supabase/functions/workshop-api/sublet_rules.js",
+    "bytes": 3251,
+    "sha256": "bac0f002129e5ad2c8adbc50b1c51d59a490838470baf53555d9a16f85f90106",
+    "git_blob_sha": "881f94078ca6c2ff108fb878a609b86946915c86"
+  },
+  {
+    "path": "supabase/functions/workshop-api/time_management_rules.js",
+    "bytes": 25309,
+    "sha256": "0b87a064085933e19cc928b6bce26c3ba740e9b0077cf87abfa75b069b0c659b",
+    "git_blob_sha": "d9c2400ad5972e75475c34cb6e59aa1301e02f0d"
+  },
+  {
+    "path": "supabase/functions/workshop-api/vehicle_movement_rules.js",
+    "bytes": 2470,
+    "sha256": "7ac59b780cf337ce3ed1ad5abe0377e64789db138b94f5cc600230d7f7467fa6",
+    "git_blob_sha": "536098ea078d3554b25bed9c63221e98787d3979"
+  },
+  {
+    "path": "supabase/functions/workshop-api/workshop_job_notes_editor.mjs",
+    "bytes": 2521,
+    "sha256": "4c3847557c8fd0660b0f07235f8a241fa8feab8114ad5c1ca537230c5d091108",
+    "git_blob_sha": "e298994b9aedab029dba2d92fd3705c5d925547b"
+  }
+]
