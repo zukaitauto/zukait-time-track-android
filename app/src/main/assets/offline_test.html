@@ -1218,11 +1218,11 @@ window.openIncentiveList=function(){let{from,to}=bounds(),rows=users.filter(u=>u
     ids.forEach(target=>state.systemNotifications.push({id:uid(),target,message,assignmentId,createdAt:Date.now(),read:false}));
   }
   function notificationHTML(target){
-    const rows=(state.systemNotifications||[]).filter(n=>n.target===target&&!n.read).sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
+    const rows=(state.systemNotifications||[]).filter(n=>n.target===target&&!n.read&&!window.zukaitNotificationCenter?.isSystemRead(n.id)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
     if(!rows.length)return '';
     return '<div class="card" style="border:2px solid #7c3aed"><h3>🔔 System Notifications <span class="request-badge">'+rows.length+'</span></h3>'+rows.map(n=>'<div class="notice"><b>'+escSafe(n.message)+'</b><br><span class="small muted">'+new Date(n.createdAt).toLocaleString()+'</span> <button class="secondary" onclick="v38DismissNotification(\''+n.id+'\')">Dismiss</button></div>').join('')+'</div>';
   }
-  window.v38DismissNotification=function(id){const n=(state.systemNotifications||[]).find(x=>x.id===id);if(n){n.read=true;save();render();}};
+  window.v38DismissNotification=function(id){const n=(state.systemNotifications||[]).find(x=>x.id===id);if(n){window.zukaitNotificationCenter?.ackSystem(id);n.read=true;save();render();}};
 
   function dutyNoticeFinal(){
     if(!me||me.role!=='Employee')return;
@@ -1689,7 +1689,7 @@ window.openIncentiveList=function(){let{from,to}=bounds(),rows=users.filter(u=>u
 
 <script src="v2/features/spare-parts/main_module.js?v=20261129-status-confirmation"></script>
 <script src="v2/features/notifications/rules.js?v=202"></script>
-<script src="v2/features/notifications/center.js?v=20261110-server-receipts"></script>
+<script src="v2/features/notifications/center.js?v=20261201-refresh-receipts"></script>
 <script src="v2/features/reports/service.js?v=20261008-spare-fresh-read"></script>
 <script src="v2/features/leave/rules.js?v=202610062"></script>
 <script src="v2/features/reports/efficiency_engine.js?v=202610062"></script>
