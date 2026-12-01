@@ -1834,6 +1834,37 @@ Deno.serve(async (req: Request) => {
       return reply(response);
     }
 
+    // Isolated QA validation: invoke the real atomic writer inside a rollback
+    // transaction. Never acknowledge a saved timer or mix timer persistence paths.
+    if (action === "qa_employee_time_start_probe") {
+      if (Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") !== "https://omqgkqknbdcnotabffek.supabase.co" ||
+          Deno.env.get("ZUKAIT_QA_ATOMIC_START_PROBE_ENABLED") !== "true") {
+        return reply({ok:false,code:"qa_timer_probe_disabled"},404);
+      }
+      if (String(user.role)!=="Employee") return reply({ok:false,code:"employee_time_forbidden"},403);
+      if (String(body.event_type||"").toUpperCase()!=="START") return reply({ok:false,code:"employee_time_action_invalid"},409);
+      const {data:state,error:readError}=await admin.rpc("qa_timer_read_compatible");
+      if(readError)throw readError;
+      const validated:any=employeeTimeTransition(state,user,body,Date.now());
+      if(!validated.ok)return reply({ok:false,code:validated.code},409);
+      if(validated.duplicate)return reply({ok:true,probe_only:true,saved:false,duplicate:true,audit:validated.audit});
+      const session=validated.session, assignment=validated.assignment;
+      if(!session||!assignment||String(session.job)==="ID001"||
+          (validated.closedSessions||[]).length||(state.sessions||[]).some((s:any)=>String(s.id)===String(session.id))) {
+        return reply({ok:false,code:"qa_timer_probe_unsupported_transition"},409);
+      }
+      const expected=(state.assign||[]).find((a:any)=>String(a.id)===String(assignment.id)&&String(a.emp)===String(user.id));
+      if(!expected)return reply({ok:false,code:"employee_time_assignment_not_open"},409);
+      const audit=validated.audit;
+      const {data:probe,error:writeError}=await admin.rpc("qa_timer_start_validated_probe",{
+        p_emp:String(user.id),p_job:String(session.job),p_assignment:String(assignment.id),p_session:String(session.id),
+        p_request:String(audit.id),p_expected_assignment:expected,p_client_at:audit.clientAt,p_device_id:audit.deviceId
+      });
+      if(writeError)throw writeError;
+      if(probe?.rolled_back!==true)return reply({ok:false,code:"qa_timer_probe_invalid_response"},503);
+      return reply({ok:true,probe_only:true,saved:false,rolled_back:true,audit:probe.audit});
+    }
+
     if (action === "employee_time_action") {
       const projectUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
       const compactTimerProject = projectUrl === "https://pjknotnjkufadqavcmii.supabase.co" ||
