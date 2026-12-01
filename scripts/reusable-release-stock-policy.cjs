@@ -41,6 +41,14 @@ function verifyClientOnly(manifest,verifiedLive,run=git){
  // exact blobs are present in the protected approval commit, not merely in
  // the candidate or an arbitrary workflow input.
  const ordinary=paths.filter(p=>{
+  // Exact reviewed Stock CI blob only; no general workflow exception.
+  if(p==='.github/workflows/stock-live-data-safety.yml'){
+   const expected='96eee3c4926138b25efcb638513d4f9be52af24e';
+   assert.equal(run(['rev-parse',head+':'+p]).trim(),expected,'Reviewed Stock CI drift');
+   assert.match(approvalSha||'',shaPattern,'Protected approval commit required');
+   assert.equal(run(['rev-parse',approvalSha+':'+p]).trim(),expected,'Protected Stock CI drift');
+   return false;
+  }
   if(reviewedPublisherPaths.has(p)){
    assert.match(approvalSha||'',shaPattern,'Protected approval commit required');
    assert.equal(run(['rev-parse',approvalSha+'^{commit}']).trim(),approvalSha);
