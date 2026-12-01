@@ -6,6 +6,7 @@ import {managerProfitReport} from './profit_performance.js';
 import {accountsPerformanceReport,accountsLeaveReport} from './accounts_reports.js';
 import {availablePartsListCost,availableConsumablesCost} from './accounts_parts_cost.js';
 const actions=new Set(['accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_command','accountant_leave_command']);
+export const sortAccountantJobCards=rows=>rows.slice().sort((a,b)=>String(a.job_card||'').localeCompare(String(b.job_card||''),'en',{numeric:true}));
 const reportNames=new Set(['jobs','consumables','paint','parts','leave','cash','lpo','outstanding','monthly','audit','labour','invoices','cash_invoices','manager_profit','accounts_performance','accounts_leave']);
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 export const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
@@ -173,7 +174,7 @@ export async function accountantApi(admin,user,body,secret,now=Date.now(),servic
    records:rows.length,pending_records:amounts.filter(v=>v===null).length};
  }
  // Sort Job Card listings before pagination; retain date order for financial registers.
- if(action==='accountant_jc_search'||action==='accountant_report'&&(!body.report||body.report==='jobs'))rows=rows.slice().sort((a,b)=>String(a.job_card||'').localeCompare(String(b.job_card||''),'en',{numeric:true}));
+ if(action==='accountant_jc_search'||action==='accountant_report'&&(!body.report||body.report==='jobs'))rows=sortAccountantJobCards(rows);
  const offset=body.offset||0,limit=body.limit||100;
  return {status:200,body:{ok:true,rows:rows.slice(offset,offset+limit),total_count:rows.length,next_offset:offset+limit<rows.length?offset+limit:null,summary:enrichedSummary,as_of:report.as_of,notes:report.notes,snapshot_revision:report.snapshot_revision,finance_revision:report.finance_revision}};
 }
