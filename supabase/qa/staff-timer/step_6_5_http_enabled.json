@@ -1,0 +1,271 @@
+{
+  "phase": "enabled",
+  "startedAt": "2026-12-01T13:43:02.841Z",
+  "url": "https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-retry-qa",
+  "checks": [
+    {
+      "label": "simultaneous-device-A",
+      "startedAt": "2026-12-01T13:43:02.843Z",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "synthetic_only": true,
+        "saved": true,
+        "audit": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132584781,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ]
+        }
+      }
+    },
+    {
+      "label": "simultaneous-device-B",
+      "startedAt": "2026-12-01T13:43:02.893Z",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "synthetic_only": true,
+        "saved": true,
+        "audit": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132584781,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ]
+        }
+      }
+    },
+    {
+      "label": "separate-committed-replay",
+      "startedAt": "2026-12-01T13:43:04.034Z",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "synthetic_only": true,
+        "saved": true,
+        "audit": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132584781,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ]
+        }
+      }
+    },
+    {
+      "label": "conflicting-session",
+      "startedAt": "2026-12-01T13:43:04.479Z",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "request_conflict"
+      }
+    },
+    {
+      "label": "cross-employee-request",
+      "startedAt": "2026-12-01T13:43:04.756Z",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_action_id_conflict"
+      }
+    },
+    {
+      "label": "distinct-request-active",
+      "startedAt": "2026-12-01T13:43:04.996Z",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_already_active"
+      }
+    },
+    {
+      "label": "committed-response-body-discarded",
+      "status": 200,
+      "responseBodyDiscarded": true
+    },
+    {
+      "label": "lost-response-replay",
+      "startedAt": "2026-12-01T13:43:05.585Z",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "synthetic_only": true,
+        "saved": true,
+        "audit": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132586346,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0"
+          ]
+        }
+      }
+    },
+    {
+      "label": "failed-future-waiting-start",
+      "startedAt": "2026-12-01T13:43:05.900Z",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "waiting_start_in_future"
+      }
+    },
+    {
+      "label": "manager-rejected",
+      "startedAt": "2026-12-01T13:43:06.190Z",
+      "status": 403,
+      "body": {
+        "ok": false,
+        "code": "employee_time_forbidden"
+      }
+    },
+    {
+      "label": "revoked-session",
+      "startedAt": "2026-12-01T13:43:06.365Z",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "label": "inactive-session",
+      "startedAt": "2026-12-01T13:43:06.490Z",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "label": "mustchange-session",
+      "startedAt": "2026-12-01T13:43:06.630Z",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "label": "missing-session",
+      "startedAt": "2026-12-01T13:43:06.755Z",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "label": "invalid-session",
+      "startedAt": "2026-12-01T13:43:06.818Z",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    },
+    {
+      "label": "outside-reserved-employee",
+      "startedAt": "2026-12-01T13:43:06.936Z",
+      "status": 403,
+      "body": {
+        "ok": false,
+        "code": "qa65_fixture_only"
+      }
+    },
+    {
+      "label": "invalid-api-key",
+      "startedAt": "2026-12-01T13:43:07.173Z",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "bad_api_key"
+      }
+    },
+    {
+      "label": "real-assignment-rejected",
+      "startedAt": "2026-12-01T13:43:07.236Z",
+      "status": 403,
+      "body": {
+        "ok": false,
+        "code": "qa65_fixture_only"
+      }
+    },
+    {
+      "label": "pause-rejected",
+      "startedAt": "2026-12-01T13:43:07.399Z",
+      "status": 409,
+      "body": {
+        "ok": false,
+        "code": "employee_time_action_invalid"
+      }
+    },
+    {
+      "label": "persistent-route-rejected",
+      "startedAt": "2026-12-01T13:43:07.567Z",
+      "status": 400,
+      "body": {
+        "ok": false,
+        "code": "unknown_action"
+      }
+    }
+  ],
+  "pass": true,
+  "finishedAt": "2026-12-01T13:43:07.741Z"
+}

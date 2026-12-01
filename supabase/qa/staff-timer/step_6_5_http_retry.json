@@ -1,0 +1,67 @@
+{
+  "phase": "retry",
+  "startedAt": "2026-12-01T13:43:32.372Z",
+  "url": "https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-retry-qa",
+  "checks": [
+    {
+      "label": "retry-after-failure",
+      "startedAt": "2026-12-01T13:43:32.373Z",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "synthetic_only": true,
+        "saved": true,
+        "audit": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 5555,
+          "deviceId": "retry-device",
+          "serverAt": 1796132613881,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0"
+          ]
+        }
+      }
+    },
+    {
+      "label": "retry-receipt-replay",
+      "startedAt": "2026-12-01T13:43:33.131Z",
+      "status": 200,
+      "body": {
+        "ok": true,
+        "synthetic_only": true,
+        "saved": true,
+        "audit": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 5555,
+          "deviceId": "retry-device",
+          "serverAt": 1796132613881,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0"
+          ]
+        }
+      }
+    }
+  ],
+  "pass": true,
+  "finishedAt": "2026-12-01T13:43:33.416Z"
+}

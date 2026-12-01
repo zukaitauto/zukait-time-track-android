@@ -1,0 +1,1922 @@
+{
+  "qaProject": "omqgkqknbdcnotabffek",
+  "baselineBefore": {
+    "audits": 23,
+    "history": 862,
+    "revision": 867,
+    "sessions": 22,
+    "audit_hash": "ab53d146cdebb5966683ba0f2f2362fc",
+    "state_hash": "fcd618df8f58ca86c7b2cd76d66f9d9b",
+    "assignments": 18,
+    "reader_hash": "39f45cdb513713af491491c1b6afa277",
+    "history_hash": "9d08092c2a48b842b7df2c1b9429873b",
+    "session_hash": "bec861585095651a3d72da065c20f0c7",
+    "assignment_hash": "76c434152fe9f3e3fa999f5b62d74372"
+  },
+  "baselineAfter": {
+    "audits": 23,
+    "history": 862,
+    "revision": 867,
+    "sessions": 22,
+    "audit_hash": "ab53d146cdebb5966683ba0f2f2362fc",
+    "state_hash": "fcd618df8f58ca86c7b2cd76d66f9d9b",
+    "assignments": 18,
+    "reader_hash": "39f45cdb513713af491491c1b6afa277",
+    "history_hash": "9d08092c2a48b842b7df2c1b9429873b",
+    "session_hash": "bec861585095651a3d72da065c20f0c7",
+    "assignment_hash": "76c434152fe9f3e3fa999f5b62d74372"
+  },
+  "readbackBeforeRepair": [
+    {
+      "kind": "audit",
+      "row": {
+        "record": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132584781,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ]
+        },
+        "request_id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+        "record_position": 24,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "audit",
+      "row": {
+        "record": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132586346,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0"
+          ]
+        },
+        "request_id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+        "record_position": 25,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "session",
+      "row": {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "end": null,
+          "job": "ID001",
+          "start": 4102444800000,
+          "reason": "parts",
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0"
+        },
+        "record_position": 20010,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "session",
+      "row": {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "end": 1796132584781,
+          "job": "ID001",
+          "start": 1000,
+          "paused": false,
+          "reason": "parts",
+          "finished": true,
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+          "autoStoppedAt": 1796132584781,
+          "serverFinishedAt": 1796132584781,
+          "serverAuthoritative": true,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20002,
+        "record_revision": 2,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "session",
+      "row": {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "end": 1796132584781,
+          "job": "ID001",
+          "start": 1000,
+          "paused": false,
+          "reason": "parts",
+          "finished": true,
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+          "autoStoppedAt": 1796132584781,
+          "serverFinishedAt": 1796132584781,
+          "serverAuthoritative": true,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20004,
+        "record_revision": 2,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "session",
+      "row": {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "end": null,
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "start": 1796132584781,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "v79Integrity": true,
+          "serverStartedAt": 1796132584781,
+          "serverAuthoritative": true
+        },
+        "record_position": 20011,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "session",
+      "row": {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "end": 1796132586346,
+          "job": "ID001",
+          "start": 1000,
+          "paused": false,
+          "reason": "parts",
+          "finished": true,
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+          "autoStoppedAt": 1796132586346,
+          "serverFinishedAt": 1796132586346,
+          "serverAuthoritative": true,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20007,
+        "record_revision": 2,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "session",
+      "row": {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "end": null,
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "start": 1796132586346,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "v79Integrity": true,
+          "serverStartedAt": 1796132586346,
+          "serverAuthoritative": true
+        },
+        "record_position": 20012,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20000,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20005,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20008,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": false
+        },
+        "record_position": 20009,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20011,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": true,
+          "completedAt": 1796132584781,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20001,
+        "record_revision": 2,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": true,
+          "completedAt": 1796132584781,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20003,
+        "record_revision": 2,
+        "source_revision": 867
+      }
+    },
+    {
+      "kind": "assignment",
+      "row": {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": true,
+          "completedAt": 1796132586346,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20006,
+        "record_revision": 2,
+        "source_revision": 867
+      }
+    }
+  ],
+  "readbackAfterRetryAndShutdown": {
+    "status": "PASS",
+    "receipts": [
+      {
+        "record": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132584781,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1"
+          ]
+        },
+        "request_id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+        "record_position": 24,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "record": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 5555,
+          "deviceId": "retry-device",
+          "serverAt": 1796132613881,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0"
+          ]
+        },
+        "request_id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+        "record_position": 26,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "record": {
+          "id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "type": "START",
+          "status": "Working",
+          "clientAt": 1111,
+          "deviceId": "device-A",
+          "serverAt": 1796132586346,
+          "confirmed": true,
+          "sessionId": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "autoStoppedSessionIds": [
+            "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0"
+          ],
+          "autoStoppedAssignmentIds": [
+            "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0"
+          ]
+        },
+        "request_id": "qa65-request-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+        "record_position": 25,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    ],
+    "sessions": [
+      {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "end": null,
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "start": 1796132584781,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "v79Integrity": true,
+          "serverStartedAt": 1796132584781,
+          "serverAuthoritative": true
+        },
+        "record_position": 20011,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "end": 1796132584781,
+          "job": "ID001",
+          "start": 1000,
+          "paused": false,
+          "reason": "parts",
+          "finished": true,
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+          "autoStoppedAt": 1796132584781,
+          "serverFinishedAt": 1796132584781,
+          "serverAuthoritative": true,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20002,
+        "record_revision": 2,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "end": 1796132584781,
+          "job": "ID001",
+          "start": 1000,
+          "paused": false,
+          "reason": "parts",
+          "finished": true,
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+          "autoStoppedAt": 1796132584781,
+          "serverFinishedAt": 1796132584781,
+          "serverAuthoritative": true,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20004,
+        "record_revision": 2,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "end": null,
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "start": 1796132613881,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "v79Integrity": true,
+          "serverStartedAt": 1796132613881,
+          "serverAuthoritative": true
+        },
+        "record_position": 20013,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "end": 1796132613881,
+          "job": "ID001",
+          "start": 1000,
+          "paused": false,
+          "reason": "parts",
+          "finished": true,
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+          "autoStoppedAt": 1796132613881,
+          "serverFinishedAt": 1796132613881,
+          "serverAuthoritative": true,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20010,
+        "record_revision": 2,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "end": null,
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "start": 1796132586346,
+          "paused": false,
+          "rework": true,
+          "finished": false,
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "v79Integrity": true,
+          "serverStartedAt": 1796132586346,
+          "serverAuthoritative": true
+        },
+        "record_position": 20012,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+        "record": {
+          "id": "qa65-session-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "end": 1796132586346,
+          "job": "ID001",
+          "start": 1000,
+          "paused": false,
+          "reason": "parts",
+          "finished": true,
+          "metadata": {
+            "preserve": 3
+          },
+          "assignmentId": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+          "autoStoppedAt": 1796132586346,
+          "serverFinishedAt": 1796132586346,
+          "serverAuthoritative": true,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20007,
+        "record_revision": 2,
+        "source_revision": 867
+      }
+    ],
+    "assignments": [
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20000,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": true,
+          "completedAt": 1796132584781,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20001,
+        "record_revision": 2,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto-idle1",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-auto",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": true,
+          "completedAt": 1796132584781,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20003,
+        "record_revision": 2,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20008,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-failure",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": true,
+          "completedAt": 1796132613881,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20009,
+        "record_revision": 2,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20005,
+        "record_revision": 1,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss-idle0",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-loss",
+          "job": "ID001",
+          "reason": "parts",
+          "metadata": {
+            "preserve": 2
+          },
+          "completed": true,
+          "completedAt": 1796132586346,
+          "autoStoppedForNormalWork": true
+        },
+        "record_position": 20006,
+        "record_revision": 2,
+        "source_revision": 867
+      },
+      {
+        "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+        "record": {
+          "id": "qa65-assignment-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+          "emp": "qa65-emp-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+          "job": "qa65-job-2bbf0bfb-9f46-4a0a-9ee3-9acbad357f82-other",
+          "rework": true,
+          "metadata": {
+            "preserve": 1
+          },
+          "cancelled": false,
+          "completed": false
+        },
+        "record_position": 20011,
+        "record_revision": 1,
+        "source_revision": 867
+      }
+    ],
+    "permissions": [
+      {
+        "role": "anon",
+        "execute": false,
+        "function": "public.qa65_http_start(text,text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "anon",
+        "execute": false,
+        "function": "private.qa65_http_start(text,text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "anon",
+        "execute": false,
+        "function": "private.qa_timer_step65_fixture_start(text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "authenticated",
+        "execute": false,
+        "function": "public.qa65_http_start(text,text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "authenticated",
+        "execute": false,
+        "function": "private.qa65_http_start(text,text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "authenticated",
+        "execute": false,
+        "function": "private.qa_timer_step65_fixture_start(text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "service_role",
+        "execute": false,
+        "function": "public.qa65_http_start(text,text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "service_role",
+        "execute": false,
+        "function": "private.qa65_http_start(text,text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      },
+      {
+        "role": "service_role",
+        "execute": false,
+        "function": "private.qa_timer_step65_fixture_start(text,text,text,text,text,jsonb,jsonb,jsonb,double precision,text)"
+      }
+    ],
+    "gate_enabled": false
+  },
+  "cleanup": {
+    "gate_enabled": false,
+    "credentials": 0,
+    "sessions": 0,
+    "assignments": 0,
+    "timer_sessions": 0,
+    "receipts": 0
+  },
+  "regressions": {
+    "step_6_5_retry_regression.sql": [
+      {
+        "status": "PASS",
+        "coverage": "stale failure, retry, exact replay, conflicting session, cross-employee conflict, distinct-request active conflict, fixture guard, one session/receipt",
+        "anon_exec": false,
+        "auth_exec": false,
+        "service_exec": false
+      }
+    ],
+    "step_6_4_regression.sql": [
+      {
+        "result": "PASS: 17 Step 6.4 database scenarios, all fixtures rolled back"
+      }
+    ],
+    "step_6_3_3_probe_regression.sql": [
+      {
+        "result": "qa_probe_resume_prerequisite_audit_stale_assignment_rollback_passed"
+      }
+    ]
+  },
+  "functionsAfter": [
+    {
+      "id": "56f135d2-ac48-4b21-a2e7-1eecedf1bd86",
+      "slug": "workshop-api",
+      "name": "workshop-api",
+      "status": "ACTIVE",
+      "version": 60,
+      "created_at": 1791576276313,
+      "updated_at": 1796054103328,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_56f135d2-ac48-4b21-a2e7-1eecedf1bd86_56/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_56f135d2-ac48-4b21-a2e7-1eecedf1bd86_56/source/deno.json",
+      "ezbr_sha256": "877335c2a8e31c2bc266c1be517818fe81beab87769889f0a857a344097a5e41"
+    },
+    {
+      "id": "0b273357-26b1-4d05-ac55-ba7eaf3fdb1c",
+      "slug": "workshop-api-atomic-start-qa",
+      "name": "workshop-api-atomic-start-qa",
+      "status": "ACTIVE",
+      "version": 6,
+      "created_at": 1796128635289,
+      "updated_at": 1796129613417,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_0b273357-26b1-4d05-ac55-ba7eaf3fdb1c_4/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_0b273357-26b1-4d05-ac55-ba7eaf3fdb1c_4/source/deno.json",
+      "ezbr_sha256": "595eecd57c50637fb7fc0059cb9b78a2fbacc0e05efa969c9ac5643ab8fa94be"
+    },
+    {
+      "id": "54de3d9a-2765-4e20-a112-fb98b19e966b",
+      "slug": "staff-auth",
+      "name": "staff-auth",
+      "status": "ACTIVE",
+      "version": 12,
+      "created_at": 1791576262330,
+      "updated_at": 1793686604519,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_54de3d9a-2765-4e20-a112-fb98b19e966b_8/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_54de3d9a-2765-4e20-a112-fb98b19e966b_8/source/deno.json",
+      "ezbr_sha256": "909006a2cea21f1e1c0e5516b82e645d55cb74f749d6a6dce30f23425f23d297"
+    },
+    {
+      "id": "ee354e34-4d0b-453a-a660-090461240796",
+      "slug": "workshop-api-retry-qa",
+      "name": "workshop-api-retry-qa",
+      "status": "ACTIVE",
+      "version": 1,
+      "created_at": 1796132512712,
+      "updated_at": 1796132512712,
+      "verify_jwt": false,
+      "import_map": true,
+      "entrypoint_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_ee354e34-4d0b-453a-a660-090461240796_1/source/index.ts",
+      "import_map_path": "file:///tmp/user_fn_omqgkqknbdcnotabffek_ee354e34-4d0b-453a-a660-090461240796_1/source/deno.json",
+      "ezbr_sha256": "461a192adc0dc189f785d9e4fb0f651e8c1f705388a8ccb57bdc3aff967f537c"
+    }
+  ],
+  "securityAdvisors": {
+    "lints": [
+      {
+        "name": "rls_enabled_no_policy",
+        "title": "RLS Enabled No Policy",
+        "level": "INFO",
+        "facing": "EXTERNAL",
+        "categories": [
+          "SECURITY"
+        ],
+        "description": "Detects cases where row level security (RLS) has been enabled on a table but no RLS policies have been created.",
+        "remediation": "https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy",
+        "count": 109,
+        "findings": [
+          {
+            "detail": "Table \\`private.consumables_manifests\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "consumables_manifests",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.consumables_record_versions\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "consumables_record_versions",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.qa_timer_assignment_records\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "qa_timer_assignment_records",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.qa_timer_audit_records\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "qa_timer_audit_records",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.qa_timer_session_records\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "qa_timer_session_records",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_archive_conversion_pilot\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_archive_conversion_pilot",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_consumables_shadow_history\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_consumables_shadow_history",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_history_cleanup_approval\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_history_cleanup_approval",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_job_edit_audit_baseline\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_job_edit_audit_baseline",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_job_notes_delta\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_job_notes_delta",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_manager_edit_revision\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_manager_edit_revision",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_manager_number_receipts\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_manager_number_receipts",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_snapshot_blocks\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_snapshot_blocks",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_snapshot_manifests\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_snapshot_manifests",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`private.workshop_time_edit_revision\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_time_edit_revision",
+              "type": "table",
+              "schema": "private"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.staff_credentials\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "staff_credentials",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.staff_sessions\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "staff_sessions",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.staff_status_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "staff_status_audit",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.voice_notes\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "voice_notes",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_accountant_account_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_accountant_account_audit",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_accountant_commands\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_accountant_commands",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_accounting_entries\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_accounting_entries",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_backups\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_backups",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_direct_job_approvals\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_direct_job_approvals",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_direct_job_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_direct_job_audit",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_direct_job_identity\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_direct_job_identity",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_insurance_companies\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_insurance_companies",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_job_classification_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_job_classification_audit",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_job_number_aliases\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_job_number_aliases",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_job_number_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_job_number_audit",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_job_numbers\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_job_numbers",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_live_status\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_live_status",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_access\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_access",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_additional_approvals\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_additional_approvals",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_additional_requests\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_additional_requests",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_additional_transfers\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_additional_transfers",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_approvals\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_approvals",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_audit",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_commands\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_commands",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_estimates\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_estimates",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_existing_job_links\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_existing_job_links",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_external_approvals\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_external_approvals",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_job_cancellations\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_job_cancellations",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_movements\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_movements",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_part_transfers\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_part_transfers",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_reception_preliminary_parts\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_reception_preliminary_parts",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_receptions\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_receptions",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_state\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_state",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_state_history\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_state_history",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_assignments\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_assignments",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_calendar\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_calendar",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_estimate_numbers\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_estimate_numbers",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_events\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_events",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_jobcards\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_jobcards",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_leave\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_leave",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_pilot\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_pilot",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_preliminary_links\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_preliminary_links",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_spare_part_list_numbers\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_spare_part_list_numbers",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_spare_part_state\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_spare_part_state",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_spare_part_state_conflicts\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_spare_part_state_conflicts",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.workshop_v2_work_sessions\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "workshop_v2_work_sessions",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_balances\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_balances",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_brand_keys\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_brand_keys",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_material_keys\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_material_keys",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_mechanical_issues\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_mechanical_issues",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_mechanical_lines\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_mechanical_lines",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_mechanical_returns\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_mechanical_returns",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_movements\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_movements",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_request_receipts\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_request_receipts",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_reservation_lots\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_reservation_lots",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_stock_reservations\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_stock_reservations",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_vehicle_index_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_vehicle_index_audit",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_vehicle_index_entries\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_vehicle_index_entries",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_vehicle_index_intake\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_vehicle_index_intake",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_vehicle_index_intake_outbox\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_vehicle_index_intake_outbox",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`public.zukait_vehicle_index_meta\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "zukait_vehicle_index_meta",
+              "type": "table",
+              "schema": "public"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`qa_timer.session_parity\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "session_parity",
+              "type": "table",
+              "schema": "qa_timer"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_history.configuration\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "configuration",
+              "type": "table",
+              "schema": "zukait_history"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_history.revisions\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "revisions",
+              "type": "table",
+              "schema": "zukait_history"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "audit",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.checklists\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "checklists",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.control\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "control",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.deliveries\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "deliveries",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.inspection_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "inspection_audit",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.inspection_details\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "inspection_details",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.inspection_receipts\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "inspection_receipts",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.intake_estimates\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "intake_estimates",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.intake_jobs\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "intake_jobs",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.links\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "links",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.prejob_checklists\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "prejob_checklists",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.qc_events\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "qc_events",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.receipts\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "receipts",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.repeat_repairs\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "repeat_repairs",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.section_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "section_audit",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.section_receipts\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "section_receipts",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.settings\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "settings",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.signature_corrections\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "signature_corrections",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.signatures\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "signatures",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.tasks\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "tasks",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_mechanical.tracking\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "tracking",
+              "type": "table",
+              "schema": "zukait_mechanical"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.direct_job_customer_role_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "direct_job_customer_role_audit",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.intake_identity\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "intake_identity",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.ownership_periods\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "ownership_periods",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.physical_vehicles\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "physical_vehicles",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.vehicle_visits\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "vehicle_visits",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.vehicles\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "vehicles",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.visit_customer_role_audit\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "visit_customer_role_audit",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.visit_customer_roles\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "visit_customer_roles",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          },
+          {
+            "detail": "Table \\`zukait_vehicle.visits\\` has RLS enabled, but no policies exist",
+            "metadata": {
+              "name": "visits",
+              "type": "table",
+              "schema": "zukait_vehicle"
+            },
+            "observed_at": "2026-12-01T13:48:10.032Z"
+          }
+        ]
+      }
+    ]
+  },
+  "localRegressions": {
+    "chunk_id": "0790fb",
+    "wall_time_seconds": 1.5970961,
+    "exit_code": 0,
+    "original_token_count": 375,
+    "output": "PASS Step 6.4: real transition ID001 closing, shared timestamp, waiting metadata, ownership, invalid/conflicting targets, Resume, ID001 Start and retry rules\n(node:1592) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\nPASS: ID001 Stop uses server confirmation, recovers hidden live sessions, preserves pending data, rejects account switches, blocks double taps, and retains controls on network failure.\n(node:7232) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/user/Documents/Codex/2026-12-01/referenced-chatgpt-conversation-this-is-an-3/work/repo/supabase/functions/workshop-api/database_fetch.js is not specified and it doesn't parse as CommonJS.\nReparsing as ES module because module syntax was detected. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to \\\\?\\C:\\Users\\user\\Documents\\Codex\\2026-12-01\\referenced-chatgpt-conversation-this-is-an-3\\work\\repo\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:7232) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time\nAll-staff ID001 uniqueness: Manager/Supervisor real handler, staff normalization, history preservation, unrelated-save compatibility and two-device CAS race passed\nEmployee running session authority: passed\nemployee finish server authority regression passed\n"
+  }
+}

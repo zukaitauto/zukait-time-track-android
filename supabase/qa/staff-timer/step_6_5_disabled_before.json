@@ -1,0 +1,18 @@
+{
+  "phase": "disabled-before",
+  "startedAt": "2026-12-01T13:42:46.703Z",
+  "url": "https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-retry-qa",
+  "checks": [
+    {
+      "label": "disabled-before",
+      "startedAt": "2026-12-01T13:42:46.711Z",
+      "status": 404,
+      "body": {
+        "ok": false,
+        "code": "qa65_disabled"
+      }
+    }
+  ],
+  "pass": true,
+  "finishedAt": "2026-12-01T13:42:50.979Z"
+}

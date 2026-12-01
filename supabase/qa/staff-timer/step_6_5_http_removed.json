@@ -1,0 +1,18 @@
+{
+  "phase": "removed",
+  "startedAt": "2026-12-01T13:47:01.603Z",
+  "url": "https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-retry-qa",
+  "checks": [
+    {
+      "label": "removed-session-rejected",
+      "startedAt": "2026-12-01T13:47:01.613Z",
+      "status": 401,
+      "body": {
+        "ok": false,
+        "code": "invalid_session"
+      }
+    }
+  ],
+  "pass": true,
+  "finishedAt": "2026-12-01T13:47:03.095Z"
+}
