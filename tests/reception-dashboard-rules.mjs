@@ -43,12 +43,12 @@ const isolated=[...cases, {...rec("RC-DIRECT",99,"APPROVED","VIW","JC-DIRECT","I
 const isolatedData={...data,jobs:[...jobs,{no:"JC-DIRECT",receptionNo:"RC-DIRECT",createdAt:Date.parse("2026-10-11T12:00:00+04:00"),jobType:"INSURANCE",status:"Open"}]};
 const isolatedProjection=section=>receptionDashboardProjection(isolatedData,isolated,{section});
 assert.equal(isolatedProjection("checklists").rows.some(r=>r.rc_no==="RC-DIRECT"),false,"Direct Job Cards must not appear as checklists");
-assert.equal(isolatedProjection("jobs").rows[0].job_card,"JC-DIRECT","Newest creation timestamp appears first, regardless of Job Card number");
+assert.equal(isolatedProjection("jobs").rows[0].job_card,"JC-DIRECT","Alphanumeric Job Cards sort before JC100 in natural ascending order");
 const simultaneousData={...isolatedData,jobs:[...isolatedData.jobs,
  {no:"JC-LINKED-NEW",receptionNo:"RC0010",createdAt:Date.parse("2026-10-11T13:00:00+04:00"),jobType:"INSURANCE",status:"Open"},
  {no:"JC-LINKED-NEW",receptionNo:"RC0010",createdAt:Date.parse("2026-10-11T13:00:00+04:00"),jobType:"INSURANCE",status:"Open"}]};
 const simultaneous=receptionDashboardProjection(simultaneousData,isolated,{section:"jobs"});
-assert.equal(simultaneous.rows[0].job_card,"JC-LINKED-NEW","Newer linked intake precedes older numeric Job Cards");
+assert.equal(simultaneous.rows[0].job_card,"JC-DIRECT","Job Card listing uses natural numeric/alphanumeric order, not newest creation date");
 assert.equal(simultaneous.rows.filter(r=>r.job_card==="JC-LINKED-NEW").length,1,"Duplicate state entries must not duplicate the visible Job Card");
 assert.equal(receptionDashboardProjection(simultaneousData,isolated,{section:"jobs",search:"JC-LINKED-NEW"}).total,1,"Job number lookup stays unique");
 assert.equal(receptionDashboardProjection(simultaneousData,isolated,{section:"jobs",search:"qa-11"}).rows.some(r=>r.job_card==="JC125"),true,"Registration search finds matching Job Card");
