@@ -172,6 +172,8 @@ export async function accountantApi(admin,user,body,secret,now=Date.now(),servic
   enrichedSummary[category]={amount_omr:amounts.reduce((n,v)=>n+(v??0),0)/1000,
    records:rows.length,pending_records:amounts.filter(v=>v===null).length};
  }
+ // Sort Job Card listings before pagination; retain date order for financial registers.
+ if(action==='accountant_jc_search'||action==='accountant_report'&&(!body.report||body.report==='jobs'))rows=rows.slice().sort((a,b)=>String(a.job_card||'').localeCompare(String(b.job_card||''),'en',{numeric:true}));
  const offset=body.offset||0,limit=body.limit||100;
  return {status:200,body:{ok:true,rows:rows.slice(offset,offset+limit),total_count:rows.length,next_offset:offset+limit<rows.length?offset+limit:null,summary:enrichedSummary,as_of:report.as_of,notes:report.notes,snapshot_revision:report.snapshot_revision,finance_revision:report.finance_revision}};
 }
