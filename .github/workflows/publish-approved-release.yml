@@ -331,7 +331,15 @@ jobs:
 
       - name: Verify complete V305 acceptance and recovery evidence
         if: env.UI_ONLY_PUBLICATION != 'true' && env.MANAGEMENT_PUBLICATION != 'true' && env.ACCOUNTANT_PUBLICATION != 'true'
-        run: node scripts/verify-v305-acceptance.cjs
+        env:
+          ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
+        run: |
+          set -euo pipefail
+          if [ -f release-manifest.json ]; then
+            node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");const {validateManifest,approvalInput}=require("./scripts/reusable-release-manifest.cjs");validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);require("./scripts/reusable-release-approval.cjs").validateApproval({candidate:m.candidate,approval:approvalInput(m),acceptance:m.acceptance,previous:m.previous,authorizedOwner:process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER,backendChanged:false})'
+          else
+            node scripts/verify-v305-acceptance.cjs
+          fi
 
       - name: Verify UI-only compatibility source CI provenance
         if: env.UI_ONLY_PUBLICATION == 'true' || env.MANAGEMENT_PUBLICATION == 'true' || env.ACCOUNTANT_PUBLICATION == 'true'
