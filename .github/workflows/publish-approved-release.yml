@@ -109,7 +109,7 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "architecture-v2" ]; then
             test "$(git rev-parse origin/architecture-v2)" = "$GITHUB_SHA" || { echo "architecture-v2 release must run from current branch HEAD"; exit 1; }
           fi
-          EXCLUDES=(':(exclude)release-request.json' ':(exclude)latest-version.json' ':(exclude)release-accountant-activation.json' ':(exclude)docs/INSURANCE_V305_ACCEPTANCE_GATE.json')
+          EXCLUDES=(':(exclude)release-manifest.json' ':(exclude)release-request.json' ':(exclude)latest-version.json' ':(exclude)release-accountant-activation.json' ':(exclude)docs/INSURANCE_V305_ACCEPTANCE_GATE.json')
           if [ "$UI_ONLY_PUBLICATION" = "true" ]; then
             # Runtime assets stay strictly pinned. Only this reviewed publication
             # controller, its waiver record, and controller tests may differ.
@@ -395,7 +395,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$ZUKAIT_AUTHORIZED_RELEASE_OWNER"
-          node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");require("./scripts/reusable-release-manifest.cjs").validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);assert.equal(m.approval.approvedForStaff,true)'
+          node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");require("./scripts/reusable-release-manifest.cjs").validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);assert.equal(m.approval.approvedForStaff,true);assert.equal(m.approval.authorizedBy,process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER)'
           node scripts/reusable-release-preflight.cjs release-manifest.json > "$RUNNER_TEMP/reusable-preflight.json"
           mkdir -p "$RUNNER_TEMP/reusable-validator"
           cp scripts/reusable-release-*.cjs "$RUNNER_TEMP/reusable-validator/"
