@@ -2,7 +2,7 @@
   "versionName": "V433",
   "versionCode": 396,
   "releaseScope": "standard",
-  "approvedForStaff": false,
+  "approvedForStaff": true,
   "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "V433 numeric Job Card sorting: eight exact-source CI workflows passed and signed acceptance artifact recorded. Owner publication requested; manual acceptance and protected publisher approval remain pending. Not approved for staff.",
+  "reason": "V433 owner explicitly authorized publication with all eight manual checks DEFERRED_BY_OWNER_NOT_PERFORMED. Eight exact-source CI workflows passed; protected publisher must independently validate owner and evidence.",
   "previousPublishedRelease": {
     "versionName": "V432",
     "versionCode": 395,
@@ -22,16 +22,16 @@
   },
   "sourceCommit": "d0c63d144b7e4af80f31703d672d561ac9a16038",
   "releasePreparation": {
-    "status": "AUTOMATED_EVIDENCE_VERIFIED_MANUAL_ACCEPTANCE_PENDING",
+    "status": "OWNER_AUTHORIZED_DEFERRALS_PROTECTED_PUBLICATION_PENDING",
     "change": "Job Card numeric ascending sorting across dashboards",
     "sourceVersionCommit": "d0c63d144b7e4af80f31703d672d561ac9a16038",
     "signedArtifactId": 15506921715,
     "manifest": "release-manifest.json"
   },
-  "approvedAt": null,
+  "approvedAt": "2026-12-01T16:21:32.539Z",
   "signedAcceptanceRun": 46683161777,
   "verificationRun": 46683161874,
-  "publishNonce": null,
+  "publishNonce": "V433-d0c63d14-46688454566",
   "receptionVerificationRun": 46688454566,
   "accountantVerificationRun": 46688080586
 }
