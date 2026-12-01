@@ -1,8 +1,8 @@
 {
-  "versionName": "V432",
-  "versionCode": 395,
+  "versionName": "V433",
+  "versionCode": 396,
   "releaseScope": "standard",
-  "approvedForStaff": true,
+  "approvedForStaff": false,
   "ownerPublicationRequested": true,
   "ownerRequestedImmediateRelease": true,
   "ownerRequestedProceed": true,
@@ -10,75 +10,20 @@
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-  "reason": "Owner authorized V432 Android and Web publication with remaining manual acceptance deferred; eight exact-source automated workflows passed. Protected publication and final live verification remain required.",
+  "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
+  "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
+  "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
+  "reason": "V433 numeric Job Card sorting candidate. Source and Android version synchronized for CI; signed APK and exact-source acceptance pending. No publication approval until verified.",
   "previousPublishedRelease": {
-    "versionName": "V431",
-    "versionCode": 394,
-    "releaseTag": "release-V431-architecture-v2",
-    "sourceCommit": "14ecd950d263defcf6323f73555ddc4cb862059b"
-  },
-  "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
-  "signedAcceptanceRun": 46464533039,
-  "verificationRun": 46464533138,
-  "approvedAt": "2026-11-30T17:28:22.533Z",
-  "publishNonce": "v432-e512804889f92e19781516cd940ca06ad5f44d7a",
-  "releasePreparation": {
-    "manualAcceptanceDeferralRequest": {
-      "versionName": "V432",
-      "versionCode": 395,
-      "sourceCommit": "4843d48ea086df8f637d69f7c6922b81eef9f67a",
-      "signedAcceptanceRun": 46462647792,
-      "authorizedBy": "Owner in this conversation",
-      "instruction": "Defer",
-      "recordedDate": "2026-11-30",
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "checks": [
-        "physical_android",
-        "physical_safari",
-        "fresh_backup_restored",
-        "production_authenticated_acceptance"
-      ],
-      "publicationApprovalPending": true
-    },
-    "verifiedCandidate": {
-      "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
-      "automatedChecksPassed": 8,
-      "signedArtifactId": 15400975598,
-      "signedArtifactDigest": "sha256:0cd2eb9f193acc1a1121a6d873b4e1771ade50afe548c8d087f69b6168c3f2c1",
-      "signedAcceptanceRun": 46464533039,
-      "verificationRun": 46464533138,
-      "receptionVerificationRun": 46464532819,
-      "accountantVerificationRun": 46464533068
-    },
-    "ownerPublicationAuthorization": {
-      "versionName": "V432",
-      "versionCode": 395,
-      "instruction": "Defer and publish",
-      "authorizedBy": "Owner in this conversation",
-      "recordedDate": "2026-11-30",
-      "scope": "Android and Web; remaining manual acceptance deferred",
-      "status": "AUTHORIZED_PENDING_PROTECTED_RELEASE_VALIDATION"
-    }
-  },
-  "receptionVerificationRun": 46464532819,
-  "accountantVerificationRun": 46464533068,
-  "v432AcceptanceDeferral": {
     "versionName": "V432",
     "versionCode": 395,
-    "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
-    "signedAcceptanceRun": 46464533039,
-    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-    "authorizedBy": "Owner in this conversation",
-    "instruction": "Defer and publish",
-    "recordedDate": "2026-11-30",
-    "checks": [
-      "physical_android",
-      "physical_safari",
-      "fresh_backup_restored",
-      "production_authenticated_acceptance"
-    ]
+    "releaseTag": "release-V432-architecture-v2",
+    "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a"
+  },
+  "sourceCommit": "85e7f3e3b6332f774e1c57a554a78dd90abc2b84",
+  "releasePreparation": {
+    "status": "CANDIDATE_VERIFICATION_PENDING",
+    "change": "Job Card numeric ascending sorting across dashboards",
+    "sourceVersionCommit": "85e7f3e3b6332f774e1c57a554a78dd90abc2b84"
   }
 }
