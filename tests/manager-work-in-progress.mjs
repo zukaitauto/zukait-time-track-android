@@ -11,6 +11,7 @@ const state={jobs:[
 class FollowupDate extends Date{constructor(...args){super(...(args.length?args:['2026-11-04T20:30:00Z']))}static now(){return Date.parse('2026-11-04T20:30:00Z')}}
 const before=JSON.stringify(state);let html='',fullPageCount=0;const ctx={state,me:{role:'Manager'},users:[{id:'E1',name:'Afsal',department:'Denter'},{id:'E2',name:'Painter'}],Date:FollowupDate,console,openModal:x=>html=x,document:{getElementById:id=>id==='modal'?{classList:{add:cls=>{if(cls==='mwip-fullscreen-modal')fullPageCount++}}}:false,createElement:()=>({}),head:{appendChild(){}},querySelector:()=>true}};
 ctx.window=ctx;ctx.zukaitJobCardMaster={costs:()=>({paint:15,materials:3})};ctx.zukaitReception={call:async()=>({record:{details:{customer:'Customer Name',contact:'72440918'}}})};ctx.zukaitV2={sparePartsMain:{reportRows:()=>[{jobCard:'NEW',name:'Bumper',qty:1,status:'ORDERED'},{jobCard:'NEW',name:'Fitted Part',qty:1,status:'FITTED'}]}};
+vm.runInNewContext(fs.readFileSync('app/src/main/assets/job_type_filter.js','utf8'),ctx);
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/manager_work_in_progress.js','utf8'),ctx);
 assert.equal(ctx.zukaitManagerWip.count(),4);assert.deepEqual(Array.from(ctx.zukaitManagerWip.rows(),j=>j.no),['OLD','NEW','UNASSIGNED','DONE']);
 
@@ -21,7 +22,7 @@ const numericState={jobs:[
 const numericCtx={state:numericState,me:{role:'Manager'},console,Date:FollowupDate,window:null};numericCtx.window=numericCtx;
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/manager_work_in_progress.js','utf8'),numericCtx);
 assert.deepEqual(Array.from(numericCtx.zukaitManagerWip.rows(),j=>j.no),['JC2','JC10','JC100','OLD','LEGACY']);
-await ctx.zukaitManagerWip.open();assert.ok(html.indexOf('data-jc="OLD"')<html.indexOf('data-jc="NEW"'));assert.ok(fullPageCount>0,'Manager WIP must use full-page modal class');assert.match(html,/class="mwip mwip-page"/);
+await ctx.zukaitManagerWip.open();assert.match(html,/data-zjt="insurance"/);assert.match(html,/data-zjt="cash"/);assert.match(html,/data-zjt="all" aria-pressed="true"/);assert.ok(html.indexOf('data-jc="OLD"')<html.indexOf('data-jc="NEW"'));assert.ok(fullPageCount>0,'Manager WIP must use full-page modal class');assert.match(html,/class="mwip mwip-page"/);
 assert.match(html,/<span>No\.<\/span><span>Opened<\/span>/,'The serial-number heading must precede Opened');assert.match(html,/<span>Registration<\/span>/);assert.match(html,/<span>Technicians<\/span>/);assert.match(html,/class="mwip-reg">/);assert.match(html,/class="mwip-assigned">/);
 assert.match(html,/data-jc="OLD"[^>]*><span class="mwip-serial">1<\/span>/,'Oldest Job Card receives serial 1');
 assert.match(html,/data-jc="NEW"[^>]*><span class="mwip-serial">2<\/span>/,'Next Job Card receives serial 2');assert.match(html,/Liva Insurance/);assert.match(html,/Toyota Camry 2014/);assert.match(html,/12-10-2026/);
