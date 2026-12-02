@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+const {verifyClientOnly}=require('../scripts/reusable-release-stock-policy.cjs');
+const manifest=require('../release-manifest.json');
+const head='910fcbe84ac14230308428679d6501d52d78bd2b';
+const base='1ab22455b4b8fc86c12c321e87f06420c5ace826';
+const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:16*1024*1024});
+assert.equal(manifest.candidate.sourceCommit,head);
+assert.equal(manifest.previous.sourceCommit,base);
+process.env.GITHUB_SHA=git(['rev-parse','HEAD']).trim();
+const actual=verifyClientOnly(manifest,manifest.previous,git);
+assert.equal(actual.backendChanged,false);
+assert.ok(actual.changedPaths.includes('package.json'));
+assert.throws(()=>verifyClientOnly(manifest,manifest.previous,args=>args[0]==='diff'?git(args)+'supabase/functions/workshop-api/index.ts\\0':git(args)));
+assert.throws(()=>verifyClientOnly(manifest,manifest.previous,args=>args[0]==='rev-parse'&&args[1]===head+':package.json'?'0'.repeat(40):git(args)));
+assert.throws(()=>verifyClientOnly(manifest,manifest.previous,args=>args[0]==='diff'?git(args)+'scripts/unreviewed.cjs\\0':git(args)));
+console.log('PASS V436 exact-source policy and backend/infrastructure tamper rejection');

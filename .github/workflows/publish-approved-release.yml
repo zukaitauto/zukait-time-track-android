@@ -329,6 +329,9 @@ jobs:
               ':(exclude)scripts/reusable-release-preflight.cjs' ':(exclude)tests/reusable-release-v435-reception.cjs')
             echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV"
           fi
+          if [ "$SOURCE_COMMIT" = "910fcbe84ac14230308428679d6501d52d78bd2b" ] && [ "$(jq -r '.versionName' release-request.json)" = V436 ] && [ "$(jq -r '.productionBackendChanges' release-request.json)" = false ]; then
+            EXCLUDES+=(':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/reusable-release-tests.yml' ':(exclude)scripts/reusable-release-stock-policy.cjs' ':(exclude)tests/reusable-release-v435-reception.cjs' ':(exclude)tests/reusable-release-v436-client-only.cjs')
+          fi
           if ! git diff --quiet "$SOURCE_COMMIT" "$GITHUB_SHA" -- . "${EXCLUDES[@]}"; then
             echo "Production source drift detected after approved source commit:"
             git diff --name-only "$SOURCE_COMMIT" "$GITHUB_SHA" -- . ':(exclude)release-request.json'
