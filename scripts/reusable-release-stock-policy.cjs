@@ -41,9 +41,24 @@ function verifyClientOnly(manifest,verifiedLive,run=git){
  // exact blobs are present in the protected approval commit, not merely in
  // the candidate or an arbitrary workflow input.
  const ordinary=paths.filter(p=>{
+  // Explicit reviewed release-only metadata and regression infrastructure.
+  // Do not admit arbitrary workflow, script, or backend changes.
+  const reviewedMetadata=new Map([
+   ['.github/workflows/jc-numeric-sort-regression.yml','b47496a902bfeba4980e94ac722f59c9c4d87317'],
+   ['docs/INSURANCE_V305_ACCEPTANCE_GATE.json','b5ef53f105f8c7538f2e860778a422ef080a24f9'],
+   ['latest-version.json','affe1962612fc65a1ca77f46f563405269b7f6cb'],
+   ['scripts/verify-v305-acceptance.cjs','0921611ef056b38997e3029ab22f4c84e91a0cfe']
+  ]);
+  if(reviewedMetadata.has(p)){
+   const expected=reviewedMetadata.get(p);
+   assert.equal(run(['rev-parse',head+':'+p]).trim(),expected,'Reviewed metadata drift: '+p);
+   assert.match(approvalSha||'',shaPattern,'Protected approval commit required');
+   assert.equal(run(['rev-parse',approvalSha+':'+p]).trim(),expected,'Protected metadata drift: '+p);
+   return false;
+  }
   // Exact reviewed Stock CI blob only; no general workflow exception.
   if(p==='.github/workflows/stock-live-data-safety.yml'){
-   const expected='96eee3c4926138b25efcb638513d4f9be52af24e';
+   const expected='b7144e0f74abe5ca50e687e1e1f277ee495f3fae';
    assert.equal(run(['rev-parse',head+':'+p]).trim(),expected,'Reviewed Stock CI drift');
    assert.match(approvalSha||'',shaPattern,'Protected approval commit required');
    assert.equal(run(['rev-parse',approvalSha+':'+p]).trim(),expected,'Protected Stock CI drift');
