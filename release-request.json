@@ -13,25 +13,31 @@
   "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "Restore the V432 Reception entry behavior while preserving V435 client sorting and deployed backend. Hold until exact-source automated evidence and release approval.",
+  "reason": "All eight mandatory exact-source workflows passed; signed artifact pinned. Manual acceptance and protected client-only policy correction remain pending; staff publication held.",
   "previousPublishedRelease": {
     "versionName": "V435",
     "versionCode": 398,
     "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
     "releaseTag": "release-V435-architecture-v2"
   },
-  "sourceCommit": null,
+  "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
   "releasePreparation": {
-    "status": "V436_RECEPTION_UI_QA_PENDING",
+    "status": "V436_EXACT_SOURCE_VERIFIED_APPROVAL_PENDING",
     "change": "Remove unintended Receptionist redirect from shared renderer; retain prior dashboard and V435 sorting",
-    "sourceVersionCommit": null,
-    "manifest": "release-manifest.json"
+    "sourceVersionCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
+    "manifest": "release-manifest.json",
+    "verifiedCandidate": {
+      "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
+      "automatedChecksPassed": 8,
+      "signedArtifactId": 15615257505,
+      "signedArtifactDigest": "sha256:c10c8e034283b79b356a4a5131b888f76817882553da33bbff7d67d9bd274431"
+    }
   },
   "approvedAt": null,
-  "signedAcceptanceRun": null,
+  "signedAcceptanceRun": 46898575749,
   "verificationRun": null,
   "publishNonce": null,
-  "receptionVerificationRun": null,
-  "accountantVerificationRun": null,
+  "receptionVerificationRun": 46898575793,
+  "accountantVerificationRun": 46901892465,
   "authorizedBy": null
 }
