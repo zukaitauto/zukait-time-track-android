@@ -64,4 +64,12 @@ if (require.main === module) {
   console.log(JSON.stringify(verify(...inputs.map(path => JSON.parse(fs.readFileSync(path, 'utf8'))))));
 }
 
-module.exports = {verify};
+// A protected publisher must never accept a QA-only verification as production evidence.
+function requireProductionVerification(productionBaseline, qa, liveProduction) {
+  assert.ok(liveProduction && typeof liveProduction === 'object', 'Independent production readback required');
+  const result = verify(productionBaseline, qa, liveProduction);
+  assert.equal(result.productionReadbackVerified, true);
+  return result;
+}
+
+module.exports = {verify, requireProductionVerification};
