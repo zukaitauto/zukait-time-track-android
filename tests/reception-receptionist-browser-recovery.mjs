@@ -83,7 +83,7 @@ for(const engine of ['chromium','webkit']){
    page.on('dialog',d=>d.accept());
    await page.goto('https://'+host+'/receptionist.html');
    await page.locator('#reception-app:not(.hidden)').waitFor();
-   await page.locator('#deliveries').click();
+   await page.getByRole('button',{name:'Open Vehicle Delivery',exact:true}).click();
    await page.getByRole('button',{name:'Deliver Vehicle',exact:true}).waitFor();
    await page.getByRole('button',{name:'Deliver Vehicle',exact:true}).click();
    await page.locator('#retry-delivery').waitFor({state:'attached'});
@@ -108,7 +108,7 @@ for(const engine of ['chromium','webkit']){
    await page.goto('https://'+host+'/receptionist.html');
    await page.locator('#reception-app:not(.hidden)').waitFor();
    assert.equal(wire.length,1,'Restoring session must never auto-submit saved delivery');
-   await page.locator('#deliveries').click();
+   await page.getByRole('button',{name:'Open Vehicle Delivery',exact:true}).click();
    await page.locator('#retry-delivery').waitFor();
    assert.deepEqual(await page.evaluate(()=>window.zukaitReceptionist.pending()),pending,
     'Browser must restore original UUID and exact vehicle identity');
