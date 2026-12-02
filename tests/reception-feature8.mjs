@@ -9,8 +9,8 @@ const original={jobs:[
  {no:'11',jobType:'Cash',createdAt:Date.parse('2026-10-14T13:00:00Z')}
 ]};
 const preserved=structuredClone(original);
-for(let i=0;i<3;i++)assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs'}).rows.map(r=>r.job_card),['11','13','12','99999','MISSING']);
-assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs',month:'2026-10',search:'1'}).rows.map(r=>r.job_card),['11','13','12']);
+for(let i=0;i<3;i++)assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs'}).rows.map(r=>r.job_card),['11','12','13','99999','MISSING']);
+assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs',month:'2026-10',search:'1'}).rows.map(r=>r.job_card),['11','12','13']);
 assert.deepEqual(original,preserved,'Sorting and filtering must not edit dates or records');
 const many={jobs:Array.from({length:75},(_,i)=>({no:String(10000-i),jobType:'Cash',createdAt:Date.parse('2026-10-14T12:00:00Z')+i}))};
 const paged=[...receptionDashboardProjection(many,[],{section:'jobs',page:0}).rows,...receptionDashboardProjection(many,[],{section:'jobs',page:1}).rows];

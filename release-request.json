@@ -7,13 +7,13 @@
   "ownerRequestedImmediateRelease": false,
   "ownerRequestedProceed": false,
   "releaseHeldByOwner": true,
-  "productionBackendChanges": false,
-  "backendDeploymentRequired": false,
+  "productionBackendChanges": true,
+  "backendDeploymentRequired": true,
   "phase2ActivationApproved": false,
   "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "V435 client-only candidate: retain compatible client improvements; four backend sorting corrections deferred to separate branch; fresh exact-source evidence required.",
+  "reason": "Held V435 candidate includes Reception workspace routing, local Job Card sorting and Reception server-side numeric Job Card and delivery follow-up date ordering. Accountant and Mechanical backend changes remain deferred. Requires authenticated QA and coordinated backend publication verification.",
   "previousPublishedRelease": {
     "versionName": "V432",
     "versionCode": 395,
@@ -22,8 +22,8 @@
   },
   "sourceCommit": null,
   "releasePreparation": {
-    "status": "V435_EXACT_SOURCE_QA_PENDING",
-    "change": "Receptionist workspace routing and Manager/Supervisor local Job Card sorting",
+    "status": "V435_RECEPTION_BACKEND_QA_PENDING",
+    "change": "Reception workspace routing and Reception numeric Job Card / delivery follow-up sorting; Manager/Supervisor local sorting",
     "sourceVersionCommit": null,
     "manifest": "release-manifest.json"
   },
