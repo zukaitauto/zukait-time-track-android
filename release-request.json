@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "V435 exact-source automated evidence verified; production backend V163 deployed and source-verified. Authenticated Reception QA deferred by owner. Release remains held pending manual acceptance and protected production readback.",
+  "reason": "V435 exact-source automated evidence verified; production backend V163 deployed and source-verified. Owner authorized eight manual acceptance deferrals, recorded separately while release held. Protected configuration and final approval remain pending.",
   "previousPublishedRelease": {
     "versionName": "V432",
     "versionCode": 395,
@@ -22,7 +22,7 @@
   },
   "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
   "releasePreparation": {
-    "status": "V435_PRODUCTION_SOURCE_VERIFIED_MANUAL_ACCEPTANCE_PENDING",
+    "status": "V435_MANUAL_DEFERRAL_AUTHORIZED_PROTECTED_CONFIGURATION_PENDING",
     "change": "Reception workspace routing and Reception numeric Job Card / delivery follow-up sorting; Manager/Supervisor local sorting",
     "sourceVersionCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
     "manifest": "release-manifest.json"
@@ -32,5 +32,24 @@
   "verificationRun": null,
   "publishNonce": null,
   "receptionVerificationRun": 46871028872,
-  "accountantVerificationRun": 46871028841
+  "accountantVerificationRun": 46871028841,
+  "manualAcceptanceDeferral": {
+    "versionName": "V435",
+    "versionCode": 398,
+    "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
+    "signedAcceptanceRun": 46871028726,
+    "authorizedBy": "zukaitauto",
+    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+    "reason": "Owner explicitly authorized deferral of all eight named manual V435 acceptance checks, where permitted; mandatory automated and security checks remain required.",
+    "checks": [
+      "client_https_restart",
+      "physical_android",
+      "physical_safari",
+      "full_data_preservation",
+      "fresh_backup_restored",
+      "pc_site_reconciled",
+      "production_backend_smoke",
+      "production_authenticated_acceptance"
+    ]
+  }
 }
