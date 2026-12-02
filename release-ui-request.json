@@ -1,6 +1,6 @@
 {
-  "versionName": "V433",
-  "versionCode": 396,
+  "versionName": "V434",
+  "versionCode": 397,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Standalone UI publication remains disabled; coordinated V433 Android and Web candidate pending verified signing and approval.",
+  "reason": "Standalone UI publication disabled; V434 coordinated Android and Web candidate awaits exact-source verification and approval.",
   "previousPublishedRelease": {
     "versionName": "V431",
     "versionCode": 394,
