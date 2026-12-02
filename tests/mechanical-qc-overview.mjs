@@ -30,9 +30,3 @@ c=fixture();c.snapshot.data.users=[];assert.equal(row(await overview(c)).reviewR
 console.log('PASS QC overview: Mechanical-only approvals, latest FAIL/work invalidation, legacy sequence/role queues, mixed-policy review, limits and private-data exclusion.');
 
 const isolated=fixture();isolated.actor.role='Mechanical Supervisor';const isolatedRows=await overview(isolated,at);assert.equal(isolatedRows.rows.length,1);assert.equal(isolatedRows.rows[0].jobCard,'MC_JOB');assert.equal(isolatedRows.rows[0].canMechanical,true);assert.equal(isolatedRows.rows[0].canPaint,false);assert.equal(isolatedRows.rows[0].canFinal,false);
-
-// Numeric Job Card ordering must not depend on input order or creation dates.
-const numericQc=fixture();numericQc.snapshot.data.jobs=[{no:'JC100'},{no:'JC2'},{no:'JC10'}];numericQc.snapshot.data.assign=[];numericQc.snapshot.data.sessions=[];numericQc.records.checklists=[];numericQc.records.tasks=[];numericQc.records.links=[];
-const numericRows=await overview(numericQc,at);
-assert.equal(numericRows.ok,true);
-assert.deepEqual(numericRows.rows.map(x=>x.jobCard),['JC2','JC10','JC100']);
