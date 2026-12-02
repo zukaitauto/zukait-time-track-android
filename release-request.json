@@ -2,18 +2,18 @@
   "versionName": "V435",
   "versionCode": 398,
   "releaseScope": "standard",
-  "approvedForStaff": false,
-  "ownerPublicationRequested": false,
-  "ownerRequestedImmediateRelease": false,
-  "ownerRequestedProceed": false,
-  "releaseHeldByOwner": true,
+  "approvedForStaff": true,
+  "ownerPublicationRequested": true,
+  "ownerRequestedImmediateRelease": true,
+  "ownerRequestedProceed": true,
+  "releaseHeldByOwner": false,
   "productionBackendChanges": true,
   "backendDeploymentRequired": true,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "V435 exact-source automated evidence verified; production backend V163 deployed and source-verified. Owner authorized eight manual acceptance deferrals, recorded separately while release held. Protected configuration and final approval remain pending.",
+  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "reason": "Owner authorized V435 publication and eight manual deferrals. Production V163 deployed and source-verified. Mandatory protected production readback, exact-source CI, signing and delivery verification remain required.",
   "previousPublishedRelease": {
     "versionName": "V432",
     "versionCode": 395,
@@ -22,15 +22,15 @@
   },
   "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
   "releasePreparation": {
-    "status": "V435_MANUAL_DEFERRAL_AUTHORIZED_PROTECTED_CONFIGURATION_PENDING",
+    "status": "V435_APPROVED_PENDING_PROTECTED_PUBLICATION",
     "change": "Reception workspace routing and Reception numeric Job Card / delivery follow-up sorting; Manager/Supervisor local sorting",
     "sourceVersionCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
     "manifest": "release-manifest.json"
   },
-  "approvedAt": null,
+  "approvedAt": "2026-12-02T13:34:59.236Z",
   "signedAcceptanceRun": 46871028726,
   "verificationRun": null,
-  "publishNonce": null,
+  "publishNonce": "V435-1ab22455-7b6e16ba-20261202133459236",
   "receptionVerificationRun": 46871028872,
   "accountantVerificationRun": 46871028841,
   "manualAcceptanceDeferral": {
@@ -51,5 +51,6 @@
       "production_backend_smoke",
       "production_authenticated_acceptance"
     ]
-  }
+  },
+  "authorizedBy": "zukaitauto"
 }

@@ -26,72 +26,90 @@
     "apkSha256": "e41e47e3023e950b501d38402fec9ea061f65b37cadf3b4d38e5ac9f1adcecb6"
   },
   "approval": {
-    "approvedForStaff": false,
-    "ownerPublicationRequested": false,
-    "releaseHeldByOwner": true,
+    "approvedForStaff": true,
+    "ownerPublicationRequested": true,
+    "releaseHeldByOwner": false,
     "releaseScope": "standard",
-    "authorizedBy": null,
-    "approvedAt": null,
-    "publishNonce": null,
+    "authorizedBy": "zukaitauto",
+    "approvedAt": "2026-12-02T13:34:59.236Z",
+    "publishNonce": "V435-1ab22455-7b6e16ba-20261202133459236",
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
-    "manualDeferral": null
+    "manualDeferral": {
+      "versionName": "V435",
+      "versionCode": 398,
+      "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
+      "signedAcceptanceRun": 46871028726,
+      "authorizedBy": "zukaitauto",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "reason": "Owner explicitly authorized deferral of all eight named manual V435 acceptance checks, where permitted; mandatory automated and security checks remain required.",
+      "checks": [
+        "client_https_restart",
+        "physical_android",
+        "physical_safari",
+        "full_data_preservation",
+        "fresh_backup_restored",
+        "pc_site_reconciled",
+        "production_backend_smoke",
+        "production_authenticated_acceptance"
+      ]
+    }
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     }
