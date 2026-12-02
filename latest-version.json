@@ -1,9 +1,9 @@
 {
-  "versionCode": 395,
-  "versionName": "V432",
+  "versionCode": 398,
+  "versionName": "V435",
   "status": "current",
   "package": "com.zukait.timetrack",
-  "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
-  "apkSha256": "e41e47e3023e950b501d38402fec9ea061f65b37cadf3b4d38e5ac9f1adcecb6",
-  "releaseTag": "release-V432-architecture-v2"
+  "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
+  "apkSha256": "55d3381b0ef0b20446ea70cc82f24f4b58522be6ebbbd8a05f51873f8d5a49c8",
+  "releaseTag": "release-V435-architecture-v2"
 }
