@@ -199,7 +199,8 @@ assert.match(updates, /V120 FINISHED \/ READY DELIVERY CYCLE AUTHORITY/, 'finish
 assert.match(updates, /function cycle\(no\)\{if\(typeof window\.v125CurrentCycle==='function'\)return window\.v125CurrentCycle\(no\)/, 'finished and ready logic must use the explicit current repeat-work cycle');
 assert.match(updates, /function complete\(no\)\{const rows=cycle\(no\);return rows\.length>0&&rows\.every\(a=>a\.completed\)\}/, 'a Job Card must finish only when every assignment in the current cycle is complete');
 assert.match(updates, /function readyJobs\(\)\{return finishedJobs\(false\)\.filter\(j=>!j\.delivered\)\}/, 'delivered Job Cards must be excluded from Ready for Delivery');
-assert.match(updates, /openSupervisorFinishedWindow=function\(\)\{showSupervisorModal\('✅ Finished Job Cards Today',table\(finishedJobs\(true\),'supervisor'\)\)\}/, 'Supervisor Finished Jobs must show unique completed Job Cards');
+assert.match(updates, /function finishedJobs\(todayOnly\)\{.*return jobs\(\)\.filter\(j=>j&&j\.no!==H&&!j\.archived&&complete\(j\.no\)&&\(!todayOnly\|\|completedAt\(j\.no\)>=day\)\)/, 'Finished Jobs must use completed Job Cards, not individual assignments');
+assert.match(updates, /window\.openSupervisorFinishedWindow=function\(\)\{const f=window\.zukaitJobTypeFilter,resolve=j=>j,render=r=>table\(r,'supervisor'\);showSupervisorModal\('✅ Finished Job Cards Today',f\.renderList\('finishedSupervisorTypes',finishedJobs\(true\),resolve,render\)\);f\.bindList\('finishedSupervisorTypes',\(\)=>finishedJobs\(true\),resolve,render\)\}/, 'Supervisor Finished Jobs must preserve the completed Job Card source through initial render and filter changes');
 assert.match(updates, /v120SyncJobLifecycle/, 'parent Job Card status must synchronize to the current normal or repeat-work cycle');
 
 // Native dialog contract: no WebView URL banner should be shown to users.
