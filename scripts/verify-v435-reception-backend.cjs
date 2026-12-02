@@ -73,3 +73,47 @@ function requireProductionVerification(productionBaseline, qa, liveProduction) {
 }
 
 module.exports = {verify, requireProductionVerification};
+
+function verifyPublisherSource(candidate) {
+  assert.equal(candidate.sourceCommit, source);
+  assert.equal(candidate.versionName, 'V435');
+  assert.equal(candidate.versionCode, 398);
+  assert.equal(git('diff', '--name-status', '--no-renames', baseline, source, '--', 'supabase/').toString(),
+    'M\t' + prefix + changedFile + '\n');
+  assert.ok(git('show', source + ':app/src/main/assets/offline_test.html')
+    .includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'));
+}
+
+function verifyDownloadedProduction(candidate, previous, before, after, directory) {
+  verifyPublisherSource(candidate);
+  assert.equal(previous.sourceCommit, baseline);
+  assert.equal(previous.versionName, 'V432');
+  assert.equal(previous.versionCode, 395);
+  const keys = ['slug', 'version', 'status', 'verify_jwt', 'import_map', 'entrypoint_path', 'import_map_path', 'ezbr_sha256'];
+  for (const key of keys) assert.equal(before[key], after[key], 'Production changed during readback: ' + key);
+  const path = require('node:path');
+  const files = [];
+  function read(dir, prefix = '') {
+    for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+      const name = prefix + entry.name;
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) read(file, name + '/');
+      else {
+        assert.ok(entry.isFile(), 'Unexpected entry in readback: ' + name);
+        files.push({name, content:fs.readFileSync(file, 'utf8')});
+      }
+    }
+  }
+  read(directory);
+  const inventory = files.map(entry => entry.name).sort();
+  assert.equal(sha256(inventory.join('\n')), 'b9c1ebd4931423ebf3acac28efe35be41acf4e1b8c71ed0134fcd168ba6250e9',
+    'Unexpected production function inventory');
+  assert.ok(Number.isSafeInteger(after.version) && after.version > 162);
+  assert.match(after.ezbr_sha256, /^[a-f0-9]{64}$/);
+  assert.notEqual(after.ezbr_sha256, '056098df97628f962ebff4472a31c2461da6e61f006a53f90499fc0053619652');
+  const live = checkExport({...after, files}, productionProject, 'workshop-api', source);
+  return {backendChanged:true, productionVersion:after.version, receptionSha256:live.get(changedFile)};
+}
+
+module.exports.verifyPublisherSource = verifyPublisherSource;
+module.exports.verifyDownloadedProduction = verifyDownloadedProduction;

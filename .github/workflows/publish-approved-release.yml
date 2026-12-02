@@ -322,6 +322,13 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15376922028" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:74781ecd9f379f0d1267990372cab642c2aa3c35c6090f10743b80eaba6c0c20"'
             EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
           fi
+          if [ "$SOURCE_COMMIT" = "1ab22455b4b8fc86c12c321e87f06420c5ace826" ] && [ "$(jq -r '.productionBackendChanges' release-request.json)" = true ]; then
+            EXCLUDES+=(':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/reusable-release-tests.yml'
+              ':(exclude)scripts/verify-v435-reception-backend.cjs' ':(exclude)docs/v435-reception-backend-evidence.json'
+              ':(exclude)scripts/reusable-release-approval.cjs' ':(exclude)scripts/reusable-release-manifest.cjs'
+              ':(exclude)scripts/reusable-release-preflight.cjs' ':(exclude)tests/reusable-release-v435-reception.cjs')
+            echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV"
+          fi
           if ! git diff --quiet "$SOURCE_COMMIT" "$GITHUB_SHA" -- . "${EXCLUDES[@]}"; then
             echo "Production source drift detected after approved source commit:"
             git diff --name-only "$SOURCE_COMMIT" "$GITHUB_SHA" -- . ':(exclude)release-request.json'
@@ -336,7 +343,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f release-manifest.json ]; then
-            node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");const {validateManifest,approvalInput}=require("./scripts/reusable-release-manifest.cjs");validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);require("./scripts/reusable-release-approval.cjs").validateApproval({candidate:m.candidate,approval:approvalInput(m),acceptance:m.acceptance,previous:m.previous,authorizedOwner:process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER,backendChanged:false})'
+            node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");const {validateManifest,approvalInput}=require("./scripts/reusable-release-manifest.cjs");validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);require("./scripts/reusable-release-approval.cjs").validateApproval({candidate:m.candidate,approval:approvalInput(m),acceptance:m.acceptance,previous:m.previous,authorizedOwner:process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER,backendChanged:m.approval.productionBackendChanges})'
           else
             node scripts/verify-v305-acceptance.cjs
           fi
@@ -395,6 +402,24 @@ jobs:
           test -s /tmp/zukait-release-verifier.cjs
           node --check /tmp/zukait-release-verifier.cjs
 
+      - name: Read back the live V435 production function
+        if: env.V435_RECEPTION_BACKEND == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_FUNCTION_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          umask 077
+          READBACK=$(mktemp -d "$RUNNER_TEMP/v435-readback.XXXXXX")
+          cd "$READBACK"
+          PROJECT=pjknotnjkufadqavcmii
+          URL="https://api.supabase.com/v1/projects/$PROJECT/functions/workshop-api"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$URL" > before.json
+          npx --yes supabase@2.76.15 functions download workshop-api --project-ref "$PROJECT" --use-api
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$URL" > after.json
+          echo "ZUKAIT_PRODUCTION_READBACK=$READBACK" >> "$GITHUB_ENV"
+
       - name: Validate reusable manifest at protected approval commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -407,6 +432,7 @@ jobs:
           node scripts/reusable-release-preflight.cjs release-manifest.json > "$RUNNER_TEMP/reusable-preflight.json"
           mkdir -p "$RUNNER_TEMP/reusable-validator"
           cp scripts/reusable-release-*.cjs "$RUNNER_TEMP/reusable-validator/"
+          cp scripts/verify-v435-reception-backend.cjs "$RUNNER_TEMP/reusable-validator/"
           cp release-manifest.json "$RUNNER_TEMP/reusable-manifest.json"
           ID=$(jq -er '.candidate.signedArtifactId' "$RUNNER_TEMP/reusable-manifest.json")
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > "$RUNNER_TEMP/reusable-approved.zip"
