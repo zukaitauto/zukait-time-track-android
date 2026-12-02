@@ -67,11 +67,18 @@ jobs:
             exit 1
           fi
           PINNED_REF="approved-$(printf '%s' "$APPROVED_VERSION" | tr '[:upper:]' '[:lower:]')-source"
+          if [ "$APPROVED_VERSION" = V433 ] && [ "$(jq -r .productionBackendChanges release-request.json)" = true ]; then
+            PINNED_REF="approved-v433-source-$APPROVED_SOURCE"
+            echo "APPROVED_V433_BACKEND=true" >> "$GITHUB_ENV"
+          fi
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PINNED_REF" >/tmp/approved-ref.json 2>/dev/null; then
             # A pre-created release metadata ref avoids granting the workflow
             # permission to create refs for a source containing workflow edits.
             # The exact source comparison below applies to either named ref.
             PINNED_BRANCH="release/$(printf '%s' "$APPROVED_VERSION" | tr '[:upper:]' '[:lower:]')-approved-source"
+            if [ "$PINNED_REF" = "approved-v433-source-$APPROVED_SOURCE" ]; then
+              PINNED_BRANCH="release/v433-$APPROVED_SOURCE"
+            fi
             if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$PINNED_BRANCH" >/tmp/approved-ref.json 2>/dev/null; then
               gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$PINNED_REF" -f sha="$APPROVED_SOURCE" >/tmp/approved-ref.json
             fi
@@ -110,6 +117,10 @@ jobs:
             test "$(git rev-parse origin/architecture-v2)" = "$GITHUB_SHA" || { echo "architecture-v2 release must run from current branch HEAD"; exit 1; }
           fi
           EXCLUDES=(':(exclude)release-manifest.json' ':(exclude)release-request.json' ':(exclude)latest-version.json' ':(exclude)release-accountant-activation.json' ':(exclude)docs/INSURANCE_V305_ACCEPTANCE_GATE.json')
+          if [ "$SOURCE_COMMIT" = "a46b8b9e8af8bcee299f0a53d5a027155fa7fecb" ] && [ "$(jq -r .productionBackendChanges release-request.json)" = true ]; then
+            # Only the protected approval controller, its regression, and its QA evidence may follow the signed source.
+            EXCLUDES+=(':(exclude).github/workflows/publish-approved-release.yml' ':(exclude)scripts/reusable-release-v433-backend.cjs' ':(exclude)scripts/reusable-release-manifest.cjs' ':(exclude)scripts/reusable-release-approval.cjs' ':(exclude)scripts/reusable-release-preflight.cjs' ':(exclude)scripts/verify-v433-backend.py' ':(exclude)docs/v433-backend-release-evidence.json' ':(exclude)tests/reusable-release-v433-backend.cjs')
+          fi
           if [ "$UI_ONLY_PUBLICATION" = "true" ]; then
             # Runtime assets stay strictly pinned. Only this reviewed publication
             # controller, its waiver record, and controller tests may differ.
@@ -336,7 +347,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f release-manifest.json ]; then
-            node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");const {validateManifest,approvalInput}=require("./scripts/reusable-release-manifest.cjs");validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);require("./scripts/reusable-release-approval.cjs").validateApproval({candidate:m.candidate,approval:approvalInput(m),acceptance:m.acceptance,previous:m.previous,authorizedOwner:process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER,backendChanged:false})'
+            node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");const {validateManifest,approvalInput}=require("./scripts/reusable-release-manifest.cjs");validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);require("./scripts/reusable-release-approval.cjs").validateApproval({candidate:m.candidate,approval:approvalInput(m),acceptance:m.acceptance,previous:m.previous,authorizedOwner:process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER,backendChanged:m.approval.productionBackendChanges})'
           else
             node scripts/verify-v305-acceptance.cjs
           fi
@@ -395,8 +406,20 @@ jobs:
           test -s /tmp/zukait-release-verifier.cjs
           node --check /tmp/zukait-release-verifier.cjs
 
+      - name: Read live V433 production deployment metadata
+        if: env.APPROVED_V433_BACKEND == 'true'
+        env:
+          SUPABASE_READ_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_FUNCTION_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_READ_TOKEN"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $SUPABASE_READ_TOKEN" \
+            https://api.supabase.com/v1/projects/pjknotnjkufadqavcmii/functions/workshop-api > "$RUNNER_TEMP/v433-production.json"
+
       - name: Validate reusable manifest at protected approval commit
         env:
+          ZUKAIT_V433_PRODUCTION_RECEIPT: ${{ vars.ZUKAIT_V433_PRODUCTION_RECEIPT }}
+          ZUKAIT_LIVE_FUNCTION_METADATA: ${{ runner.temp }}/v433-production.json
           GH_TOKEN: ${{ github.token }}
           ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
         shell: bash

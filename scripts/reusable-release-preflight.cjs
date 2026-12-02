@@ -9,7 +9,12 @@ const {verifyClientOnly}=require('./reusable-release-stock-policy.cjs');
 function preflight({manifest,live,owner,repository,api,git}){
  validateManifest(manifest);
  assert.equal(repository,'zukaitauto/zukait-time-track-android');
- const safety=verifyClientOnly(manifest,live,git);
+ let safety;
+ if(manifest.approval.productionBackendChanges){
+  const {verifyBackend,readProductionVerification}=require('./reusable-release-v433-backend.cjs');
+  const {production,receipt}=readProductionVerification();
+  safety=verifyBackend(manifest,live,production,receipt,git);
+ }else safety=verifyClientOnly(manifest,live,git);
  validateApproval({candidate:manifest.candidate,approval:approvalInput(manifest),acceptance:manifest.acceptance,previous:live,authorizedOwner:owner,backendChanged:safety.backendChanged});
  const evidence=collectManifest(manifest,repository,api);
  return {verified:true,publicationAuthorizedByThisModule:false,sourceCommit:evidence.candidate.sourceCommit,artifactId:evidence.artifact.id,workflowIds:evidence.runs.map(r=>r.id)};
