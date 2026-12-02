@@ -55,6 +55,9 @@ try {
   assert.match(workflow.slice(preflight, creation), /node scripts\/reusable-release-preflight.cjs/);
   const {preflight: check} = require('../scripts/reusable-release-preflight.cjs');
   const manifest = structuredClone(require('../release-manifest.json'));
+  Object.assign(manifest.approval,{productionBackendChanges:true,backendDeploymentRequired:true,approvedForStaff:false,ownerPublicationRequested:false,releaseHeldByOwner:true,authorizedBy:null,approvedAt:null,publishNonce:null,manualDeferral:null});
+  manifest.previous={...previous,releaseTag:'release-V432-architecture-v2',apkSha256:'e41e47e3023e950b501d38402fec9ea061f65b37cadf3b4d38e5ac9f1adcecb6'};
+  for(const k of Object.keys(manifest.acceptance))manifest.acceptance[k]={status:'PENDING',passed:false,evidence:null,verifiedBy:null,verifiedAt:null};
   Object.assign(manifest.candidate, candidate, {
     signedAcceptanceRun:1, signedArtifactId:9, signedArtifactDigest:'sha256:'+'a'.repeat(64),
     workflowRuns:Object.fromEntries(Object.keys(manifest.candidate.workflowRuns).map((name,i)=>[name,name==='build-signed-acceptance.yml'?1:i+2]))
