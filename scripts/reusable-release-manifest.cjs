@@ -34,7 +34,14 @@ function validateManifest(m){
  exactKeys(a,['approvedForStaff','ownerPublicationRequested','releaseHeldByOwner','releaseScope','authorizedBy','approvedAt','publishNonce','productionBackendChanges','backendDeploymentRequired','phase2ActivationApproved','manualDeferral'],'Approval');
  assert.equal(a.releaseScope,'standard');
  // This initial policy is deliberately limited to client-only releases.
- for(const k of ['productionBackendChanges','backendDeploymentRequired','phase2ActivationApproved'])assert.equal(a[k],false);
+ assert.equal(a.phase2ActivationApproved,false);
+ if(a.productionBackendChanges===true){
+  require('./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
+  assert.equal(a.backendDeploymentRequired,true);
+ }else{
+  assert.equal(a.productionBackendChanges,false);
+  assert.equal(a.backendDeploymentRequired,false);
+ }
  for(const k of ['approvedForStaff','ownerPublicationRequested','releaseHeldByOwner'])assert.equal(typeof a[k],'boolean');
  exactKeys(m.acceptance,manualChecks,'Acceptance');
  for(const k of manualChecks){

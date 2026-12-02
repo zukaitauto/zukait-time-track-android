@@ -9,7 +9,15 @@ const {verifyClientOnly}=require('./reusable-release-stock-policy.cjs');
 function preflight({manifest,live,owner,repository,api,git}){
  validateManifest(manifest);
  assert.equal(repository,'zukaitauto/zukait-time-track-android');
- const safety=verifyClientOnly(manifest,live,git);
+ let safety;
+ if(manifest.approval.productionBackendChanges){
+  const fs=require('node:fs'),path=require('node:path');
+  const dir=process.env.ZUKAIT_PRODUCTION_READBACK;
+  assert.ok(dir,'Independent production readback required');
+  const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
+  safety=require('./verify-v435-reception-backend.cjs').verifyDownloadedProduction(
+   manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'));
+ }else safety=verifyClientOnly(manifest,live,git);
  validateApproval({candidate:manifest.candidate,approval:approvalInput(manifest),acceptance:manifest.acceptance,previous:live,authorizedOwner:owner,backendChanged:safety.backendChanged});
  const evidence=collectManifest(manifest,repository,api);
  return {verified:true,publicationAuthorizedByThisModule:false,sourceCommit:evidence.candidate.sourceCommit,artifactId:evidence.artifact.id,workflowIds:evidence.runs.map(r=>r.id)};
