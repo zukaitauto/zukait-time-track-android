@@ -20,7 +20,7 @@
     "releaseTag": "release-V432-architecture-v2",
     "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a"
   },
-  "sourceCommit": "7b54f403ebe29663a53f85d29163a734af25eed0",
+  "sourceCommit": "af91348432483d74f2189221e749e3ba809edba3",
   "releasePreparation": {
     "status": "OWNER_AUTHORIZED_DEFERRALS_PROTECTED_PUBLICATION_PENDING",
     "change": "Receptionist secure workspace routing and prior Job Card sorting",
