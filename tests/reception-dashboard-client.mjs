@@ -49,6 +49,7 @@ w.fetch=async(_url,args)=>{
 };
 Object.defineProperty(w.crypto,"randomUUID",{configurable:true,value:()=> "f474101c-73a4-4c0b-930d-5aa5cd6feb64"});
 w.eval(fs.readFileSync("app/src/main/assets/v2/features/insurance/reception.js","utf8"));
+w.eval(fs.readFileSync("app/src/main/assets/job_type_filter.js","utf8"));
 w.eval(fs.readFileSync("app/src/main/assets/reception_dashboard.js","utf8"));
 const settle=async()=>{for(let i=0;i<20;i++)await new Promise(resolve=>setImmediate(resolve));};
 await w.zukaitReception.open();await settle();
@@ -125,6 +126,9 @@ for(const [key,name] of Object.entries(headings)){
 }
 await click('#rc-root [data-rdb=tile][data-section=jobs]');
 assert.equal(w.document.querySelectorAll(".rdb-job-table tbody tr").length,1,"Job Card list renders a row in the current table layout");
+assert.equal(w.document.querySelector("#rdbJobType [aria-pressed=true]").dataset.zjt,"all");
+for(const kind of ["insurance","cash","all"]){const before=commands.length;await click(`#rdbJobType [data-zjt=${kind}]`);assert.equal(commands.length,before+1,"One explicit Reception filter request");assert.equal(commands.at(-1).company_filter,kind);assert.equal(commands.at(-1).page,0);assert.equal(w.document.querySelector("#rdbJobType [aria-pressed=true]").dataset.zjt,kind);}
+const beforeRepeat=commands.length;await click("#rdbJobType [data-zjt=all]");assert.equal(commands.length,beforeRepeat,"Repeated selected filter sends no request");
 assert.equal(w.document.querySelector('.rdb-location').textContent,'VIG');
 assert.equal(w.document.querySelector('.rdb-job-table [data-rdb="vehicle-location"]'),null,'duplicate list location action is removed');
 assert.ok(w.document.querySelector('.rdb-location').classList.contains('rdb-vig'));
