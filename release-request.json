@@ -13,24 +13,25 @@
   "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "V434 release validation correction: held pending fresh exact-source CI and signed artifact evidence; no Stock activation or backend change.",
+  "reason": "All eight mandatory exact-source CI workflows passed; signed artifact recorded. Held pending manual acceptance or explicit renewed owner approval.",
   "previousPublishedRelease": {
     "versionName": "V432",
     "versionCode": 395,
     "releaseTag": "release-V432-architecture-v2",
     "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a"
   },
-  "sourceCommit": null,
+  "sourceCommit": "8fa1fa5456b7a90716fd083e0a9d5f7d30223f8b",
   "releasePreparation": {
-    "status": "V434_EXACT_SOURCE_QA_PENDING",
+    "status": "V434_EXACT_SOURCE_CI_PASSED_APPROVAL_PENDING",
     "change": "Receptionist secure workspace routing",
-    "sourceVersionCommit": null,
-    "manifest": "release-manifest.json"
+    "sourceVersionCommit": "8fa1fa5456b7a90716fd083e0a9d5f7d30223f8b",
+    "manifest": "release-manifest.json",
+    "signedArtifactId": 15587233342
   },
   "approvedAt": null,
-  "signedAcceptanceRun": null,
-  "verificationRun": null,
+  "signedAcceptanceRun": 46848062566,
+  "verificationRun": 46848062192,
   "publishNonce": null,
-  "receptionVerificationRun": null,
-  "accountantVerificationRun": null
+  "receptionVerificationRun": 46848062143,
+  "accountantVerificationRun": 46848062379
 }
