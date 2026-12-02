@@ -184,7 +184,7 @@
   }
   const label=key=>definitions.find(x=>x[0]===key)?.[1]||"Reception";
   function filterHtml(){
-    return (section==='checklists'?'<label>Checklist Status<select data-rdb-filter="checklist_status"><option value="all">All</option><option value="pending"'+(filters.checklist_status==='pending'?' selected':'')+'>Pending</option><option value="opened"'+(filters.checklist_status==='opened'?' selected':'')+'>JC Opened</option><option value="not_opened"'+(filters.checklist_status==='not_opened'?' selected':'')+'>Job Card Not Open</option></select></label>':'')+'<div class="rdb-filter">'+
+    return window.zukaitJobTypeFilter.html('rdbJobType',filters.company_filter)+(section==='checklists'?'<label>Checklist Status<select data-rdb-filter="checklist_status"><option value="all">All</option><option value="pending"'+(filters.checklist_status==='pending'?' selected':'')+'>Pending</option><option value="opened"'+(filters.checklist_status==='opened'?' selected':'')+'>JC Opened</option><option value="not_opened"'+(filters.checklist_status==='not_opened'?' selected':'')+'>Job Card Not Open</option></select></label>':'')+'<div class="rdb-filter">'+
       '<label class="rdb-company-filter">Company / Job Type<select data-rdb-filter="company_filter">'+companyOptionsHtml()+'</select></label>'+
       '<label>Search<input data-rdb-filter="search" placeholder="RC / JC / registration / vehicle" value="'+safe(filters.search)+'"></label>'+
       '<label>Month<input type="month" data-rdb-filter="month" value="'+safe(filters.month)+'"></label>'+
@@ -364,6 +364,7 @@
     root.addEventListener('keydown',event=>{if(event.target.matches('.rdb-checklist-click')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.click()}});
     root.addEventListener("input",onFilter);
     root.addEventListener("change",onFilter);
+    window.zukaitJobTypeFilter.bind("rdbJobType",value=>{if(filters.company_filter===value)return;const select=root.querySelector('[data-rdb-filter="company_filter"]');if(select){select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));}});
     showRows();
   }
   function showRows(){
@@ -438,6 +439,7 @@
       filters.missing_only=event.target.value==="missing";
       filters.dated_only=event.target.value==="dated";
     }else filters[k]=event.target.value;
+    if(k==="company_filter")window.zukaitJobTypeFilter.sync("rdbJobType",filters.company_filter);
     if(event.type==="input"&&k!=="search")return;
     clearTimeout(pendingTimer);page=0;
     if(k==="search")pendingTimer=setTimeout(()=>load(),280);
