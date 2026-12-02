@@ -253,10 +253,15 @@
       title === "Open Job Card" || title.startsWith("Job Card ") ||
       title === "Reception Access" ? "home" :
       title.startsWith("Edit ") || current?.record?.rc_no ? "view" : "home";
+    const receptionist = window.me?.role === "Receptionist";
+    const backButton = '<button type="button" data-rc-action="back">← Back</button>';
+    const closeButton = '<div class="rc-actions"><button type="button" data-rc-action="close">Close</button></div>';
     openModal(
-      '<section class="rc" id="rc-root"><header class="rc-topbar"><button type="button" data-rc-action="back">← Back</button><h3>' +
-        esc(title) +
-        '</h3><div class="rc-actions"><button type="button" data-rc-action="close">Close</button></div></header><div id="rc-error" class="rc-error" role="alert"></div>' +
+      '<section class="rc" id="rc-root"><header class="rc-topbar">' +
+        (receptionist && backTarget === "close" ? "" : backButton) +
+        "<h3>" + esc(title) + "</h3>" +
+        (receptionist ? "" : closeButton) +
+        '</header><div id="rc-error" class="rc-error" role="alert"></div>' +
         body +
         "</section>",
     );

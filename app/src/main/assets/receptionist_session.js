@@ -38,14 +38,25 @@
   }finally{clearTimeout(timer)}
  }
  function password(){const first=prompt('New password (at least 8 characters)');if(first===null)return null;if(first.length<8)throw Error('Password must be at least 8 characters.');if(prompt('Confirm new password')!==first)throw Error('Passwords do not match.');return first;}
+ async function openDashboard(){
+  if(window.me?.role!=='Receptionist')return;
+  try{await window.zukaitReception.open()}catch(e){
+   error(e);
+   const workspace=el('workspace');
+   if(window.me?.role!=='Receptionist'||workspace.firstElementChild)return;
+   const retry=document.createElement('button');
+   retry.type='button';retry.textContent='Retry Reception Dashboard';retry.onclick=openDashboard;
+   workspace.appendChild(retry);
+  }
+ }
  async function open(user){
   window.me=user;document.body.classList.add('receptionist-workspace');el('identity').textContent=user.name+' · Receptionist';el('login').classList.add('hidden');el('reception-app').classList.remove('hidden');el('message').textContent='';
-  await window.zukaitReception.open();window.zukaitSessionPrivacy?.unlock();
+  await openDashboard();window.zukaitSessionPrivacy?.unlock();
   if(window.zukaitVehicleIndexQaSync){const key=token;void window.zukaitVehicleIndexQaSync.start({read:body=>request('workshop-api',body),isCurrent:()=>token===key&&window.me?.id===user.id&&window.me?.role==='Receptionist'&&!window.zukaitSessionPrivacy?.locked});}
   if(pending())el('message').textContent='A delivery awaits confirmation. Open Vehicle Delivery and confirm the saved action.';
  }
  window.openModal=html=>{el('workspace').innerHTML=html};
- window.closeModal=()=>{el('workspace').innerHTML=''};
+ window.closeModal=openDashboard;
  window.zukaitAuth={getToken:()=>token};
  el('login').onsubmit=async event=>{
   event.preventDefault();if(busy)return;busy=true;const button=event.currentTarget.querySelector('button');button.disabled=true;
@@ -59,7 +70,7 @@
  };
  el('logout').onclick=async()=>{if(window.zukaitSessionPrivacy)return window.zukaitSessionPrivacy.signOut();const old=token;clear();if(old)try{await request('staff-auth',{action:'logout',session_token:old})}catch(e){error(Error('Local sign-out complete. Ask the Manager to revoke the old session if the server could not be reached.'))}};
  el('change-password').onclick=async()=>{try{const current=prompt('Current password');if(current===null)return;const next=password();if(next===null)return;const user=window.me;const result=await request('staff-auth',{action:'change_password',user_id:user.id,current_password:current,new_password:next});saveSession(result.session_token,user)}catch(e){error(e)}};
- el('checklists').onclick=()=>window.zukaitReception.open().catch(error);
+ el('checklists').onclick=openDashboard;
  const journalKey=()=>{if(!window.me?.id)throw Error('Sign in first.');return 'zukait_receptionist_delivery_v1:'+BASE+':'+window.me.id};
  function pending(){const raw=localStorage.getItem(journalKey());if(!raw)return null;try{const body=JSON.parse(raw);if(!body||Array.isArray(body)||Object.keys(body).some(k=>!['action','operation','jobCard','expectedQcRevision','expectedVehicleIdentity','request_id'].includes(k))||body.action!=='receptionist_deliver'||body.operation!=='DELIVER'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id)||typeof body.expectedVehicleIdentity!=='string'||typeof body.jobCard!=='string'||!body.jobCard.trim()||!Number.isSafeInteger(body.expectedQcRevision)||body.expectedQcRevision<0)throw Error();return body;}catch(_){throw Error('The saved delivery request is unreadable. Keep this device data and ask the Manager to reconcile it.');}}
  async function deliver(body){

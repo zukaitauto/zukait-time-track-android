@@ -49,7 +49,20 @@ async function runtime(saved=[],fetchImpl=fetch){
 }
 let {dom,w}=await runtime();
 assert.ok(w.document.getElementById('login').classList.contains('hidden'));
+assert.equal(w.document.getElementById('checklists').textContent,'Reception Dashboard');
+assert.equal(w.document.querySelector('[data-rc-action="back"]'),null);
+assert.equal(w.document.querySelector('[data-rc-action="close"]'),null);
+const reopen=w.zukaitReception.open;
+w.document.getElementById('workspace').replaceChildren();
+w.zukaitReception.open=async()=>{throw Error('QA unavailable')};
+await w.closeModal();
+assert.equal(w.document.getElementById('workspace').textContent,'Retry Reception Dashboard');
+w.zukaitReception.open=reopen;
+await w.closeModal();
+assert.ok(w.document.getElementById('rc-root'),'Returning to Reception must render the workspace');
+
 await w.zukaitReception.openRecord('RC-QA');
+assert.ok(w.document.querySelector('[data-rc-action="back"]'),'Checklist detail offers Back');
 assert.equal(w.document.querySelector('[data-rc-action="outcome"]'),null);
 assert.equal(w.document.querySelector('[data-rc-action="parts"]'),null);
 assert.equal(w.document.querySelector('[data-rc-action="cancel-job"]'),null);
