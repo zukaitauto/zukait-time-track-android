@@ -1,0 +1,77 @@
+{
+  "candidate": "3ff82206e5054726325e6268a9173720eabc1e26",
+  "qa": {
+    "function": "workshop-api-v433-qa",
+    "version": 1,
+    "bundleSha256": "d11e8cc0fc25e1ca2b283c41f6fc4e546659844ead6e7d354fdd65c0879bfdb1",
+    "fileCount": 62
+  },
+  "productionBaseline": {
+    "function": "workshop-api",
+    "version": 162,
+    "bundleSha256": "056098df97628f962ebff4472a31c2461da6e61f006a53f90499fc0053619652",
+    "fileCount": 62
+  },
+  "changedBackendFiles": [
+    "accountant/api.js",
+    "extensions/mechanical_qc_overview.js",
+    "extensions/mechanical_section_api.js",
+    "reception_dashboard_rules.js"
+  ],
+  "signedAcceptance": {
+    "runId": 46697984472,
+    "artifactId": 15514209017,
+    "artifactDigest": "sha256:2f09d31dbf6f30dc0c5db8ff0a7a33ef1226d41467280cd0338e8cdf33353c19"
+  },
+  "candidateWorkflowRuns": [
+    {
+      "workflow": ".github/workflows/architecture-v2-android.yml",
+      "runId": 46697984456,
+      "conclusion": "success"
+    },
+    {
+      "workflow": ".github/workflows/connection-outage-safety.yml",
+      "runId": 46697984700,
+      "conclusion": "success"
+    },
+    {
+      "workflow": ".github/workflows/sync-traffic-check.yml",
+      "runId": 46697985539,
+      "conclusion": "success"
+    },
+    {
+      "workflow": ".github/workflows/mechanical-accounting-contracts.yml",
+      "runId": 46697984432,
+      "conclusion": "success"
+    },
+    {
+      "workflow": ".github/workflows/insurance-isolated-acceptance.yml",
+      "runId": 46697984531,
+      "conclusion": "success"
+    },
+    {
+      "workflow": ".github/workflows/build-apk.yml",
+      "runId": 46697984429,
+      "conclusion": "success"
+    },
+    {
+      "workflow": ".github/workflows/reception-check.yml",
+      "runId": 46697984723,
+      "conclusion": "success"
+    },
+    {
+      "workflow": ".github/workflows/build-signed-acceptance.yml",
+      "runId": 46697984472,
+      "conclusion": "success"
+    }
+  ],
+  "verification": {
+    "sortingRegressionScriptsPassed": 6,
+    "timerRegressionScriptsPassed": 5,
+    "qaEmployeeRevisionRead": "PASSED",
+    "qaManagerDashboard": "BLOCKED_QA_LOGIN",
+    "qaSupervisorDashboard": "BLOCKED_QA_LOGIN",
+    "productionDeployment": "PENDING",
+    "publication": "PENDING"
+  }
+}

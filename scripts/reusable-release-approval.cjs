@@ -16,8 +16,9 @@ function validateApproval({candidate,approval,acceptance,previous,authorizedOwne
  assert.ok(typeof approval.approvedAt==='string'&&Number.isFinite(Date.parse(approval.approvedAt)));
  assert.match(approval.publishNonce,/^[a-zA-Z0-9_-]{16,}$/);
  // Initial reusable path is client-only; server changes need separate verified policy.
- assert.equal(backendChanged,false);
- assert.equal(approval.productionBackendChanges,false);
+ if(backendChanged===true) require('./reusable-release-v433-backend.cjs').assertCandidate(candidate);
+ else assert.equal(backendChanged,false);
+ assert.equal(approval.productionBackendChanges,backendChanged);
  assert.equal(approval.backendDeploymentRequired,false);
  assert.equal(approval.phase2ActivationApproved,false);
  assert.deepEqual(Object.keys(acceptance).sort(),[...manualChecks].sort());
