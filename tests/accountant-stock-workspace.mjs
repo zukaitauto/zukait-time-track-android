@@ -22,7 +22,13 @@ const panel=w.zukaitCreateAccountStock({getUser:()=>user,project:'qa',canWrite:(
  if(x.operation==='ENTRY_CATALOG'&&catalogFailure)throw Error('catalog unavailable');
  if(x.operation==='ENTRY_CATALOG')return {items:[{materialId:'m',brandId:'b',material:'Primer',brand:'Brand A',department:'Both',unit:'Liter'}],hasMore:false};
  if(x.operation==='WRITE'){if(retryRejected)throw Error('stock_write_not_enabled');if(fail){fail=false;throw Error('timeout');}return {receipt:{final:true}}}
- if(x.operation==='INVOICE_LIST')return {invoices:[{id:'inv',invoice_number:'QA1',supplier:'Test',invoice_date:'2026-11-20',status:'active',revision:1,total_amount:2,lines:[{materialId:'m',brandId:'b',materialName:'Primer',brandName:'Brand A',unit:'Liter',quantity:1,priceMethod:'unit',price:2,totalAmount:2}]}],hasMore:false};
+ if(x.operation==='INVOICE_LIST'){
+  const invoice={id:'inv',invoice_number:'QA1',supplier:'Test',invoice_date:'2026-11-20',status:'active',revision:1,total_amount:2,lines:[{materialId:'m',brandId:'b',materialName:'Primer',brandName:'Brand A',unit:'Liter',quantity:1,priceMethod:'unit',price:2,totalAmount:2}]};
+  const newer={...invoice,id:'inv-newer',invoice_number:'QA90',invoice_date:'2026-11-21'};
+  const older={...invoice,id:'inv-older',invoice_number:'QA2',invoice_date:'2026-11-19'};
+  const invoices=[newer,invoice,older].filter(row=>row.invoice_number.includes(x.data.query||''));
+  return {invoices,hasMore:false};
+ }
  if(x.operation==='PRICE_RECONCILE_PREVIEW')return {required:false};
  if(x.operation==='PRICE_APPLY_REVIEW')return {review:[{action:'create',materialName:'Primer',brandName:'Brand A',date:'2026-11-25',rate:2,affected:0}]};
  if(x.operation==='PRICE_APPLY_APPLY')return {ok:true};
@@ -58,7 +64,11 @@ const search=d.querySelector('#as-search');search.value='Primer Brand';search.di
 await click('select-pair:0');d.querySelector('#as-qty').value='2';d.querySelector('#as-unit-price').value='3';d.querySelector('#as-unit-price').dispatchEvent(new w.Event('input',{bubbles:true}));
 assert.equal(d.querySelector('#as-total-price').value,'6.000');
 await click('add-line');assert.match(d.querySelector('#as-total').textContent,/6.000/);
-await click('invoices');d.querySelector('#as-history-query').value='QA1';await click('invoice-search');assert.equal(calls.at(-1).data.query,'QA1');await click('audit:0');assert.match(d.body.textContent,/A1/);
+await click('invoices');
+const historyLabels=[...d.querySelectorAll('#as-invoice-history summary b')].map(el=>el.textContent);
+assert.deepEqual(historyLabels,['QA90 · Test','QA1 · Test','QA2 · Test'],
+ 'Purchase history preserves newest-first server order across numeric invoice labels');
+d.querySelector('#as-history-query').value='QA1';await click('invoice-search');assert.equal(calls.at(-1).data.query,'QA1');await click('audit:0');assert.match(d.body.textContent,/A1/);
 await click('audit:0:1');assert.equal(calls.at(-1).page,1);assert.equal(calls.at(-1).data.invoiceId,'inv');
 await click('audit:0:0');assert.equal(calls.at(-1).page,0);
 await click('back');await click('department:Painting');await click('adjust');d.querySelector('#as-pair').value='m|b';d.querySelector('#as-counted').value='3';d.querySelector('#as-reason').value='QA recount';await click('save-adjust');assert.equal(calls.at(-1).command,'ADJUST');assert.equal(calls.at(-1).data.countedQuantity,3);
