@@ -24,7 +24,7 @@
   else saved.token=value;
   localStorage.setItem(SESSION,JSON.stringify(saved));token=value;window.me=user;
  }
- function clear(){window.zukaitVehicleIndexQaSync?.reset();token='';window.me=null;document.body.classList.remove('receptionist-workspace');try{bridge()?.clearSecureSessionToken?.()}catch(_){}localStorage.removeItem(SESSION);el('identity').textContent='';el('workspace').innerHTML='';el('reception-app').classList.add('hidden');el('login').classList.remove('hidden')}
+ function clear(){window.zukaitVehicleIndexQaSync?.reset();token='';window.me=null;document.body.classList.remove('receptionist-workspace');try{bridge()?.clearSecureSessionToken?.()}catch(_){}localStorage.removeItem(SESSION);el('identity').textContent='';account.open=false;account.classList.add('hidden');el('workspace').innerHTML='';el('reception-app').classList.add('hidden');el('login').classList.remove('hidden')}
  async function request(functionName,body){
   if(!navigator.onLine)throw Error('Offline. Reconnect before confirming a server action.');
   const requestToken=token,requestOwner=window.me?.id;
@@ -50,7 +50,7 @@
   }
  }
  async function open(user){
-  window.me=user;document.body.classList.add('receptionist-workspace');el('identity').textContent=user.name+' · Receptionist';el('login').classList.add('hidden');el('reception-app').classList.remove('hidden');el('message').textContent='';
+  window.me=user;document.body.classList.add('receptionist-workspace');el('identity').textContent=user.name+' · Receptionist';account.classList.remove('hidden');el('login').classList.add('hidden');el('reception-app').classList.remove('hidden');el('message').textContent='';
   await openDashboard();window.zukaitSessionPrivacy?.unlock();
   if(window.zukaitVehicleIndexQaSync){const key=token;void window.zukaitVehicleIndexQaSync.start({read:body=>request('workshop-api',body),isCurrent:()=>token===key&&window.me?.id===user.id&&window.me?.role==='Receptionist'&&!window.zukaitSessionPrivacy?.locked});}
   if(pending())el('message').textContent='A delivery awaits confirmation. Open Vehicle Delivery and confirm the saved action.';
@@ -68,9 +68,15 @@
    saveSession(result.session_token,result.user);await open(result.user);
   }catch(e){error(e)}finally{el('password').value='';button.disabled=false;busy=false}
  };
- el('logout').onclick=async()=>{if(window.zukaitSessionPrivacy)return window.zukaitSessionPrivacy.signOut();const old=token;clear();if(old)try{await request('staff-auth',{action:'logout',session_token:old})}catch(e){error(Error('Local sign-out complete. Ask the Manager to revoke the old session if the server could not be reached.'))}};
- el('change-password').onclick=async()=>{try{const current=prompt('Current password');if(current===null)return;const next=password();if(next===null)return;const user=window.me;const result=await request('staff-auth',{action:'change_password',user_id:user.id,current_password:current,new_password:next});saveSession(result.session_token,user)}catch(e){error(e)}};
- el('checklists').onclick=openDashboard;
+ const account=el('reception-account'),accountToggle=el('reception-account-toggle');
+ const about=el('reception-about'),aboutInfo=el('reception-about-info');
+ function closeAccount(){account.open=false;accountToggle.focus()}
+ about.onclick=()=>{aboutInfo.hidden=!aboutInfo.hidden;about.setAttribute('aria-expanded',String(!aboutInfo.hidden))};
+ account.addEventListener('toggle',()=>{if(!account.open){aboutInfo.hidden=true;about.setAttribute('aria-expanded','false')}});
+ account.addEventListener('keydown',event=>{if(event.key==='Escape'&&account.open){event.preventDefault();closeAccount()}});
+ document.addEventListener('click',event=>{if(account.open&&!account.contains(event.target))account.open=false});
+ el('logout').onclick=async()=>{closeAccount();if(window.zukaitSessionPrivacy)return window.zukaitSessionPrivacy.signOut();const old=token;clear();if(old)try{await request('staff-auth',{action:'logout',session_token:old})}catch(e){error(Error('Local sign-out complete. Ask the Manager to revoke the old session if the server could not be reached.'))}};
+ el('change-password').onclick=async()=>{closeAccount();try{const current=prompt('Current password');if(current===null)return;const next=password();if(next===null)return;const user=window.me;const result=await request('staff-auth',{action:'change_password',user_id:user.id,current_password:current,new_password:next});saveSession(result.session_token,user)}catch(e){error(e)}};
  const journalKey=()=>{if(!window.me?.id)throw Error('Sign in first.');return 'zukait_receptionist_delivery_v1:'+BASE+':'+window.me.id};
  function pending(){const raw=localStorage.getItem(journalKey());if(!raw)return null;try{const body=JSON.parse(raw);if(!body||Array.isArray(body)||Object.keys(body).some(k=>!['action','operation','jobCard','expectedQcRevision','expectedVehicleIdentity','request_id'].includes(k))||body.action!=='receptionist_deliver'||body.operation!=='DELIVER'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id)||typeof body.expectedVehicleIdentity!=='string'||typeof body.jobCard!=='string'||!body.jobCard.trim()||!Number.isSafeInteger(body.expectedQcRevision)||body.expectedQcRevision<0)throw Error();return body;}catch(_){throw Error('The saved delivery request is unreadable. Keep this device data and ask the Manager to reconcile it.');}}
  async function deliver(body){
@@ -112,7 +118,6 @@
   }
   if(!result.rows?.length)list.textContent='No linked vehicles to show.';
  }
- el('deliveries').onclick=()=>deliveries().catch(error);
  async function restore(){
   try{const saved=savedSession();if(!saved?.token||saved.user?.role!=='Receptionist')return;token=saved.token;const result=await request('staff-auth',{action:'session',session_token:token});saveSession(token,result.user);await open(result.user);}
   catch(e){if(e.status===401)clear();error(e)}
