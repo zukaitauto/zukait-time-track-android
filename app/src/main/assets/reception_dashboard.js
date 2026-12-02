@@ -15,6 +15,7 @@
     ["not-repaired","Not Repaired Vehicles","Reason and original Checklist","📝"],
     ["insurance","Insurance","Manager Insurance & LPO","📊"],
     ["ready","Ready to Deliver","Shared QC authority","🚙"],
+    ["vehicle-delivery","Vehicle Delivery","Deliver vehicles and confirm saved deliveries","🚚"],
     ["delivered","Delivered Vehicle List","Latest delivered first","📦"],
     ["followup","Delivery Follow-up","Promise date · no promise date","📅"],
     ["vehicle-master","Vehicle Master","Vehicle identity and registration","🚗"],
@@ -175,12 +176,12 @@
     `;
     document.head.appendChild(s);
   }
-  const countFor=key=>(["new","create-job","estimate"].includes(key)||masterKeys.includes(key))?"":key==="vwc"?counts.vwc??"":counts[key]??"";
+  const countFor=key=>(["new","create-job","estimate","vehicle-delivery"].includes(key)||masterKeys.includes(key))?"":key==="vwc"?counts.vwc??"":counts[key]??"";
   function tiles(){
-    return definitions.filter(d=>(d[0]!=="insurance"||role()==="Manager")&&(!masterKeys.includes(d[0])||masterRole())).map(([key,title,sub,icon])=>
+    return definitions.filter(d=>(d[0]!=="insurance"||role()==="Manager")&&(d[0]!=="vehicle-delivery"||role()==="Receptionist")&&(!masterKeys.includes(d[0])||masterRole())).map(([key,title,sub,icon])=>
       '<button type="button" class="rdb-card" data-rdb="tile" data-section="'+key+'" data-active="false" aria-label="Open '+safe(title)+'">'+
       '<span class="rdb-emoji" aria-hidden="true">'+icon+'</span><span class="rdb-content"><b>'+safe(title)+
-      '</b><small>'+safe(!backendAvailable&&!['new','checklists','estimate'].includes(key)?'Server update required':sub)+'</small></span><span class="rdb-count">'+safe(backendAvailable?countFor(key):'')+'</span></button>').join("");
+      '</b><small>'+safe(!backendAvailable&&!['new','checklists','estimate','vehicle-delivery'].includes(key)?'Server update required':sub)+'</small></span><span class="rdb-count">'+safe(backendAvailable?countFor(key):'')+'</span></button>').join("");
   }
   const label=key=>definitions.find(x=>x[0]===key)?.[1]||"Reception";
   function filterHtml(){
@@ -410,6 +411,7 @@
     latest=[];total=0;render();await load();
   }
   async function choose(next){
+    if(next==="vehicle-delivery"&&role()==="Receptionist")return window.zukaitReceptionist?.deliveries?.();
     if(!backendAvailable){
       if(next==='estimate'){
         if(typeof window.zukaitEstimate?.openHome!=='function')throw Error('Estimate module is unavailable. Reload and try again.');

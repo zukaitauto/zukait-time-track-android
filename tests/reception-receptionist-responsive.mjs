@@ -60,7 +60,15 @@ for(const engine of ['chromium','webkit']){
   await page.locator('[name=job_type]').selectOption('CREDIT');assert.equal(await page.locator('#rc-credit-account').isVisible(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${engine} ${width} direct credit intake overflow`);
   await page.locator('[name=job_type]').selectOption('CASH');assert.equal(await page.locator('#rc-credit-account').isVisible(),false);
-  await page.locator('#deliveries').click();await page.getByRole('button',{name:'Review vehicle delivery',exact:true}).waitFor();
+  await page.evaluate(()=>window.zukaitReceptionDashboard.home());
+  await page.locator('#reception-account-toggle').click();
+  await page.getByRole('button',{name:'About',exact:true}).click();
+  assert.equal(await page.locator('#reception-about-info').isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:'Change Password',exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:'Sign Out',exact:true}).isVisible(),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#reception-account').getAttribute('open'),null);
+  await page.getByRole('button',{name:'Open Vehicle Delivery',exact:true}).click();await page.getByRole('button',{name:'Review vehicle delivery',exact:true}).waitFor();
   assert.equal(await page.locator('#reception-delivery-back').count(),1);
   assert.equal(await page.locator('body.receptionist-workspace').count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${engine} ${width} delivery overflow`);
