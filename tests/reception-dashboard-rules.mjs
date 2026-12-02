@@ -202,3 +202,7 @@ assert.equal(lastInsurer.total,1);assert.equal(lastInsurer.rows[0].job_card,'PAG
 for(const value of [{},'unknown','insurer:','x'.repeat(261)])assert.equal(receptionDashboardProjection(ageData,[],{section:'jobs',company_filter:value}).code,'reception_invalid_filter');
 assert.equal(JSON.stringify(ageData),ageSnapshot);
 console.log('Days-open calendar boundaries, delivery cutoff, company/type isolation and filter-before-pagination passed');
+
+// Oman midnight fallback, missing dates and a stable numeric tie-break.
+const dateEdges={jobs:[{no:"JC100",createdAt:"2026-12-01T20:01:00Z"},{no:"JC2",promiseDate:"2026-12-02"},{no:"JC10",createdAt:"2026-12-01T19:59:00Z"},{no:"JC50"}]};
+assert.deepEqual(receptionDashboardProjection(dateEdges,[],{section:"followup"}).rows.map(r=>r.job_card),["JC10","JC2","JC100","JC50"]);

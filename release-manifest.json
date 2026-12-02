@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V434",
-    "versionCode": 397,
-    "sourceCommit": "8fa1fa5456b7a90716fd083e0a9d5f7d30223f8b",
-    "signedAcceptanceRun": 46848062566,
-    "signedArtifactId": 15587233342,
-    "signedArtifactDigest": "sha256:f972dc80eaa3e1e5e9c28fe094d650a864039c75a67892e5b8cd2fc2c59f4cca",
+    "versionName": "V435",
+    "versionCode": 398,
+    "sourceCommit": null,
+    "signedAcceptanceRun": null,
+    "signedArtifactId": null,
+    "signedArtifactDigest": null,
     "workflowRuns": {
-      "build-apk.yml": 46848062332,
-      "accountant-qa.yml": 46848062379,
-      "architecture-v2-android.yml": 46848062192,
-      "stock-live-data-safety.yml": 46848062394,
-      "connection-outage-safety.yml": 46848062157,
-      "mechanical-accounting-contracts.yml": 46848062423,
-      "build-signed-acceptance.yml": 46848062566,
-      "reception-check.yml": 46848062143
+      "build-apk.yml": null,
+      "accountant-qa.yml": null,
+      "architecture-v2-android.yml": null,
+      "stock-live-data-safety.yml": null,
+      "connection-outage-safety.yml": null,
+      "mechanical-accounting-contracts.yml": null,
+      "build-signed-acceptance.yml": null,
+      "reception-check.yml": null
     }
   },
   "previous": {
@@ -26,90 +26,72 @@
     "apkSha256": "e41e47e3023e950b501d38402fec9ea061f65b37cadf3b4d38e5ac9f1adcecb6"
   },
   "approval": {
-    "approvedForStaff": true,
-    "ownerPublicationRequested": true,
-    "releaseHeldByOwner": false,
+    "approvedForStaff": false,
+    "ownerPublicationRequested": false,
+    "releaseHeldByOwner": true,
     "releaseScope": "standard",
-    "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-02T09:14:24.035Z",
-    "publishNonce": "V434-8fa1fa54-46848062566",
-    "productionBackendChanges": false,
-    "backendDeploymentRequired": false,
+    "authorizedBy": null,
+    "approvedAt": null,
+    "publishNonce": null,
+    "productionBackendChanges": true,
+    "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
-    "manualDeferral": {
-      "versionName": "V434",
-      "versionCode": 397,
-      "sourceCommit": "8fa1fa5456b7a90716fd083e0a9d5f7d30223f8b",
-      "signedAcceptanceRun": 46848062566,
-      "authorizedBy": "zukaitauto",
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly renewed the manual-check deferral for corrected V434 source in ChatGPT; all eight remain unperformed and automated protected verification remains mandatory.",
-      "checks": [
-        "client_https_restart",
-        "physical_android",
-        "physical_safari",
-        "full_data_preservation",
-        "fresh_backup_restored",
-        "pc_site_reconciled",
-        "production_backend_smoke",
-        "production_authenticated_acceptance"
-      ]
-    }
+    "manualDeferral": null
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly renewed manual-check deferral for corrected V434 source in ChatGPT; this check was NOT PERFORMED.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     }

@@ -16,11 +16,11 @@ assert.equal(ctx.zukaitManagerWip.count(),4);assert.deepEqual(Array.from(ctx.zuk
 
 // Numeric Job Card IDs must sort before pagination even when their creation dates differ.
 const numericState={jobs:[
- {no:'JC100',createdAt:1},{no:'JC2',createdAt:3},{no:'JC10',createdAt:2}
+ {no:'JC100',createdAt:1},{no:'LEGACY',createdAt:2},{no:'JC2',createdAt:3},{no:'JC10',createdAt:2},{no:'OLD',createdAt:1}
 ],assign:[],sessions:[]};
 const numericCtx={state:numericState,me:{role:'Manager'},console,Date:FollowupDate,window:null};numericCtx.window=numericCtx;
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/manager_work_in_progress.js','utf8'),numericCtx);
-assert.deepEqual(Array.from(numericCtx.zukaitManagerWip.rows(),j=>j.no),['JC2','JC10','JC100']);
+assert.deepEqual(Array.from(numericCtx.zukaitManagerWip.rows(),j=>j.no),['JC2','JC10','JC100','OLD','LEGACY']);
 await ctx.zukaitManagerWip.open();assert.ok(html.indexOf('data-jc="OLD"')<html.indexOf('data-jc="NEW"'));assert.ok(fullPageCount>0,'Manager WIP must use full-page modal class');assert.match(html,/class="mwip mwip-page"/);
 assert.match(html,/<span>No\.<\/span><span>Opened<\/span>/,'The serial-number heading must precede Opened');assert.match(html,/<span>Registration<\/span>/);assert.match(html,/<span>Technicians<\/span>/);assert.match(html,/class="mwip-reg">/);assert.match(html,/class="mwip-assigned">/);
 assert.match(html,/data-jc="OLD"[^>]*><span class="mwip-serial">1<\/span>/,'Oldest Job Card receives serial 1');

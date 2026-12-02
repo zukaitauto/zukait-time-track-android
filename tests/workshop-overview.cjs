@@ -11,3 +11,7 @@ assert.equal(api.search(jobs,'not-found').length,0);
 assert.equal(api.unassigned([{no:'JC01'}],[{job:'jc01'}]).length,0);
 assert.equal(api.unassigned([{no:'JC01'}],[{job:'JC01',cancelled:true}]).length,1);
 console.log('PASS: queue excludes completed assignments, closed/delivered/archived cards and ID001; cancelled assignments re-enter queue; normalized registration and Job Card lookup.');
+
+const unsorted=[{no:'JC100'},{no:'JC2'},{no:'JC10'}];
+assert.equal(JSON.stringify(api.search(unsorted,'').map(j=>j.no)),JSON.stringify(['JC2','JC10','JC100']));
+assert.equal(JSON.stringify(unsorted.map(j=>j.no)),JSON.stringify(['JC100','JC2','JC10']));
