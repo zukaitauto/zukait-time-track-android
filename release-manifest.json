@@ -3,19 +3,19 @@
   "candidate": {
     "versionName": "V435",
     "versionCode": 398,
-    "sourceCommit": null,
-    "signedAcceptanceRun": null,
-    "signedArtifactId": null,
-    "signedArtifactDigest": null,
+    "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
+    "signedAcceptanceRun": 46871028726,
+    "signedArtifactId": 15598870783,
+    "signedArtifactDigest": "sha256:14201f71311e4531cfccc47f49f5d7a91ff4ba35f0799a0d6f411e410115d4f0",
     "workflowRuns": {
-      "build-apk.yml": null,
-      "accountant-qa.yml": null,
-      "architecture-v2-android.yml": null,
-      "stock-live-data-safety.yml": null,
-      "connection-outage-safety.yml": null,
-      "mechanical-accounting-contracts.yml": null,
-      "build-signed-acceptance.yml": null,
-      "reception-check.yml": null
+      "build-apk.yml": 46871028832,
+      "accountant-qa.yml": 46871028841,
+      "architecture-v2-android.yml": 46871028720,
+      "stock-live-data-safety.yml": 46871028848,
+      "connection-outage-safety.yml": 46871028749,
+      "mechanical-accounting-contracts.yml": 46871028935,
+      "build-signed-acceptance.yml": 46871028726,
+      "reception-check.yml": 46871028872
     }
   },
   "previous": {

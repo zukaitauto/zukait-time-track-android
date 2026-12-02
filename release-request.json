@@ -13,24 +13,24 @@
   "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
   "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
   "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "Held V435 candidate includes Reception workspace routing, local Job Card sorting and Reception server-side numeric Job Card and delivery follow-up date ordering. Accountant and Mechanical backend changes remain deferred. Requires authenticated QA and coordinated backend publication verification.",
+  "reason": "V435 exact-source automated evidence verified; production backend V163 deployed and source-verified. Authenticated Reception QA deferred by owner. Release remains held pending manual acceptance and protected production readback.",
   "previousPublishedRelease": {
     "versionName": "V432",
     "versionCode": 395,
     "releaseTag": "release-V432-architecture-v2",
     "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a"
   },
-  "sourceCommit": null,
+  "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
   "releasePreparation": {
-    "status": "V435_RECEPTION_BACKEND_QA_PENDING",
+    "status": "V435_PRODUCTION_SOURCE_VERIFIED_MANUAL_ACCEPTANCE_PENDING",
     "change": "Reception workspace routing and Reception numeric Job Card / delivery follow-up sorting; Manager/Supervisor local sorting",
-    "sourceVersionCommit": null,
+    "sourceVersionCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
     "manifest": "release-manifest.json"
   },
   "approvedAt": null,
-  "signedAcceptanceRun": null,
+  "signedAcceptanceRun": 46871028726,
   "verificationRun": null,
   "publishNonce": null,
-  "receptionVerificationRun": null,
-  "accountantVerificationRun": null
+  "receptionVerificationRun": 46871028872,
+  "accountantVerificationRun": 46871028841
 }
