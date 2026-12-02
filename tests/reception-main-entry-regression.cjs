@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const html=fs.readFileSync(path.join(__dirname,'../app/src/main/assets/offline_test.html'),'utf8');
+const render=html.match(/function render\(\)\{if\(!me\)return;[^\r\n]+/);
+assert.ok(render,'Shared renderer must remain present');
+assert.doesNotMatch(render[0],/location\s*\.\s*(replace|assign)\s*\(\s*['"]receptionist\.html/,'Reception must not redirect from shared dashboard renderer');
+assert.match(render[0],/if\(me.role==='Employee'\)renderEmployee\(\)/);
+assert.match(render[0],/renderManager\(\)/);
+console.log('PASS: shared renderer preserves Reception entry and other role routes');

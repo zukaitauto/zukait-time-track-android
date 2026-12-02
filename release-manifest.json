@@ -1,115 +1,97 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V435",
-    "versionCode": 398,
-    "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
-    "signedAcceptanceRun": 46871028726,
-    "signedArtifactId": 15598870783,
-    "signedArtifactDigest": "sha256:14201f71311e4531cfccc47f49f5d7a91ff4ba35f0799a0d6f411e410115d4f0",
+    "versionName": "V436",
+    "versionCode": 399,
+    "sourceCommit": null,
+    "signedAcceptanceRun": null,
+    "signedArtifactId": null,
+    "signedArtifactDigest": null,
     "workflowRuns": {
-      "build-apk.yml": 46871028832,
-      "accountant-qa.yml": 46871028841,
-      "architecture-v2-android.yml": 46871028720,
-      "stock-live-data-safety.yml": 46871028848,
-      "connection-outage-safety.yml": 46871028749,
-      "mechanical-accounting-contracts.yml": 46871028935,
-      "build-signed-acceptance.yml": 46871028726,
-      "reception-check.yml": 46871028872
+      "build-apk.yml": null,
+      "accountant-qa.yml": null,
+      "architecture-v2-android.yml": null,
+      "stock-live-data-safety.yml": null,
+      "connection-outage-safety.yml": null,
+      "mechanical-accounting-contracts.yml": null,
+      "build-signed-acceptance.yml": null,
+      "reception-check.yml": null
     }
   },
   "previous": {
-    "versionName": "V432",
-    "versionCode": 395,
-    "sourceCommit": "e512804889f92e19781516cd940ca06ad5f44d7a",
-    "releaseTag": "release-V432-architecture-v2",
-    "apkSha256": "e41e47e3023e950b501d38402fec9ea061f65b37cadf3b4d38e5ac9f1adcecb6"
+    "versionName": "V435",
+    "versionCode": 398,
+    "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
+    "releaseTag": "release-V435-architecture-v2",
+    "apkSha256": "55d3381b0ef0b20446ea70cc82f24f4b58522be6ebbbd8a05f51873f8d5a49c8"
   },
   "approval": {
-    "approvedForStaff": true,
-    "ownerPublicationRequested": true,
-    "releaseHeldByOwner": false,
+    "approvedForStaff": false,
+    "ownerPublicationRequested": false,
+    "releaseHeldByOwner": true,
     "releaseScope": "standard",
-    "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-02T13:34:59.236Z",
-    "publishNonce": "V435-1ab22455-7b6e16ba-20261202133459236",
-    "productionBackendChanges": true,
-    "backendDeploymentRequired": true,
+    "authorizedBy": null,
+    "approvedAt": null,
+    "publishNonce": null,
+    "productionBackendChanges": false,
+    "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
-    "manualDeferral": {
-      "versionName": "V435",
-      "versionCode": 398,
-      "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
-      "signedAcceptanceRun": 46871028726,
-      "authorizedBy": "zukaitauto",
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly authorized deferral of all eight named manual V435 acceptance checks, where permitted; mandatory automated and security checks remain required.",
-      "checks": [
-        "client_https_restart",
-        "physical_android",
-        "physical_safari",
-        "full_data_preservation",
-        "fresh_backup_restored",
-        "pc_site_reconciled",
-        "production_backend_smoke",
-        "production_authenticated_acceptance"
-      ]
-    }
+    "manualDeferral": null
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicit V435 owner authorization recorded in commit 7b6e16ba6296aeba0ed126568d3c506099ccece0; manual check not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     }
