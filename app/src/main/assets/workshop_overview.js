@@ -335,12 +335,12 @@ function summaryHtml(){
  return '<div class="wo-heading"><div><h3>Daily Workshop Summary</h3><small>'+esc(date)+' · '+(!navigator.onLine?'Offline snapshot':'Current snapshot')+'</small></div>'+button('Refresh','refresh')+'</div><div class="wo-quick-grid">'+cards.map(c=>quickCard(...c)).join('')+'</div><div class="wo-quick-foot"><small>Tap a card for details. Open work includes earlier days.</small>'+button('Delivered · pending parts · '+(s.deliveredPending??'Not loaded'),'pending')+'</div>';
 }
 function filterQuickDetails(){const q=norm(document.getElementById('woQuickSearch')?.value||'');document.querySelectorAll('[data-wo-quick-row]').forEach(row=>{row.hidden=!!q&&!norm(row.textContent).includes(q)})}
-function openQuickDetails(type){
+function openQuickDetails(type,selected='all',searchValue=''){
  if(type==='leave'&&window.zukaitLeaveHistory)return window.zukaitLeaveHistory.open('today');
  if(type==='idle'){if(quickViewData().idle===null)return shell('Idle Employees','<p>Idle worker status is not available yet. Refresh after synchronization.</p>');return window.v247OpenIdealTime?.()}
  if(type==='qc'){if(window.zukaitOpenQCQueue)return window.zukaitOpenQCQueue();return shell('QC Pending','<p>QC is still loading. Please refresh.</p>')}
  const q=quickViewData(),st=stateNow(),people=typeof users==='undefined'?[]:users,name=id=>people.find(u=>String(u.id)===String(id))?.name||id||'—';
- const titles={idle:'Idle Employees',leave:'Today’s Leave',running:'Today’s Running Jobs',consumables:'Consumables Assigned Today',paint:'Paint Purchase Orders Today'},list=q[type];
+ const titles={idle:'Idle Employees',leave:'Today’s Leave',running:'Today’s Running Jobs',consumables:'Consumables Assigned Today',paint:'Paint Purchase Orders Today'},rawList=q[type],list=type==='running'&&rawList?window.zukaitJobTypeFilter.select(rawList,selected,x=>jobs().find(j=>norm(j.no)===norm(x.no))):rawList;
  if(!titles[type])return;
  if(list===null)return shell(titles[type],'<p>Live employee status is not available yet. Refresh after synchronization.</p>');
  const row=(title,detail,jobNo='',actions='')=>'<article class="wo-quick-detail" data-wo-quick-row><b>'+esc(title)+'</b><p>'+detail+'</p><div class="wo-quick-detail-actions">'+actions+(type==='running'&&jobNo?button('Work Details','focused-running',jobNo):'')+'</div></article>';
@@ -357,7 +357,7 @@ function openQuickDetails(type){
   if(type==='consumables')return row('JC '+x.jobCard+' · '+(x.type||'Consumables'),esc(name(x.mainPainterId))+' · '+esc(overdueDate(x.createdAt))+'<br>'+lines,x.jobCard,button('View Suggested Materials','quick-suggested',x.jobCard));
   return row(x.poNumber||'Paint Purchase Order',esc(x.vendor||'Supplier')+' · '+esc(x.status||'Ordered')+'<br>'+esc(overdueDate(x.createdAt))+'<br>'+lines,x.jobCard,'<button type="button" data-workshop-action="quick-paint-po" data-record-id="'+esc(x.id||'')+'">View Paint PO</button>');
  }).join('');
- shell(titles[type],'<label>Search details<input id="woQuickSearch" placeholder="Employee, job card or item" autocomplete="off"></label><p>'+list.length+' record(s)</p>'+(body||'<p>No matching records.</p>'));
+ shell(titles[type],(type==='running'?window.zukaitJobTypeFilter.html('quickRunningTypes',selected):'')+'<label>Search details<input id="woQuickSearch" placeholder="Employee, job card or item" autocomplete="off" value="'+esc(searchValue)+'"></label><p>'+list.length+' record(s)</p>'+(body||'<p>No matching records.</p>'));if(type==='running'){window.zukaitJobTypeFilter.bind('quickRunningTypes',v=>openQuickDetails(type,v,document.getElementById('woQuickSearch')?.value||''));filterQuickDetails()}
 }
 const quickStyle=document.createElement('style');quickStyle.textContent=`
 .workshop-overview .wo-running-badge{display:inline-block;padding:3px 8px;margin-left:5px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800;white-space:nowrap}

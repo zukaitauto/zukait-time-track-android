@@ -163,7 +163,7 @@ window.openGlanceList=function(type){
  else if(type==='over'||type==='overdue'){rows=open.filter(a=>{const sg=+a.suggested||0;return sg>0&&actual(a)>sg});title='⚠ Over Allocated Time'}
  else if(type==='completed'){return window.openSupervisorFinishedWindow()}
  else rows=open;
- supModal(title,listTable(rows));
+ const f=window.zukaitJobTypeFilter,resolve=a=>jinfo(a.job);supModal(title,f.renderList('supervisorGlanceTypes',rows,resolve,listTable));f.bindList('supervisorGlanceTypes',()=>rows,resolve,listTable);
 };
 window.v42SupervisorList=function(type){
  if(type==='paused'||type==='over')return window.openGlanceList(type);
@@ -172,7 +172,7 @@ window.v42SupervisorList=function(type){
  if(type==='working'){rows=open.filter(a=>a.job!==HOLD&&status(a)==='Started');title='Working Now'}
  if(type==='new'){rows=open.filter(a=>a.job!==HOLD&&status(a)==='New');title='Not Started'}
  if(type==='repeat'){rows=open.filter(a=>a.rework);title='Repeat Work'}
- supModal(title,listTable(rows));
+ const f=window.zukaitJobTypeFilter,resolve=a=>jinfo(a.job);supModal(title,f.renderList('supervisorStatusTypes',rows,resolve,listTable));f.bindList('supervisorStatusTypes',()=>rows,resolve,listTable);
 };
 
 /* Assigned Jobs: simple Search placeholder; a JC stays here while any assignment is open. */

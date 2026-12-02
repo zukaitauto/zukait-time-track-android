@@ -1076,7 +1076,7 @@ window.openIncentiveList=function(){let{from,to}=bounds(),rows=users.filter(u=>u
   const bounds=()=>{let d=new Date();return{from:new Date(d.getFullYear(),d.getMonth(),1).getTime(),to:new Date(d.getFullYear(),d.getMonth()+1,1).getTime()}};
   const safe=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const cost=a=>Math.max(0,totalForAssignment(a))*RATE/60;
-  function rowsModal(title,rows){showManagerModal(title,window.supervisorRowsTable(rows))}
+  function rowsModal(title,rows){const f=window.zukaitJobTypeFilter,resolve=a=>job(a.job),render=r=>window.supervisorRowsTable(r);showManagerModal(title,f.renderList('managerAssignmentTypes',rows,resolve,render));f.bindList('managerAssignmentTypes',()=>rows,resolve,render)}
   function monthRepeatRows(){let{from,to}=bounds();return all().filter(a=>a.rework&&(((a.assignedAt||0)>=from&&(a.assignedAt||0)<to)||((a.completedAt||0)>=from&&(a.completedAt||0)<to)))}
   // Completed normal assignments only; never combine repeat hours with normal suggested time.
   function employeeMetric(emp){
@@ -1585,10 +1585,10 @@ window.openIncentiveList=function(){let{from,to}=bounds(),rows=users.filter(u=>u
     return '<div style="overflow:auto"><table><thead><tr><th>Job Card</th><th>Vehicle</th><th>Technician</th><th>Status</th><th>Suggested</th><th>Actual</th><th>Action</th></tr></thead><tbody>'+
       list.map(a=>{const j=job(a.job)||{};return '<tr><td><b>'+esc62(a.job)+'</b></td><td>'+esc62(formatVehicleName(j.vehicle)||'—')+'<br><span class="small">'+esc62(j.reg||'')+'</span></td><td>'+esc62(user(a.emp).name)+'</td><td>'+esc62(status62(a))+'</td><td>'+fmt(+a.suggested||0)+'</td><td>'+fmt(actual62(a))+'</td><td><button class="blue" onclick="v164AssignedActions(\''+a.id+'\')">ACTIONS</button></td></tr>'}).join('')+'</tbody></table></div>';
   }
-  window.openSupervisorAssignedWindow=function(){const list=(state.assign||[]).filter(a=>a&&!a.cancelled&&a.job!=='ID001'&&!a.rework);showSupervisorModal('📋 Assigned Job Cards','<div class="row"><input id="v62Search" style="flex:1;min-width:220px" placeholder="" oninput="v62Filter()"><span class="pill">'+list.length+' ASSIGNED</span></div><div id="v62Rows" style="margin-top:12px">'+table62(list)+'</div>');};
+  window.openSupervisorAssignedWindow=function(){const list=(state.assign||[]).filter(a=>a&&!a.cancelled&&a.job!=='ID001'&&!a.rework);showSupervisorModal('📋 Assigned Job Cards',window.zukaitJobTypeFilter.html('v62JobType','all')+'<div class="row"><input id="v62Search" style="flex:1;min-width:220px" placeholder="" oninput="v62Filter()"><span class="pill" id="v62JobCount">'+list.length+' ASSIGNED</span></div><div id="v62Rows" style="margin-top:12px">'+table62(list)+'</div>');window.zukaitJobTypeFilter.bind('v62JobType',value=>{window.zukaitJobTypeFilter.sync('v62JobType',value);window.v62Filter()});};
   window.v163OpenRepeatAssign=function(){let finished=(state.assign||[]).filter(a=>a&&!a.cancelled&&a.completed&&!a.rework&&a.job!=='ID001');let jobs=[...new Set(finished.map(a=>a.job))].sort();showSupervisorModal('🔁 Assign Repeat Job','<p class="muted">Select a finished original Job Card. Repeat Work remains separate from Reissue/Reopen.</p><div class="grid"><label><b>Finished Job Card</b><br><select id="v163RepeatJob" style="width:100%"><option value="">Select Job Card</option>'+jobs.map(no=>'<option value="'+esc62(no)+'">'+esc62(no)+' — '+esc62(formatVehicleName((job(no)||{}).vehicle)||'')+'</option>').join('')+'</select></label></div><p><button class="yellow" onclick="let no=document.getElementById(\'v163RepeatJob\').value;if(!no)return alert(\'Select a finished Job Card.\');closeSupervisorModal();createRepeatWork(no)">CONTINUE</button> <button class="secondary" onclick="closeSupervisorModal()">CLOSE</button></p>');};
-  window.v163OpenRepeatHistory=function(){let rows=(state.assign||[]).filter(a=>a&&!a.cancelled&&a.rework).slice().sort((a,b)=>(b.assignedAt||0)-(a.assignedAt||0));showSupervisorModal('📋 Repeat Job History',rows.length?'<div style="overflow:auto"><table><thead><tr><th>Date</th><th>Job Card</th><th>Vehicle / Reg.</th><th>Technician</th><th>Status</th><th>Suggested</th><th>Actual</th></tr></thead><tbody>'+rows.map(a=>{let j=job(a.job)||{};return '<tr><td>'+new Date(a.assignedAt||Date.now()).toLocaleDateString()+'</td><td><b>'+esc62(a.job)+'</b></td><td>'+esc62(formatVehicleName(j.vehicle)||'—')+'<br><span class="small">'+esc62(j.reg||'')+'</span></td><td>'+esc62(user(a.emp).name)+'</td><td>'+esc62(status62(a))+'</td><td>'+fmt(+a.suggested||0)+'</td><td>'+fmt(actual62(a))+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="notice"><b>No Repeat Job history yet.</b></div>');};
-  window.v62Filter=function(){const q=(document.getElementById('v62Search')?.value||'').toLowerCase();const list=(state.assign||[]).filter(a=>a&&!a.cancelled&&a.job!=='ID001'&&!a.rework).filter(a=>{const j=job(a.job)||{};return [a.job,j.vehicle,j.reg,user(a.emp).name,status62(a)].join(' ').toLowerCase().includes(q)});const el=document.getElementById('v62Rows');if(el)el.innerHTML=table62(list);};
+  window.v163OpenRepeatHistory=function(){let rows=(state.assign||[]).filter(a=>a&&!a.cancelled&&a.rework).slice().sort((a,b)=>(b.assignedAt||0)-(a.assignedAt||0));const render=rows=>rows.length?'<div style="overflow:auto"><table><thead><tr><th>Date</th><th>Job Card</th><th>Vehicle / Reg.</th><th>Technician</th><th>Status</th><th>Suggested</th><th>Actual</th></tr></thead><tbody>'+rows.map(a=>{let j=job(a.job)||{};return '<tr><td>'+new Date(a.assignedAt||Date.now()).toLocaleDateString()+'</td><td><b>'+esc62(a.job)+'</b></td><td>'+esc62(formatVehicleName(j.vehicle)||'—')+'<br><span class="small">'+esc62(j.reg||'')+'</span></td><td>'+esc62(user(a.emp).name)+'</td><td>'+esc62(status62(a))+'</td><td>'+fmt(+a.suggested||0)+'</td><td>'+fmt(actual62(a))+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="notice"><b>No Repeat Job history yet.</b></div>';const f=window.zukaitJobTypeFilter,resolve=a=>job(a.job);showSupervisorModal('📋 Repeat Job History',f.renderList('repeatHistoryTypes',rows,resolve,render));f.bindList('repeatHistoryTypes',()=>rows,resolve,render);};
+  window.v62Filter=function(){const q=(document.getElementById('v62Search')?.value||'').toLowerCase();const list=(state.assign||[]).filter(a=>a&&!a.cancelled&&a.job!=='ID001'&&!a.rework).filter(a=>{const j=job(a.job)||{};return [a.job,j.vehicle,j.reg,user(a.emp).name,status62(a)].join(' ').toLowerCase().includes(q)});const el=document.getElementById('v62Rows');const selected=document.querySelector('#v62JobType [aria-pressed="true"]')?.dataset.zjt||'all';const visible=window.zukaitJobTypeFilter.select(list,selected,a=>job(a.job));if(el)el.innerHTML=table62(visible);const count=document.getElementById('v62JobCount');if(count)count.textContent=visible.length+' ASSIGNED';};
 
   function workedBetween(from,to){return (state.sessions||[]).reduce((sum,s)=>{const st=Math.max(+s.start||0,from),en=Math.min(+(s.end||Date.now()),to);if(en<=st)return sum;try{if(typeof normalMinutes==='function')return sum+normalMinutes(st,en)}catch(_){}return sum+(en-st)/60000;},0);}
   function managerHours62(){
@@ -1711,10 +1711,10 @@ window.openIncentiveList=function(){let{from,to}=bounds(),rows=users.filter(u=>u
 <script src="v66_updates.js?v=341"></script>
 <script src="v67_updates.js?v=341-workshop-week"></script>
 <script src="v68_updates.js?v=380-reopen-1"></script>
-<script src="v69_updates.js?v=202"></script>
-<script src="v74_updates.js?v=20261128-calculation-v401"></script>
+<script src="v69_updates.js?v=437-filter-2"></script>
+<script src="v74_updates.js?v=437-filter-2"></script>
 <script src="vin_scan.js?v=2"></script>
-<script src="job_type_filter.js?v=437-1"></script><script src="manager_work_in_progress.js?v=437-filter-1"></script>
+<script src="job_type_filter.js?v=437-filter-2"></script><script src="manager_work_in_progress.js?v=437-filter-1"></script>
 <script src="quick_entry_checklist.js?v=332"></script>
 <script src="supervisor_stable.js?v=334"></script>
 <script src="voice_quick_entry_intelligent.js?v=202"></script>
@@ -1728,7 +1728,7 @@ window.openIncentiveList=function(){let{from,to}=bounds(),rows=users.filter(u=>u
 
 
 <script src="labour_history.js?v=2026102502"></script>
-<script src="workshop_overview.js?v=437-filter-1"></script>
+<script src="workshop_overview.js?v=437-filter-2"></script>
 <script src="leave_history.js?v=20261128002"></script>
 <script src="v2/features/estimate/main_module.js?v=2026112501"></script>
 <script src="dashboard_diagnostics.js?v=250"></script>
@@ -1783,7 +1783,7 @@ window.openIncentiveList=function(){let{from,to}=bounds(),rows=users.filter(u=>u
 </script>
 <script type="module" src="qc_delivery.js?v=437-filter-1"></script>
 <script type="module" src="time_management.js?v=2026110103"></script>
-<script type="module" src="workshop_performance.js?v=377-overalloc"></script>
+<script type="module" src="workshop_performance.js?v=437-filter-2"></script>
 <script type="module" src="monthly_employee_performance.js?v=20261114-v401"></script>
 <script src="manager_job_edit.js?v=2026111201"></script>
 <script src="app_exit.js?v=1"></script>
