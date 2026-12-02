@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V434",
-    "versionCode": 397,
-    "sourceCommit": "8fa1fa5456b7a90716fd083e0a9d5f7d30223f8b",
-    "signedAcceptanceRun": 46848062566,
-    "signedArtifactId": 15587233342,
-    "signedArtifactDigest": "sha256:f972dc80eaa3e1e5e9c28fe094d650a864039c75a67892e5b8cd2fc2c59f4cca",
+    "versionName": "V435",
+    "versionCode": 398,
+    "sourceCommit": null,
+    "signedAcceptanceRun": null,
+    "signedArtifactId": null,
+    "signedArtifactDigest": null,
     "workflowRuns": {
-      "build-apk.yml": 46848062332,
-      "accountant-qa.yml": 46848062379,
-      "architecture-v2-android.yml": 46848062192,
-      "stock-live-data-safety.yml": 46848062394,
-      "connection-outage-safety.yml": 46848062157,
-      "mechanical-accounting-contracts.yml": 46848062423,
-      "build-signed-acceptance.yml": 46848062566,
-      "reception-check.yml": 46848062143
+      "build-apk.yml": null,
+      "accountant-qa.yml": null,
+      "architecture-v2-android.yml": null,
+      "stock-live-data-safety.yml": null,
+      "connection-outage-safety.yml": null,
+      "mechanical-accounting-contracts.yml": null,
+      "build-signed-acceptance.yml": null,
+      "reception-check.yml": null
     }
   },
   "previous": {
@@ -33,8 +33,8 @@
     "authorizedBy": null,
     "approvedAt": null,
     "publishNonce": null,
-    "productionBackendChanges": false,
-    "backendDeploymentRequired": false,
+    "productionBackendChanges": true,
+    "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
     "manualDeferral": null
   },
