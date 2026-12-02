@@ -86,6 +86,30 @@
       "c": "success"
     }
   ],
-  "productionDeployment": "PENDING",
+  "productionDeployment": {
+    "status": "DEPLOYED_SOURCE_VERIFIED",
+    "previousVersion": 162,
+    "version": 163,
+    "slug": "workshop-api",
+    "bundleSha256": "69e45424f54af58b4278a295a46b940493311a32de1fd1fd68b18fa83a68a5c1",
+    "verifiedFiles": 62,
+    "unexpectedDifferences": 0,
+    "changedFile": "reception_dashboard_rules.js",
+    "deployedAt": "2026-12-02T12:36:36.168Z",
+    "verificationMethod": "Independent Supabase connector readback compared byte-for-byte with pinned QA bundle",
+    "databaseConnectivity": "PASSED",
+    "criticalSecurityFindings": 0,
+    "healthWarnings": 0,
+    "runtimeObservation": {
+      "status": "RECOVERED_AFTER_TRANSIENT_503_BURST",
+      "http503Count": 32,
+      "lastObservedFailureMinute": "2026-12-02T12:44:00Z",
+      "subsequentSuccessfulRequests": 421,
+      "observedThroughMinute": "2026-12-02T12:48:00Z",
+      "rootCause": "UNCONFIRMED"
+    },
+    "authenticatedProductionAcceptance": "PENDING_NOT_PERFORMED",
+    "protectedPublisherReadback": "PENDING"
+  },
   "publication": "HELD"
 }
