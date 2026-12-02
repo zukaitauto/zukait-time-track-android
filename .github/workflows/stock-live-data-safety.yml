@@ -130,6 +130,11 @@ jobs:
           if(approvedV432) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
           // V433 numeric Job Card sorting is a held UI-only candidate; no Stock activation.
           const heldV433=request.releaseScope==='standard' && request.versionName==='V433' && request.versionCode===396 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
+          // A held standard client-only candidate is not publication or Stock activation approval.
+          const heldClientCandidate=/^V[1-9][0-9]*$/.test(request.versionName) && Number.isSafeInteger(request.versionCode) && request.versionCode>0 &&
+            request.releaseScope==='standard' && request.approvedForStaff===false && request.releaseHeldByOwner===true &&
+            request.ownerPublicationRequested===false && request.approvedAt===null && request.publishNonce===null &&
+            request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false;
           // Canonical manifest is structural CI evidence only; protected publisher verifies live evidence and owner.
           let approvedManifest=false;
           if(fs.existsSync('release-manifest.json') && request.approvedForStaff===true){
@@ -142,7 +147,7 @@ jobs:
               approvedManifest=request.releaseScope==='standard' && request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false;
             }
           }
-          if(request.phase2ActivationApproved!==false || (!approvedManifest && !heldV433 && !approvedV432 && !heldV432 && !approvedV430 && !heldV430 && !uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427 && !heldV428 && !approvedV428 && !heldV429 && !approvedV429))
+          if(request.phase2ActivationApproved!==false || (!approvedManifest && !heldClientCandidate && !heldV433 && !approvedV432 && !heldV432 && !approvedV430 && !heldV430 && !uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427 && !heldV428 && !approvedV428 && !heldV429 && !approvedV429))
             throw Error('Unexpected Stock backend activation or release scope');
           const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
           if(!html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'))
