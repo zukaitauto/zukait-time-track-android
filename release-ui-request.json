@@ -1,6 +1,6 @@
 {
-  "versionName": "V436",
-  "versionCode": 399,
+  "versionName": "V437",
+  "versionCode": 400,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,12 +13,13 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Standalone UI publication disabled; V436 coordinated Android/Web Reception routing correction held pending exact-source verification.",
+  "reason": "Held V437 job-type filter candidate; exact-source verification required before staff publication.",
   "previousPublishedRelease": {
-    "versionName": "V435",
-    "versionCode": 398,
-    "releaseTag": "release-V435-architecture-v2",
-    "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826"
+    "versionName": "V436",
+    "versionCode": 399,
+    "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
+    "releaseTag": "release-V436-architecture-v2",
+    "apkSha256": "889e6080012fd3edae5c34244ae9ff65a3420df734a260986fff0dd6574c9912"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
