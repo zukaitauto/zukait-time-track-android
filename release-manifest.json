@@ -26,72 +26,90 @@
     "apkSha256": "55d3381b0ef0b20446ea70cc82f24f4b58522be6ebbbd8a05f51873f8d5a49c8"
   },
   "approval": {
-    "approvedForStaff": false,
-    "ownerPublicationRequested": false,
-    "releaseHeldByOwner": true,
+    "approvedForStaff": true,
+    "ownerPublicationRequested": true,
+    "releaseHeldByOwner": false,
     "releaseScope": "standard",
-    "authorizedBy": null,
-    "approvedAt": null,
-    "publishNonce": null,
+    "authorizedBy": "zukaitauto",
+    "approvedAt": "2026-12-02T15:07:01.450Z",
+    "publishNonce": "v436-owner-20261202150701450-15615257505",
     "productionBackendChanges": false,
     "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
-    "manualDeferral": null
+    "manualDeferral": {
+      "versionName": "V436",
+      "versionCode": 399,
+      "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
+      "signedAcceptanceRun": 46898575749,
+      "authorizedBy": "zukaitauto",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "reason": "Owner explicitly instructed: Defer all eight manual acceptance checks and publish V436. No manual check is claimed to have passed.",
+      "checks": [
+        "client_https_restart",
+        "physical_android",
+        "physical_safari",
+        "full_data_preservation",
+        "fresh_backup_restored",
+        "pc_site_reconciled",
+        "production_backend_smoke",
+        "production_authenticated_acceptance"
+      ]
+    }
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: client_https_restart",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: physical_android",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: physical_safari",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: full_data_preservation",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: fresh_backup_restored",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: pc_site_reconciled",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: production_backend_smoke",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: production_authenticated_acceptance",
       "verifiedBy": null,
       "verifiedAt": null
     }

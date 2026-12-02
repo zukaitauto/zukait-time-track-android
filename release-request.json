@@ -2,18 +2,18 @@
   "versionName": "V436",
   "versionCode": 399,
   "releaseScope": "standard",
-  "approvedForStaff": false,
-  "ownerPublicationRequested": false,
-  "ownerRequestedImmediateRelease": false,
-  "ownerRequestedProceed": false,
-  "releaseHeldByOwner": true,
+  "approvedForStaff": true,
+  "ownerPublicationRequested": true,
+  "ownerRequestedImmediateRelease": true,
+  "ownerRequestedProceed": true,
+  "releaseHeldByOwner": false,
   "productionBackendChanges": false,
   "backendDeploymentRequired": false,
   "phase2ActivationApproved": false,
-  "physicalAcceptanceStatus": "PENDING_NOT_PERFORMED",
-  "freshProductionBackupRestoreStatus": "PENDING_NOT_PERFORMED",
-  "productionAuthenticatedAcceptance": "PENDING_NOT_PERFORMED",
-  "reason": "All eight mandatory exact-source workflows passed; signed artifact pinned. Manual acceptance and protected client-only policy correction remain pending; staff publication held.",
+  "physicalAcceptanceStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "freshProductionBackupRestoreStatus": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "productionAuthenticatedAcceptance": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+  "reason": "Owner authorized V436 publication with eight manual checks deferred; exact-source mandatory workflows and protected publisher regression checks passed; no backend deployment or activation.",
   "previousPublishedRelease": {
     "versionName": "V435",
     "versionCode": 398,
@@ -22,7 +22,7 @@
   },
   "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
   "releasePreparation": {
-    "status": "V436_EXACT_SOURCE_VERIFIED_APPROVAL_PENDING",
+    "status": "V436_OWNER_APPROVED_PROTECTED_PUBLICATION_PENDING",
     "change": "Remove unintended Receptionist redirect from shared renderer; retain prior dashboard and V435 sorting",
     "sourceVersionCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
     "manifest": "release-manifest.json",
@@ -31,13 +31,34 @@
       "automatedChecksPassed": 8,
       "signedArtifactId": 15615257505,
       "signedArtifactDigest": "sha256:c10c8e034283b79b356a4a5131b888f76817882553da33bbff7d67d9bd274431"
-    }
+    },
+    "publisherCorrectionCommit": "373c46014ecbba0718a49953f89df6b1f03128d9",
+    "publisherVerificationRun": 46909292624
   },
-  "approvedAt": null,
+  "approvedAt": "2026-12-02T15:07:01.450Z",
   "signedAcceptanceRun": 46898575749,
   "verificationRun": null,
-  "publishNonce": null,
+  "publishNonce": "v436-owner-20261202150701450-15615257505",
   "receptionVerificationRun": 46898575793,
   "accountantVerificationRun": 46901892465,
-  "authorizedBy": null
+  "authorizedBy": "zukaitauto",
+  "manualAcceptanceDeferral": {
+    "versionName": "V436",
+    "versionCode": 399,
+    "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
+    "signedAcceptanceRun": 46898575749,
+    "authorizedBy": "zukaitauto",
+    "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+    "reason": "Owner explicitly instructed: Defer all eight manual acceptance checks and publish V436. No manual check is claimed to have passed.",
+    "checks": [
+      "client_https_restart",
+      "physical_android",
+      "physical_safari",
+      "full_data_preservation",
+      "fresh_backup_restored",
+      "pc_site_reconciled",
+      "production_backend_smoke",
+      "production_authenticated_acceptance"
+    ]
+  }
 }
