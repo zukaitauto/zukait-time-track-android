@@ -1,0 +1,91 @@
+{
+  "candidate": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
+  "versionName": "V435",
+  "versionCode": 398,
+  "qa": {
+    "slug": "workshop-api-v435-qa",
+    "version": 1,
+    "bundleSha256": "69e45424f54af58b4278a295a46b940493311a32de1fd1fd68b18fa83a68a5c1",
+    "verifiedFiles": 62,
+    "authenticatedReception": {
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "passed": false,
+      "authorizedBy": "zukaitauto",
+      "authorizedOn": "2026-12-02"
+    }
+  },
+  "signedArtifact": {
+    "runId": 46871028726,
+    "artifactId": 15598870783,
+    "digest": "sha256:14201f71311e4531cfccc47f49f5d7a91ff4ba35f0799a0d6f411e410115d4f0"
+  },
+  "automatedRuns": [
+    {
+      "p": ".github/workflows/connection-outage-safety.yml",
+      "id": 46871028749,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/v401-staff-role-matrix.yml",
+      "id": 46871028756,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/architecture-v2-android.yml",
+      "id": 46871028720,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/sync-traffic-check.yml",
+      "id": 46871028809,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/mechanical-phone-qa.yml",
+      "id": 46871028747,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/accountant-qa.yml",
+      "id": 46871028841,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/build-apk.yml",
+      "id": 46871028832,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/build-signed-acceptance.yml",
+      "id": 46871028726,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/reception-check.yml",
+      "id": 46871028872,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/native-pdf-check.yml",
+      "id": 46871028741,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/stock-live-data-safety.yml",
+      "id": 46871028848,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/mechanical-accounting-contracts.yml",
+      "id": 46871028935,
+      "c": "success"
+    },
+    {
+      "p": ".github/workflows/insurance-isolated-acceptance.yml",
+      "id": 46871028753,
+      "c": "success"
+    }
+  ],
+  "productionDeployment": "PENDING",
+  "publication": "HELD"
+}
