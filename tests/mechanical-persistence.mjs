@@ -19,7 +19,7 @@ import {mechanicalQcPersistenceTests} from './mechanical-qc-persistence.mjs';
 import {stripTypeScriptTypes} from 'node:module';
 import {qcWork,qcStatus,qcTransition} from '../supabase/functions/workshop-api/qc_delivery_rules.js';
 import {managerTimeTransition} from '../supabase/functions/workshop-api/time_management_rules.js';
-const apiSource=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8');
+const apiSource=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8').replaceAll('\r\n','\n');
 const employeeTransition=new Function('cloneValue','crypto',stripTypeScriptTypes(apiSource.slice(apiSource.indexOf('function employeeTimeTransition('),apiSource.indexOf('// ID001_ASSIGNMENT_RULE_BEGIN')))+';return employeeTimeTransition;')(structuredClone,globalThis.crypto);
 import {allocationToken,employeeTimeToken,workedMinutes} from '../supabase/functions/workshop-api/time_management_rules.js';
 const native=process.env.ZUKAIT_MECHANICAL_NATIVE==='1';let db,client,admin,config,database,pg;
@@ -46,7 +46,7 @@ const call=p=>db.query(rpcSql,values(p)).then(r=>r.rows[0].r);
 const scalar=async sql=>(await db.query(sql)).rows[0].n;
 let at=Date.parse('2026-10-19T04:00:00Z');
 try{
- let base=fs.readFileSync('tests/fixtures/reception-postgres17-baseline.sql','utf8');base=native?base.replace(/create role (anon|authenticated|service_role)[^;]+;/g,''):base.replace('create extension if not exists pgcrypto;','');await db.exec(base);
+ let base=fs.readFileSync('tests/fixtures/reception-postgres17-baseline.sql','utf8').replaceAll('\r\n','\n');base=native?base.replace(/create role (anon|authenticated|service_role)[^;]+;/g,''):base.replace('create extension if not exists pgcrypto;','');await db.exec(base);
  // The production visit-role patch predates the repository registry foundation.
  // Supply its private-schema prerequisite to the older schema-only QA baseline.
  await db.exec('create schema if not exists zukait_vehicle; revoke all on schema zukait_vehicle from public,anon,authenticated');
@@ -55,8 +55,8 @@ try{
  const sharedVehicleRegistry='20261104143434_shared_vehicle_registry.sql';
  // This registry migration references independent Mechanical intake rows.
  // Install it after the Mechanical schema in both fresh and upgrade fixtures.
- for(const f of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&(f!==sharedVehicleRegistry&&(freshInstall||!mechanicalMigrations.includes(f)))).sort())await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
- await db.exec(fs.readFileSync('tests/fixtures/workshop-save-live-functions.sql','utf8'));await db.exec(fs.readFileSync('experiments/live-status-session-partition.sql','utf8'));
+ for(const f of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&!f.includes('_job_identity_')&&(f!==sharedVehicleRegistry&&(freshInstall||!mechanicalMigrations.includes(f)))).sort())await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8').replaceAll('\r\n','\n'));
+ await db.exec(fs.readFileSync('tests/fixtures/workshop-save-live-functions.sql','utf8').replaceAll('\r\n','\n'));await db.exec(fs.readFileSync('experiments/live-status-session-partition.sql','utf8').replaceAll('\r\n','\n'));
  await db.exec("insert into staff_credentials(user_id,display_name,role,department,password_hash,password_salt,must_change) values('QA_SUP','QA supervisor','Supervisor','QA_MECHANICAL','none','none',false),('QA_A','QA mechanic A','Employee','QA_MECHANICAL','none','none',false),('QA_B','QA mechanic B','Employee','QA_MECHANICAL','none','none',false),('QA_OTHER','Other','Employee','OTHER','none','none',false)");
  // Shared baseline now provides the session schema and least-privilege grants.
  await db.query('insert into staff_sessions(token_hash,user_id) values($1,$2),($3,$4)',[sessionHash,'QA_SUP','b'.repeat(64),'QA_A']);
@@ -65,19 +65,20 @@ try{
  // Exercise the real generated migration against an existing synthetic garage.
  if(!freshInstall){
   const beforeState=(await db.query('select * from workshop_state')).rows,beforeStaff=(await db.query('select user_id,role,department,must_change from staff_credentials order by user_id')).rows;
-  for(const f of mechanicalMigrations)await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
+  for(const f of mechanicalMigrations)await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8').replaceAll('\r\n','\n'));
   assert.deepEqual((await db.query('select * from workshop_state')).rows,beforeState,'Upgrade must not touch existing garage JSON or revisions');
   assert.deepEqual((await db.query('select user_id,role,department,must_change from staff_credentials order by user_id')).rows,beforeStaff,'Upgrade must not create or convert accounts');
  }
  if(fs.existsSync('supabase/migrations/'+sharedVehicleRegistry))
-  await db.exec(fs.readFileSync('supabase/migrations/'+sharedVehicleRegistry,'utf8'));
- if(!mechanicalMigrations.some(f=>f.includes('_mechanical_manual_job_card_numbers.sql')||f.endsWith('_mechanical_job_intake_v377.sql'))&&fs.existsSync('experiments/v377-mechanical-intake.sql'))await db.exec(fs.readFileSync('experiments/v377-mechanical-intake.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/'+sharedVehicleRegistry,'utf8').replaceAll('\r\n','\n'));
+ if(!mechanicalMigrations.some(f=>f.includes('_mechanical_manual_job_card_numbers.sql')||f.endsWith('_mechanical_job_intake_v377.sql'))&&fs.existsSync('experiments/v377-mechanical-intake.sql'))await db.exec(fs.readFileSync('experiments/v377-mechanical-intake.sql','utf8').replaceAll('\r\n','\n'));
  // The legacy fixture may redefine the scoped RPC after migrations. Reapply
  // the idempotent manual-numbering upgrade to the final function under test.
- await db.exec(fs.readFileSync('supabase/migrations/20261101130000_mechanical_manual_job_card_numbers.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261101130000_mechanical_manual_job_card_numbers.sql','utf8').replaceAll('\r\n','\n'));
+ for(const f of fs.readdirSync('supabase/migrations').filter(f=>f.includes('_job_identity_')).sort())await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8').replaceAll('\r\n','\n'));
  const deployed=(await db.query("select pg_get_functiondef('public.zukait_mechanical_section(text,text,jsonb)'::regprocedure) as definition")).rows[0].definition;
  assert.ok(deployed.includes('mechanical-manual-jc:'),'Mechanical fixture must expose manual Job Card numbers');
- if(process.env.ZUKAIT_VEHICLE_PROJECTION_QA==='1')await db.exec(fs.readFileSync('experiments/mechanical-vehicle-detail-projection.sql','utf8'));
+ if(process.env.ZUKAIT_VEHICLE_PROJECTION_QA==='1')await db.exec(fs.readFileSync('experiments/mechanical-vehicle-detail-projection.sql','utf8').replaceAll('\r\n','\n'));
  const defaults=(await db.query('select to_jsonb(s) settings from zukait_mechanical.settings s')).rows[0].settings;
  for(const [key,value] of Object.entries(defaults))if(key==='enabled'||key.endsWith('_enabled'))assert.equal(value,false,key+' must remain off');
  assert.deepEqual(defaults.capabilities,{});assert.equal(defaults.department,null);

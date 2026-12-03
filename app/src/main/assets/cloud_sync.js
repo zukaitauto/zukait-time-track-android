@@ -385,8 +385,8 @@
     if(!r.ok){const e=new Error(r.code||'V2_ESTIMATE_ALLOCATE_FAILED');e.code=r.code||'V2_ESTIMATE_ALLOCATE_FAILED';throw e;}
     return r.estimate;
   }
-  async function v2CommitEvent(event,options={}){
-    if(!options.queued)event=window.zukaitJobIdentity?.stamp(event)||event;
+  async function v2CommitEvent(event){
+    event=window.zukaitJobIdentity?.stamp(event)||event;
     const {jobIdentityEpoch,...command}=event;
     const r=await api({action:'v2_commit_event',event:command,...(window.zukaitJobIdentity?.required?{jobIdentityEpoch:jobIdentityEpoch??0}:{})});
     if(!r.ok){const e=new Error(r.code||'V2_EVENT_COMMIT_FAILED');e.code=r.code||'V2_EVENT_COMMIT_FAILED';throw e;}
@@ -396,7 +396,7 @@
     const q=window.zukaitV2?.queue;if(!q||!sessionToken()||!navigator.onLine)return {synced:0,pending:q?.pending?.().length||0};
     let synced=0,spareConflict=false;
     for(const event of q.pending()){
-      try{const r=await v2CommitEvent(event,{queued:true});q.markSynced(event.eventId,{serverTime:r.server_time,serverRevision:r.server_revision});synced++;}
+      try{const replay=window.zukaitJobIdentity?.required?{...event,jobIdentityEpoch:event.jobIdentityEpoch??0}:event;const r=await v2CommitEvent(replay);q.markSynced(event.eventId,{serverTime:r.server_time,serverRevision:r.server_revision});synced++;}
       catch(e){
         const code=String(e?.code||e?.message||'V2_EVENT_COMMIT_FAILED');
         if(code==='NETWORK'||code==='TIMEOUT'||code==='NO_SESSION'){console.warn('V2 event sync deferred',event.eventId,e);break;}

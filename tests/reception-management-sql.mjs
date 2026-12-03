@@ -2,18 +2,26 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
-// In-memory PostgreSQL only: no URL, network or production state is accepted.
-const db=new PGlite();
+// In-memory by default; optional native mode creates an isolated loopback database.
+const native=process.env.ZUKAIT_RECEPTION_NATIVE==='1';
+let db;
+if(native){
+ const {default:pg}=await import('pg'),host=process.env.PGHOST||'127.0.0.1';assert.ok(['127.0.0.1','localhost','::1'].includes(host),'Loopback fixture only');
+ const cfg={host,port:Number(process.env.PGPORT||5432),user:'postgres',password:process.env.PGPASSWORD||'reception-test-only'},name='zukait_management_qa_'+randomUUID().replaceAll('-','');
+ const admin=new pg.Client({...cfg,database:'postgres'});await admin.connect();await admin.query('create database "'+name+'"');const client=new pg.Client({...cfg,database:name});await client.connect();
+ db={exec:q=>client.query(q),query:(...args)=>client.query(...args),close:async()=>{await client.end();await admin.query('drop database "'+name+'"');await admin.end()}};
+}else db=new PGlite();
 const readSql=p=>fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n');
 try{
  // PGlite includes gen_random_uuid in core, but has no pgcrypto extension.
  // No cryptographic staff-auth function is exercised by this SQL test.
- await db.exec(readSql('tests/fixtures/reception-postgres17-baseline.sql').replace('create extension if not exists pgcrypto;',''));
- for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')).sort()){
+ await db.exec((native?readSql('tests/fixtures/reception-postgres17-baseline.sql').replace(/create role (anon|authenticated|service_role)[^;]+;/g,''):readSql('tests/fixtures/reception-postgres17-baseline.sql').replace('create extension if not exists pgcrypto;','')));
+ for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')&&!x.includes('_job_identity_')).sort()){
   try{await db.exec(readSql('supabase/migrations/'+file));}catch(e){console.error('Migration failed:',file,e.message,e.where||'');throw e;}
  }
  await db.exec(readSql('supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql'));
  await db.exec(readSql('supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql')); // idempotent retry
+ if(native){ for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.includes('_job_identity_')).sort())await db.exec(readSql('supabase/migrations/'+file));}
  await db.exec("insert into staff_credentials(user_id,display_name,role,department,password_hash,password_salt) values('QA-MGR','Manager','Manager','','none','none'),('QA-RC','Reception','Receptionist','','none','none'),('QA-EMP','Employee','Employee','','none','none');insert into workshop_state(id,data,revision,updated_by) values('main','{\"jobs\":[],\"assign\":[],\"sessions\":[],\"estimates\":[]}',1,'QA-MGR');");
  await db.exec("insert into staff_credentials(user_id,display_name,role,department,password_hash,password_salt) values('QA-SUP','Supervisor','Supervisor','','none','none');");
  await db.exec('set role service_role');
