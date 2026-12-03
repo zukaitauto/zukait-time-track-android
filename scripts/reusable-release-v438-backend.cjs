@@ -10,7 +10,7 @@ const qa='43c81675a86ccacd8a29f68aaf139094e6094772';
 const base='fecf8a5937a69ef0eb82616df1a6714b1b40ce55';
 const production='pjknotnjkufadqavcmii';
 const prefix='supabase/functions/workshop-api/';
-const migrations=['20261203125550','20261203131833'];
+const migrations={job_identity_relationship:'20261203131833_job_identity_relationship.sql',job_identity_reusable_numbers:'20261203125550_job_identity_reusable_numbers.sql'};
 const backendPaths=[
  prefix+'index.ts',prefix+'job_number_rules.js',
  'supabase/migrations/20261203125550_job_identity_reusable_numbers.sql',
@@ -33,16 +33,26 @@ function verifyPublisherSource(candidate,git=run){
  assert.ok(git(['show',source+':app/src/main/assets/offline_test.html']).toString().includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'),'Stock preview guard missing');
 }
 
-function verifySchemaEvidence(rows){
+function verifySchemaEvidence(rows,source,git=run){
  assert.ok(Array.isArray(rows)&&rows.length===1,'Independent V438 database readback required');
  const r=rows[0];
- assert.deepEqual(r.migrations,migrations,'V438 migrations not recorded');
+ assert.ok(Array.isArray(r.migration_records),'Missing V438 migration ledger');
+ assert.deepEqual(r.migration_records.map(x=>x.name),Object.keys(migrations),'V438 migrations missing or duplicated');
+ const versions=[];
+ for(const record of r.migration_records){
+  assert.match(record.version,/^\d{14}$/,'Invalid migration version');
+  const expected=git(['show',source+':supabase/migrations/'+migrations[record.name]]).toString('utf8');
+  assert.equal(typeof record.statement,'string');
+  assert.equal(record.statement.trim(),expected.trim(),'Migration statement differs from signed source: '+record.name);
+  versions.push(record.version);
+ }
+ assert.equal(new Set(versions).size,2);
  for(const key of ['unique_current_number','identity_rpc','session_relationship','availability_rpc','number_guard','state_guard_trigger','projection_guard_trigger','correction_preserved','old_number_unclaimed','identity_control_present'])
   assert.equal(r[key],true,'V438 production schema check failed: '+key);
  // Keep reuse disabled until both clients have been published and checked.
  assert.equal(r.enabled,false,'V438 identity activation must remain staged before client publication');
  assert.ok(Number.isSafeInteger(r.epoch)&&r.epoch>0,'Invalid numbering epoch');
- return {migrationVersions:r.migrations,identityEnabled:r.enabled,epoch:r.epoch};
+ return {migrationVersions:versions,identityEnabled:r.enabled,epoch:r.epoch};
 }
 
 function verifyDownloadedProduction(candidate,previous,before,after,directory,schema,git=run){
@@ -82,6 +92,6 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  assert.equal(inventory.length,62,'Unexpected production bundle size');
  assert.equal(hash(inventory.join('\n')),'b9c1ebd4931423ebf3acac28efe35be41acf4e1b8c71ed0134fcd168ba6250e9','Unexpected production bundle inventory');
  assert.ok(inventory.includes('index.ts')&&inventory.includes('deno.json'));
- return {backendChanged:true,productionVersion:after.version,...verifySchemaEvidence(schema)};
+ return {backendChanged:true,productionVersion:after.version,...verifySchemaEvidence(schema,candidate.sourceCommit,git)};
 }
 module.exports={verifyPublisherSource,verifyDownloadedProduction,verifySchemaEvidence,backendPaths};
