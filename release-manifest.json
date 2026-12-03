@@ -3,19 +3,19 @@
   "candidate": {
     "versionName": "V437",
     "versionCode": 400,
-    "sourceCommit": null,
-    "signedAcceptanceRun": null,
-    "signedArtifactId": null,
-    "signedArtifactDigest": null,
+    "sourceCommit": "c4c2c92a8eeb10c89c6e164561ebb1d99d43039e",
+    "signedAcceptanceRun": 47067172124,
+    "signedArtifactId": 15700710259,
+    "signedArtifactDigest": "sha256:dd7df14cc12e1c5513eb957e0716595b94e14cd17728001afe66671e76f9ee37",
     "workflowRuns": {
-      "build-apk.yml": null,
-      "accountant-qa.yml": null,
-      "architecture-v2-android.yml": null,
-      "stock-live-data-safety.yml": null,
-      "connection-outage-safety.yml": null,
-      "mechanical-accounting-contracts.yml": null,
-      "build-signed-acceptance.yml": null,
-      "reception-check.yml": null
+      "build-apk.yml": 47067172363,
+      "accountant-qa.yml": 47067172119,
+      "architecture-v2-android.yml": 47067172594,
+      "stock-live-data-safety.yml": 47067172245,
+      "connection-outage-safety.yml": 47067172228,
+      "mechanical-accounting-contracts.yml": 47067172226,
+      "build-signed-acceptance.yml": 47067172124,
+      "reception-check.yml": 47067172429
     }
   },
   "previous": {
@@ -26,72 +26,90 @@
     "apkSha256": "889e6080012fd3edae5c34244ae9ff65a3420df734a260986fff0dd6574c9912"
   },
   "approval": {
-    "approvedForStaff": false,
-    "ownerPublicationRequested": false,
-    "releaseHeldByOwner": true,
+    "approvedForStaff": true,
+    "ownerPublicationRequested": true,
+    "releaseHeldByOwner": false,
     "releaseScope": "standard",
-    "authorizedBy": null,
-    "approvedAt": null,
-    "publishNonce": null,
+    "authorizedBy": "zukaitauto",
+    "approvedAt": "2026-12-03T08:34:49.902Z",
+    "publishNonce": "V437-c4c2c92a8eeb-15700710259",
     "productionBackendChanges": false,
     "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
-    "manualDeferral": null
+    "manualDeferral": {
+      "versionName": "V437",
+      "versionCode": 400,
+      "sourceCommit": "c4c2c92a8eeb10c89c6e164561ebb1d99d43039e",
+      "signedAcceptanceRun": 47067172124,
+      "authorizedBy": "zukaitauto",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "reason": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "checks": [
+        "client_https_restart",
+        "physical_android",
+        "physical_safari",
+        "full_data_preservation",
+        "fresh_backup_restored",
+        "pc_site_reconciled",
+        "production_backend_smoke",
+        "production_authenticated_acceptance"
+      ]
+    }
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     }
