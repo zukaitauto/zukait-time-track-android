@@ -19,8 +19,14 @@ function omanDate(value) {
 const serial=(a,b)=>String(b).localeCompare(String(a),"en",{numeric:true});
 const sortRc=(a,b)=>(Number(b.sequence_no||0)-Number(a.sequence_no||0))||serial(a.rc_no,b.rc_no);
 const createdTime=value=>{if(value==null||value==='')return 0;const n=typeof value==='number'?value:/^\d+$/.test(String(value))?Number(value):Date.parse(value);return Number.isFinite(n)?n:0};
-// Numeric JC order is stable across refreshes and applied before pagination.
-const sortJobs=(a,b)=>String(a.job_card||"").localeCompare(String(b.job_card||""),"en",{numeric:true})||createdTime(a.created_at)-createdTime(b.created_at)||String(a.job_id||"").localeCompare(String(b.job_id||""),"en",{numeric:true});
+// Compare displayed numbers, not stable internal identities, before pagination.
+const compareJobs=(a,b,displayNumber,descending)=>{
+ const an=text(displayNumber(a.job_card)),bn=text(displayNumber(b.job_card));
+ // Keep numeric and JC-prefixed numeric numbers above nonnumeric placeholders.
+ const numbered=value=>/^(?:JC[\s-]*)?\d+$/i.test(value);
+ if(descending&&numbered(an)!==numbered(bn))return numbered(an)?-1:1;
+ return (descending?bn.localeCompare(an,"en",{numeric:true}):an.localeCompare(bn,"en",{numeric:true}))||createdTime(a.created_at)-createdTime(b.created_at)||String(a.job_id||"").localeCompare(String(b.job_id||""),"en",{numeric:true})||String(a.job_card).localeCompare(String(b.job_card));
+};
 function safeRc(r,company) {
  const d=r?.details||{};
  return {rc_no:text(r.rc_no),sequence_no:Number(r.sequence_no||0),
@@ -84,7 +90,9 @@ function matchFilter(row,opts,kind) {
  if(to && (!validPromiseDate(to)||!date||date>to))return false;
  return true;
 }
-export function receptionDashboardProjection(data,receptions,opts={},now=Date.now()) {
+export function receptionDashboardProjection(data,receptions,opts={},now=Date.now(),displayNumber=value=>value) {
+ const sortJobs=(a,b)=>compareJobs(a,b,displayNumber,true);
+ const sortFollowupTie=(a,b)=>compareJobs(a,b,displayNumber,false);
  const rows=(Array.isArray(receptions)?receptions:[]).map(x=>safeRc(x,x.insurance_company));
  const byRc=new Map(rows.map(x=>[x.rc_no,x]));
  const uniqueJobs=new Map();
@@ -113,7 +121,7 @@ export function receptionDashboardProjection(data,receptions,opts={},now=Date.no
  "not-repaired":checklists.filter(r=>r.repair_status==="NOT_REPAIRED"),
  "vwc-checklists":vwcChecklists,"vwc-jobs":vwcJobs.sort(sortJobs),
  ready:ready.sort(sortJobs),delivered:delivered.sort(sortJobs),
- followup:followup.sort((a,b)=>(a.promise_date||a.created_date||"9999").localeCompare(b.promise_date||b.created_date||"9999")||sortJobs(a,b))};
+ followup:followup.sort((a,b)=>(a.promise_date||a.created_date||"9999").localeCompare(b.promise_date||b.created_date||"9999")||sortFollowupTie(a,b))};
  const counts=Object.fromEntries(Object.entries(lists).map(([k,v])=>[k,v.length]));
  counts.vwc=counts["vwc-checklists"]+counts["vwc-jobs"];
  counts.no_promise_date=followup.filter(r=>!r.promise_date).length;

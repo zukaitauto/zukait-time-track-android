@@ -1722,7 +1722,7 @@ Deno.serve(async (req: Request) => {
       const projected=receptionDashboardProjection(dashboardState,safeCases,{
         section:body.section,search:body.search,month:body.month,from:body.from,to:body.to,
         page:body.page,missing_only:body.missing_only,dated_only:body.dated_only,checklist_status:body.checklist_status,company_filter:body.company_filter
-      });
+      },Date.now(),numberCodec?numberCodec.publicNumber:(value:any)=>value);
       return reply(projected,projected.ok?200:400);
     }
 
