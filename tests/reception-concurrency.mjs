@@ -1,3 +1,4 @@
+import {jobNumberReuseAcceptance} from './job-number-reuse-postgres.mjs';
 import {jobNumberAcceptance} from './job-number-concurrency.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -74,9 +75,10 @@ try{
  await admin.query(`create database "${database}"`);
  control=new pg.Client({...config,database});a=new pg.Client({...config,database});b=new pg.Client({...config,database});
  await Promise.all([control.connect(),a.connect(),b.connect()]);
- await control.query(fs.readFileSync('tests/fixtures/reception-postgres17-baseline.sql','utf8'));
- for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')).sort())await control.query(fs.readFileSync('supabase/migrations/'+file,'utf8'));
- await control.query(fs.readFileSync('supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql','utf8'));
+ await control.query(fs.readFileSync('tests/fixtures/reception-postgres17-baseline.sql','utf8').replaceAll('\r\n','\n').replace(/create role (anon|authenticated|service_role) ([^;]+);/g,(_,role,attributes)=>'do $$begin create role '+role+' '+attributes+';exception when duplicate_object then null;end$$;'));
+ for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')&&!x.includes('_job_identity_')).sort()){try{await control.query(fs.readFileSync('supabase/migrations/'+file,'utf8').replaceAll('\r\n','\n'));}catch(error){error.message=file+': '+error.message;throw error;}}
+ await control.query(fs.readFileSync('supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql','utf8').replaceAll('\r\n','\n'));
+ for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.includes('_job_identity_')).sort())await control.query(fs.readFileSync('supabase/migrations/'+file,'utf8').replaceAll('\r\n','\n'));
  await control.query("insert into staff_credentials(user_id,display_name,role,department,password_hash,password_salt) values('QA-MGR','QA Manager','Manager','','not-a-credential','not-a-salt'),('QA-SUP','QA Supervisor','Supervisor','','not-a-credential','not-a-salt'),('QA-EMP','QA Employee','Employee','DENTING','not-a-credential','not-a-salt')");
  const initial={users:[{id:'QA-EMP',name:'QA Employee',role:'Employee',department:'DENTING'}],jobs:[{no:'QA-LEGACY',vehicle:'Legacy test vehicle',jobType:'CASH',status:'Open'}],assign:[{id:'QA-LEGACY-A',emp:'QA-EMP',job:'QA-LEGACY',completed:false}],sessions:[{id:'QA-LEGACY-S',assignmentId:'QA-LEGACY-A',emp:'QA-EMP',job:'QA-LEGACY',start:Date.now()-60000,end:0}],estimates:[],expenses:[{id:'QA-EXPENSE',job:'QA-LEGACY',amount:12.345}],consumables:[{id:'QA-MATERIAL',job:'QA-LEGACY',amount:3.21}]};
  await control.query("insert into workshop_state(id,data,revision,updated_by) values('main',$1,1,'QA-MGR')",[initial]);
@@ -226,6 +228,7 @@ try{
   replays:[{actor:'QA-MGR',command:create},{actor:'QA-MGR',command:additional},{actor:'QA-MGR',command:cancellation8}]});
  else console.log('NOT_RUN: database dump/restore requires a disposable PostgreSQL service container');
  await jobNumberAcceptance({control,race});
+ await jobNumberReuseAcceptance({control,race});
 }finally{
  await Promise.allSettled([a?.end(),b?.end(),control?.end()]);
  // The name is generated in this process; no configurable database is ever dropped.

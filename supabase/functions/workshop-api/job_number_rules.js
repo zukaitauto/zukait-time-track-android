@@ -2,10 +2,15 @@
 const key=v=>String(v??'').trim().toUpperCase();
 const references=new Set(['job','jobCard','job_card','job_no','jobNo','jobCardNo','job_card_no','jobNumber','job_number','preliminaryLinkedJob','preliminarySourceJob','sourceJob','source_job','previousJob','nextJob','previous_job','next_job']);
 const dictionaries=new Set(['paintCosting','managerReviews']);
-export function jobNumberCodec(rows=[]){
+export function jobNumberCodec(rows=[],options={}){
  const input=new Map(),output=new Map();
  for(const r of rows){input.set(key(r.number),r.stable_job);output.set(key(r.stable_job),r.current_number);}
- const ref=(v,map)=>typeof v==='string'||typeof v==='number'?(map.get(key(v))??v):v;
+ const stableKeys=new Set(rows.map(r=>key(r.stable_job)));
+ const ref=(v,map)=>{
+  if(typeof v!=='string'&&typeof v!=='number')return v;
+  if(options.currentOnly&&map===input&&!map.has(key(v))&&stableKeys.has(key(v)))throw Error('job_number_retired');
+  return map.get(key(v))??v;
+ };
  function walk(v,map,parent=''){
   if(Array.isArray(v))return v.map(x=>walk(x,map,parent));
   if(!v||typeof v!=='object')return v;
@@ -28,4 +33,31 @@ export function jobNumberChange(request){
  if(!/^[1-9]\d{0,9}$/.test(number))return {ok:false,code:'job_number_invalid'};
  if(request.numberChangeConfirmed!==true||typeof request.expectedJobNumber!=='string')return {ok:false,code:'job_number_confirmation_required'};
  return {ok:true,number,expected:request.expectedJobNumber};
+}
+// A new number is a claim, never a reference to an existing job. Keep it
+// literal so the database can reject a duplicate without changing the request
+// fingerprint or accidentally selecting the corrected job's stable identity.
+export function jobNumberRequest(codec,request){
+ const source=JSON.parse(JSON.stringify(request));
+ const creates=new Set(['CREATE_JOB','CREATE_EXTERNAL_JOB','CREATE_DIRECT_JOB','CREATE_CHECKLIST_JOB']);
+ if(source?.action==='reception'&&creates.has(source.command?.operation))delete source.command.job_card;
+ if(source?.action==='mechanical_section'&&source.command?.operation==='CREATE_JOB'&&source.command.command)delete source.command.command.job_card;
+ const translated=codec.toInternal(source);
+ if(request?.action==='reception'&&creates.has(request.command?.operation)&&Object.hasOwn(request.command,'job_card')){
+  translated.command.job_card=request.command.job_card;
+ }
+ if(request?.action==='mechanical_section'&&request.command?.operation==='CREATE_JOB'&&
+    request.command.command&&Object.hasOwn(request.command.command,'job_card')){
+  translated.command.command.job_card=request.command.command.job_card;
+ }
+ return translated;
+}
+
+// Fail closed by default. Only explicit reads may omit a client numbering epoch.
+export function jobIdentityRead(request){
+ const action=String(request?.action||'load');
+ if(['load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
+ if(action==='job_card_edit')return request.operation==='GET';
+ if(['reception','reception_estimate','mechanical_section','notification_receipts','consumables_stock','consumables_stock_master','consumables_invoice_price_apply','consumables_invoice_price_reconcile'].includes(action))return ['GET','READ','LIST','MASTER','CAPABILITIES','VEHICLE_LOOKUP'].includes(request.operation||request.command?.operation);
+ return /(_read|_page|_status|_preview|_probe)$/.test(action)&&!request.command;
 }

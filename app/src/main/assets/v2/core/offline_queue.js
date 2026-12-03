@@ -6,6 +6,7 @@
   function enqueue(event){
     if(window.zukaitSessionPrivacy&&(window.zukaitSessionPrivacy.locked||!navigator.onLine))throw new Error('SERVER_CONFIRMATION_REQUIRED');
     if(!event?.eventId)throw new Error('eventId required');
+    event=window.zukaitJobIdentity?.stamp(event)||event;
     const rows=read();
     if(rows.some(x=>x.eventId===event.eventId))return event;
     rows.push(Object.assign({},event,{syncState:event.syncState||'pending'}));write(rows);return event;
@@ -28,6 +29,7 @@
     if(rows.some(x=>x.eventId===replacement.eventId))throw new Error('replacement eventId already exists');
     const at=new Date().toISOString();
     const next=rows.map(x=>x.eventId===eventId?Object.assign({},x,{syncState:'superseded',supersededAt:at,supersededBy:replacement.eventId}):x);
+    replacement=window.zukaitJobIdentity?.stamp(replacement)||replacement;
     next.push(Object.assign({},replacement,{syncState:'pending',supersedes:eventId}));
     write(next);return next.find(x=>x.eventId===replacement.eventId);
   }

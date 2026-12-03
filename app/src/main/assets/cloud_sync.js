@@ -5,6 +5,7 @@
   const DIRTY_KEY='zukait_cloud_dirty_v42';
   const PENDING_KEY='zukait_cloud_pending_conflict_v42';
   const DENIED_KEY='zukait_cloud_denied_snapshot_v42';
+  globalThis.window?.zukaitJobIdentity?.setSnapshotEpoch(()=>typeof state==='undefined'?0:state?.jobIdentityEpoch??0);
   let deniedSnapshot=null;
   try{deniedSnapshot=JSON.parse(localStorage.getItem(DENIED_KEY)||'null')}catch(_){}
   function isMechanicalConflict(code){return ['mechanical_authority_conflict','mechanical_live_authority_conflict','mechanical_delivery_authority_conflict','mechanical_job_identity_conflict','mechanical_mixed_job_not_allowed'].includes(code)}
@@ -374,8 +375,8 @@
     if(!r.ok){const e=new Error(r.code||'V2_PILOT_CLAIM_FAILED');e.code=r.code||'V2_PILOT_CLAIM_FAILED';throw e;}
     return r;
   }
-  async function v2AllocateSparePartList(jobCard,clientKey){
-    const r=await api({action:'v2_allocate_spare_part_list',job_card:String(jobCard||'').trim().toUpperCase(),client_key:String(clientKey||'').trim()});
+  async function v2AllocateSparePartList(jobCard,clientKey,identityEpoch){
+    const r=await api({action:'v2_allocate_spare_part_list',...(identityEpoch!==undefined?{jobIdentityEpoch:identityEpoch}:{}),job_card:String(jobCard||'').trim().toUpperCase(),client_key:String(clientKey||'').trim()});
     if(!r.ok){const e=new Error(r.code||'V2_SPARE_LIST_ALLOCATE_FAILED');e.code=r.code||'V2_SPARE_LIST_ALLOCATE_FAILED';throw e;}
     return r.list;
   }
@@ -384,8 +385,10 @@
     if(!r.ok){const e=new Error(r.code||'V2_ESTIMATE_ALLOCATE_FAILED');e.code=r.code||'V2_ESTIMATE_ALLOCATE_FAILED';throw e;}
     return r.estimate;
   }
-  async function v2CommitEvent(event){
-    const r=await api({action:'v2_commit_event',event});
+  async function v2CommitEvent(event,options={}){
+    if(!options.queued)event=window.zukaitJobIdentity?.stamp(event)||event;
+    const {jobIdentityEpoch,...command}=event;
+    const r=await api({action:'v2_commit_event',event:command,...(window.zukaitJobIdentity?.required?{jobIdentityEpoch:jobIdentityEpoch??0}:{})});
     if(!r.ok){const e=new Error(r.code||'V2_EVENT_COMMIT_FAILED');e.code=r.code||'V2_EVENT_COMMIT_FAILED';throw e;}
     return r;
   }
@@ -393,7 +396,7 @@
     const q=window.zukaitV2?.queue;if(!q||!sessionToken()||!navigator.onLine)return {synced:0,pending:q?.pending?.().length||0};
     let synced=0,spareConflict=false;
     for(const event of q.pending()){
-      try{const r=await v2CommitEvent(event);q.markSynced(event.eventId,{serverTime:r.server_time,serverRevision:r.server_revision});synced++;}
+      try{const r=await v2CommitEvent(event,{queued:true});q.markSynced(event.eventId,{serverTime:r.server_time,serverRevision:r.server_revision});synced++;}
       catch(e){
         const code=String(e?.code||e?.message||'V2_EVENT_COMMIT_FAILED');
         if(code==='NETWORK'||code==='TIMEOUT'||code==='NO_SESSION'){console.warn('V2 event sync deferred',event.eventId,e);break;}
@@ -520,6 +523,7 @@
 
   function normalizeRemote(remoteData){
     state=remoteData&&typeof remoteData==='object'?remoteData:{};
+    if(window.zukaitJobIdentity?.required)state=window.zukaitJobIdentity.stamp(state);
     ensureShape();
     persistLocal();
   }
@@ -824,6 +828,9 @@
   }
 
   async function push(retry=0){
+    if(globalThis.window?.zukaitJobIdentity?.required&&(window.zukaitJobIdentity.stale||state?.jobIdentityEpoch!==window.zukaitJobIdentity.epoch)){
+      const e=Error('Job Card numbers changed. Saved changes need review before synchronization.');e.code='job_identity_stale';throw e;
+    }
     const epoch=sessionEpoch;
     if(cloudPushing||managerEditInFlight||!cloudDirty)return false;
     if(api.retryAfter?.('save')>0)return false;

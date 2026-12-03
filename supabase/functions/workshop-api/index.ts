@@ -58,6 +58,7 @@ function baseReply(body: unknown, status = 200) {
 // Receptionist is a separate, restricted role. Never route it through shared
 // state, financial, time, parts or Supervisor APIs, including direct requests.
 function receptionistRequestAllowed(action: string, body: any) {
+  if(action==='job_number_available')return Object.keys(body).every(k=>['action','number'].includes(k));
   if(action==='reception_vehicle_movement')return Object.keys(body).every(k=>['action','request_id','job_card','location','expected_location','movement_date','reason'].includes(k));
   if (action === "vehicle_lookup") return Object.keys(body).every(k => ["action","registration"].includes(k));
   if (action === "vehicle_master_candidates") return Object.keys(body).every(k => ["action","registration"].includes(k));
@@ -139,7 +140,7 @@ async function sessionUser(token: string) {
   // One relational read keeps per-request revocation + active-account checks
   // authoritative while avoiding a second REST round trip on every heartbeat.
   const { data: session, error: sessionError } = await admin.from("staff_sessions")
-    .select("user_id,revoked_at,last_seen_at,job_numbers:workshop_session_job_numbers(number,stable_job,current_number),staff_credentials!staff_sessions_user_id_fkey(user_id,display_name,role,department,active,must_change)")
+    .select("user_id,revoked_at,last_seen_at,job_identity:workshop_session_job_identity(epoch,enabled,directory),staff_credentials!staff_sessions_user_id_fkey(user_id,display_name,role,department,active,must_change)")
     .eq("token_hash", hash).maybeSingle();
   if (sessionError) throw sessionError;
   if (!session || session.revoked_at) return null;
@@ -159,8 +160,10 @@ async function sessionUser(token: string) {
       .eq("token_hash", hash);
   }
   const authenticatedUser = { id: staff.user_id, name: staff.display_name, role: staff.role, department: staff.department };
-  if ((session.job_numbers || []).length >= 1000) throw Error("job_number_directory_limit");
-  Object.defineProperty(authenticatedUser,"_jobNumbers",{value:session.job_numbers || [],enumerable:false});
+  const identity=Array.isArray(session.job_identity)?session.job_identity[0]:session.job_identity;
+  const numberRows=identity?.directory||session.job_numbers||[];
+  Object.defineProperty(authenticatedUser,"_jobNumbers",{value:numberRows,enumerable:false});
+  Object.defineProperty(authenticatedUser,"_jobIdentity",{value:identity||null,enumerable:false});
   return authenticatedUser;
 }
 function same(a: any, b: any) {
@@ -1202,10 +1205,15 @@ function id001AssignmentConflict(candidate: any, previous: any) {
 const key=v=>String(v??'').trim().toUpperCase();
 const references=new Set(['job','jobCard','job_card','job_no','jobNo','jobCardNo','job_card_no','jobNumber','job_number','preliminaryLinkedJob','preliminarySourceJob','sourceJob','source_job','previousJob','nextJob','previous_job','next_job']);
 const dictionaries=new Set(['paintCosting','managerReviews']);
-function jobNumberCodec(rows=[]){
+function jobNumberCodec(rows=[],options={}){
  const input=new Map(),output=new Map();
  for(const r of rows){input.set(key(r.number),r.stable_job);output.set(key(r.stable_job),r.current_number);}
- const ref=(v,map)=>typeof v==='string'||typeof v==='number'?(map.get(key(v))??v):v;
+ const stableKeys=new Set(rows.map(r=>key(r.stable_job)));
+ const ref=(v,map)=>{
+  if(typeof v!=='string'&&typeof v!=='number')return v;
+  if(options.currentOnly&&map===input&&!map.has(key(v))&&stableKeys.has(key(v)))throw Error('job_number_retired');
+  return map.get(key(v))??v;
+ };
  function walk(v,map,parent=''){
   if(Array.isArray(v))return v.map(x=>walk(x,map,parent));
   if(!v||typeof v!=='object')return v;
@@ -1229,10 +1237,52 @@ function jobNumberChange(request){
  if(request.numberChangeConfirmed!==true||typeof request.expectedJobNumber!=='string')return {ok:false,code:'job_number_confirmation_required'};
  return {ok:true,number,expected:request.expectedJobNumber};
 }
+// A new number is a claim, never a reference to an existing job. Keep it
+// literal so the database can reject a duplicate without changing the request
+// fingerprint or accidentally selecting the corrected job's stable identity.
+function jobNumberRequest(codec,request){
+ const source=JSON.parse(JSON.stringify(request));
+ const creates=new Set(['CREATE_JOB','CREATE_EXTERNAL_JOB','CREATE_DIRECT_JOB','CREATE_CHECKLIST_JOB']);
+ if(source?.action==='reception'&&creates.has(source.command?.operation))delete source.command.job_card;
+ if(source?.action==='mechanical_section'&&source.command?.operation==='CREATE_JOB'&&source.command.command)delete source.command.command.job_card;
+ const translated=codec.toInternal(source);
+ if(request?.action==='reception'&&creates.has(request.command?.operation)&&Object.hasOwn(request.command,'job_card')){
+  translated.command.job_card=request.command.job_card;
+ }
+ if(request?.action==='mechanical_section'&&request.command?.operation==='CREATE_JOB'&&
+    request.command.command&&Object.hasOwn(request.command.command,'job_card')){
+  translated.command.command.job_card=request.command.command.job_card;
+ }
+ return translated;
+}
+
+// Fail closed by default. Only explicit reads may omit a client numbering epoch.
+function jobIdentityRead(request){
+ const action=String(request?.action||'load');
+ if(['load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
+ if(action==='job_card_edit')return request.operation==='GET';
+ if(['reception','reception_estimate','mechanical_section','notification_receipts','consumables_stock','consumables_stock_master','consumables_invoice_price_apply','consumables_invoice_price_reconcile'].includes(action))return ['GET','READ','LIST','MASTER','CAPABILITIES','VEHICLE_LOOKUP'].includes(request.operation||request.command?.operation);
+ return /(_read|_page|_status|_preview|_probe)$/.test(action)&&!request.command;
+}
+
+const databaseAdmin=admin;
 
 Deno.serve(async (req: Request) => {
   let numberCodec: any = null;
-  const reply = (body: unknown,status=200) => baseReply(numberCodec ? numberCodec.toPublic(body) : body,status);
+  let identityContext: any=null;
+  let admin=databaseAdmin;
+  const reply = (body: any,status=200) => {
+    if(identityContext?.enabled&&body?.number_rows){
+      numberCodec=jobNumberCodec(body.number_rows,{currentOnly:true});
+      identityContext={...identityContext,epoch:body.identity_epoch??identityContext.epoch};
+    }
+    let result=numberCodec?numberCodec.toPublic(body):body;
+    if(identityContext?.enabled&&result&&typeof result==='object'&&!Array.isArray(result)){
+      const {number_rows,identity_epoch,...publicResult}=result;
+      result={...publicResult,job_identity:{protocol:1,epoch:identityContext.epoch}};
+    }
+    return baseReply(result,status);
+  };
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ ok: false, code: "method" }, 405);
   if (!allowedApiKey(req)) return reply({ ok: false, code: "bad_api_key" }, 401);
@@ -1266,6 +1316,27 @@ Deno.serve(async (req: Request) => {
       user = await sessionUser(token);
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
+    identityContext=user._jobIdentity;
+    if(identityContext?.enabled){
+      const read=jobIdentityRead(body);
+      const epoch=body.jobIdentityEpoch;
+      delete body.jobIdentityEpoch;
+      if(body.data&&typeof body.data==='object')delete body.data.jobIdentityEpoch;
+      if(body.event&&typeof body.event==='object')delete body.event.jobIdentityEpoch;
+      if(!read&&(!Number.isSafeInteger(epoch)||epoch!==Number(identityContext.epoch)))return reply({ok:false,code:'job_identity_stale',message:'Job Card numbers changed. Reload the current job before saving. Saved drafts are preserved.'},409);
+      let expected=Number(identityContext.epoch);
+      admin=new Proxy(databaseAdmin,{get(target,property){
+        if(property==='rpc')return async(name,args={})=>{
+          const result=await target.rpc('zukait_job_identity_rpc',{p_name:name,p_args:args,p_epoch:expected,p_write:!read});
+          if(result.data?.number_rows){
+            numberCodec=jobNumberCodec(result.data.number_rows,{currentOnly:true});
+            if(result.data.identity_epoch){expected=Number(result.data.identity_epoch);identityContext={...identityContext,epoch:expected};}
+          }
+          return result;
+        };
+        const value=Reflect.get(target,property);return typeof value==='function'?value.bind(target):value;
+      }});
+    }
     // Catalogue IDs and request IDs are not job numbers. Route before number translation.
     if(action==='vehicle_index_read'){
       const result=await vehicleIndexReadApi(admin,user,body,{enabled:vehicleIndexLiveEnabled('ZUKAIT_VEHICLE_INDEX_READ_ENABLED'),sessionHash:await sha256Hex(token)});
@@ -1280,8 +1351,8 @@ Deno.serve(async (req: Request) => {
       return reply(result.body,result.status);
     }
     if (user._jobNumbers?.length) {
-      numberCodec = jobNumberCodec(user._jobNumbers);
-      body = numberCodec.toInternal(body);
+      numberCodec = jobNumberCodec(user._jobNumbers,{currentOnly:identityContext?.enabled===true});
+      body = jobNumberRequest(numberCodec,body);
       for (const field of ["search","query"]) if (typeof body[field] === "string") body[field] = numberCodec.internalNumber(body[field]);
     }
     if(body.newJobNumber !== undefined && action !== "manager_job_full_edit") return reply({ok:false,code:"job_edit_invalid_fields"},400);
@@ -1797,8 +1868,13 @@ Deno.serve(async (req: Request) => {
       const deletedDrafts=(Object.hasOwn(estimateState,'estimateDraftDeletes')?estimateState.estimateDraftDeletes:estimateState.data?.estimateDraftDeletes)||[];
       if(['SAVE','ALLOCATE'].includes(body.command.operation)&&deletedDrafts.some((e:any)=>String(e.estimateId)===String(body.command.client_key)))return reply({ok:false,code:'estimate_draft_deleted'},409);
       const {data,error}=await admin.rpc('zukait_reception_estimate_command',{p_actor_id:String(user.id),p_command:body.command});
-      if(error){const code=String(error.message||'').match(/job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0]||'reception_unavailable';return reply({ok:false,code},/forbidden/.test(code)?403:409);}
+      if(error){const code=String(error.message||'').match(/job_identity_[a-z0-9_]+|job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0]||'reception_unavailable';return reply({ok:false,code},/forbidden/.test(code)?403:409);}
       return reply(body.command.operation==='GET'?{...data,deleted_drafts:deletedDrafts.filter((e:any)=>e.receptionNo===body.command.rc_no||e.createdBy===user.id)}:data);
+    }
+    if(action==='job_number_available'){
+      if(!['Manager','Supervisor','Receptionist','Mechanical Supervisor'].includes(user.role))return reply({ok:false,code:'reception_forbidden'},403);
+      if(typeof body.number!=='string'||!/^[A-Za-z0-9][A-Za-z0-9/-]{0,39}$/.test(body.number))return reply({ok:false,code:'job_number_invalid'},400);
+      const {data,error}=await admin.rpc('zukait_job_number_available',{p_number:body.number});if(error)throw error;return reply(data);
     }
     if (action === "reception") {
       // Caller identity comes only from the verified, active staff session.
@@ -1811,7 +1887,7 @@ Deno.serve(async (req: Request) => {
       const procedure = operation==="LINK_EXISTING_JOB" ? "zukait_reception_link_existing_job" : ["CORRECT_EXISTING_JOB_LINK","UNLINK_EXISTING_JOB"].includes(operation) ? "zukait_reception_correct_existing_job_link" : "zukait_reception_command";
       const {data,error} = await admin.rpc(procedure,{p_actor_id:String(user.id),p_command:command});
       if (error) {
-        const code = String(error.message || "").match(/job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0];
+        const code = String(error.message || "").match(/job_identity_[a-z0-9_]+|job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0];
         if (code) return reply({ok:false,code}, /forbidden|manager_required/.test(code)?403:/not_found/.test(code)?404:409);
         console.error("reception_command_failed",error);
         return reply({ok:false,code:"reception_unavailable"},503);
@@ -1911,7 +1987,7 @@ Deno.serve(async (req: Request) => {
           }))
         : null;
       const savedReply = (saved: any) => {
-        if (numberChange) numberCodec=jobNumberCodec(saved.number_rows || []);
+        if (numberChange) {numberCodec=jobNumberCodec(saved.number_rows || [],{currentOnly:identityContext?.enabled===true});if(saved.identity_epoch)identityContext={...identityContext,epoch:saved.identity_epoch};}
         return reply({ok:true,job:saved.job,server_revision:saved.revision,...(numberChange?{data:saved.data}:{})});
       };
       const findReceipt = async () => {
@@ -1937,7 +2013,7 @@ Deno.serve(async (req: Request) => {
             if (saved?.ok) return savedReply(saved);
           }
         }
-        if(error){if(String(error.code||'')==='57014'||/statement timeout|connection timeout/i.test(String(error.message||'')))return reply({ok:false,code:"job_edit_timeout",message:"The database did not confirm the correction. Reopen the Job Card and check its current location before retrying."},503);const code=String(error.message||'').match(/job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0];return reply({ok:false,code:code||"job_edit_unavailable",message:code||'Job Card correction could not be saved.'},409);}
+        if(error){if(String(error.code||'')==='57014'||/statement timeout|connection timeout/i.test(String(error.message||'')))return reply({ok:false,code:"job_edit_timeout",message:"The database did not confirm the correction. Reopen the Job Card and check its current location before retrying."},503);const code=String(error.message||'').match(/job_identity_[a-z0-9_]+|job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0];return reply({ok:false,code:code||"job_edit_unavailable",message:code||'Job Card correction could not be saved.'},409);}
         if(committed?.ok) return savedReply(committed);
         if(committed?.code!=="conflict")return reply({ok:false,code:"job_edit_unavailable"},503);
       }
@@ -2609,6 +2685,7 @@ Deno.serve(async (req: Request) => {
     return reply({ ok:false, code:"unknown_action" }, 400);
   } catch (e) {
     console.error(e);
+    if(['job_identity_stale','job_number_retired','job_identity_allocation_required'].includes(String((e as any)?.message||'')))return reply({ok:false,code:String((e as any).message),retryable:false},409);
     // Old clients already preserve 403 queues rather than retry them forever.
     // New clients can explicitly reconcile this authority conflict from Sync.
     if (["mechanical_authority_conflict","mechanical_live_authority_conflict","mechanical_delivery_authority_conflict","mechanical_job_identity_conflict","mechanical_mixed_job_not_allowed"].includes(String((e as any)?.message||""))) {
