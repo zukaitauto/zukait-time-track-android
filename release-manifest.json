@@ -1,29 +1,29 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V437",
-    "versionCode": 400,
-    "sourceCommit": "fecf8a5937a69ef0eb82616df1a6714b1b40ce55",
-    "signedAcceptanceRun": 47071119256,
-    "signedArtifactId": 15702600096,
-    "signedArtifactDigest": "sha256:a82a7224bf3fee958e550049593491187cf249544c9eec42d9db000612c0709c",
+    "versionName": "V438",
+    "versionCode": 401,
+    "sourceCommit": "c4f7baa7d06bdb469a0a42a69df92a357edefd56",
+    "signedAcceptanceRun": 47125674399,
+    "signedArtifactId": 15732068262,
+    "signedArtifactDigest": "sha256:2206660b8ae18bf6882bd324ae9a4d8aa73f5b6e893b5d313ee580fa4ec9ebb8",
     "workflowRuns": {
-      "build-apk.yml": 47071119326,
-      "accountant-qa.yml": 47071119151,
-      "architecture-v2-android.yml": 47071119190,
-      "stock-live-data-safety.yml": 47071119236,
-      "connection-outage-safety.yml": 47071119182,
-      "mechanical-accounting-contracts.yml": 47071119150,
-      "build-signed-acceptance.yml": 47071119256,
-      "reception-check.yml": 47071119139
+      "build-apk.yml": 47125674388,
+      "accountant-qa.yml": 47125674376,
+      "architecture-v2-android.yml": 47125674638,
+      "stock-live-data-safety.yml": 47125674386,
+      "connection-outage-safety.yml": 47125674577,
+      "mechanical-accounting-contracts.yml": 47125674504,
+      "build-signed-acceptance.yml": 47125674399,
+      "reception-check.yml": 47125674620
     }
   },
   "previous": {
-    "versionName": "V436",
-    "versionCode": 399,
-    "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
-    "releaseTag": "release-V436-architecture-v2",
-    "apkSha256": "889e6080012fd3edae5c34244ae9ff65a3420df734a260986fff0dd6574c9912"
+    "versionName": "V437",
+    "versionCode": 400,
+    "sourceCommit": "fecf8a5937a69ef0eb82616df1a6714b1b40ce55",
+    "releaseTag": "release-V437-architecture-v2",
+    "apkSha256": "96f0811906df45ea5e84d72c2a320c9901a544ce6c7af18cc648e2b671d46f75"
   },
   "approval": {
     "approvedForStaff": true,
@@ -31,19 +31,19 @@
     "releaseHeldByOwner": false,
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-03T08:34:49.902Z",
-    "publishNonce": "V437-fecf8a5937a6-15702600096",
-    "productionBackendChanges": false,
-    "backendDeploymentRequired": false,
+    "approvedAt": "2026-12-03T15:11:13.136Z",
+    "publishNonce": "V438-c4f7baa7d06b-15732068262",
+    "productionBackendChanges": true,
+    "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
     "manualDeferral": {
-      "versionName": "V437",
-      "versionCode": 400,
-      "sourceCommit": "fecf8a5937a69ef0eb82616df1a6714b1b40ce55",
-      "signedAcceptanceRun": 47071119256,
+      "versionName": "V438",
+      "versionCode": 401,
+      "sourceCommit": "c4f7baa7d06bdb469a0a42a69df92a357edefd56",
+      "signedAcceptanceRun": 47125674399,
       "authorizedBy": "zukaitauto",
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "reason": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "checks": [
         "client_https_restart",
         "physical_android",
@@ -51,7 +51,6 @@
         "full_data_preservation",
         "fresh_backup_restored",
         "pc_site_reconciled",
-        "production_backend_smoke",
         "production_authenticated_acceptance"
       ]
     }
@@ -60,58 +59,58 @@
     "client_https_restart": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "evidence": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "evidence": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "evidence": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "evidence": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "evidence": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
-      "verifiedBy": null,
-      "verifiedAt": null
-    },
-    "production_backend_smoke": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "evidence": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized deferral of all eight V437 manual acceptance checks on 3 December 2026. These checks were not performed.",
+      "evidence": "Owner explicitly deferred physical Android/Safari and fresh backup/restore on 3 Dec 2026, then explicitly instructed DEFER AND PUBLISH for remaining four checks (HTTPS restart, full preservation comparison, PC reconciliation, authenticated production acceptance). Not performed as full acceptance; limited database preservation evidence exists. Recovery risk remains.",
       "verifiedBy": null,
       "verifiedAt": null
+    },
+    "production_backend_smoke": {
+      "status": "PASSED",
+      "passed": true,
+      "evidence": "Production API v164 active; 62 files exactly match QA bundle; 37 POST and 34 OPTIONS responses HTTP 200, zero observed HTTP errors; both migrations installed; identity feature disabled. Limited HTTP smoke only, not authenticated functional acceptance.",
+      "verifiedBy": "ChatGPT production readback",
+      "verifiedAt": "2026-12-03T15:11:13.136Z"
     }
   }
 }
