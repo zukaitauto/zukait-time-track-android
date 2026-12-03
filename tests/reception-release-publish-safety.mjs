@@ -67,6 +67,19 @@ if (updater.versionCode < release.versionCode) {
  assert.equal(updater.sourceCommit,release.sourceCommit);
  assert.match(updater.apkSha256,/^[a-f0-9]{64}$/);
  assert.equal(updater.releaseTag,'release-'+release.versionName+'-architecture-v2');
+ } else if(release.releaseScope==='standard'&&release.releasePreparation?.manifest==='release-manifest.json') {
+ // Current coordinated releases use the canonical manifest, not the held legacy request.
+ const manifest=JSON.parse(fs.readFileSync('release-manifest.json','utf8'));
+ require('../scripts/reusable-release-manifest.cjs').validateManifest(manifest);
+ assert.equal(manifest.approval.approvedForStaff,true);
+ assert.equal(manifest.approval.ownerPublicationRequested,true);
+ assert.equal(manifest.approval.releaseHeldByOwner,false);
+ for(const key of ['versionName','versionCode','sourceCommit'])assert.equal(updater[key],manifest.candidate[key]);
+ assert.equal(updater.versionName,release.versionName);
+ assert.equal(updater.versionCode,release.versionCode);
+ assert.equal(updater.status,'current');
+ assert.match(updater.apkSha256,/^[a-f0-9]{64}$/);
+ assert.equal(updater.releaseTag,'release-'+updater.versionName+'-architecture-v2');
 } else if(release.releaseScope==='standard'||release.releaseScope==='purchase-invoice-coordinated') {
  require('../scripts/verify-v305-acceptance.cjs').validate(release,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
  require('../scripts/verify-pc-pages-publication.cjs').validate(release,updater,'refs/heads/architecture-v2');
