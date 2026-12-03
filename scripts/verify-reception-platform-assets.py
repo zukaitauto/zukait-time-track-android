@@ -27,6 +27,7 @@ FILES = [
     "receptionist_session.js",
     "v2/features/insurance/reception.js",
     "reception_dashboard.js",
+    "job_type_filter.js",
     "job_card_edit.js",
     "report_pdf_export.js",
     "vendor/pdf/html2canvas-1.4.1.min.js",
@@ -111,9 +112,9 @@ def main():
     # older cached Reception script after a valid gated Pages publication.
     cache_tags = {
         "job_card_edit.js": "v=336",
-        "v2/features/insurance/reception.js": "v=334",
-        "reception_dashboard.js": "v=20261110-estimate-tile",
-        "receptionist_session.js": "v=305-reception-dashboard-20261010-r2",
+        "v2/features/insurance/reception.js": "v=20261202-reception-navigation",
+        "reception_dashboard.js": "v=437-combined-1",
+        "receptionist_session.js": "v=20261202-reception-account",
     }
     for page, targets in {
         "offline_test.html": ["v2/features/insurance/reception.js", "reception_dashboard.js", "job_card_edit.js"],

@@ -89,7 +89,7 @@ jobs:
               'secure_auth.js': b'omqgkqknbdcnotabffek.supabase.co',
               'workshop_performance.js': b'v377-overalloc-worker',
               'v74_updates.js': b'window.v377OpenOverAllocated()',
-              'offline_test.html': b'workshop_performance.js?v=377-overalloc',
+              'offline_test.html': b'workshop_performance.js?v=437-filter-2',
           }
           with zipfile.ZipFile(apk) as archive:
               paths = set(archive.namelist())

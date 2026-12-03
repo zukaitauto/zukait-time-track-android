@@ -412,6 +412,7 @@
     latest=[];total=0;render();await load();
   }
   async function choose(next){
+    if(next==="vehicle-delivery"&&role()==="Receptionist")return window.zukaitReceptionist?.deliveries?.();
     if(!backendAvailable){
       if(next==='estimate'){
         if(typeof window.zukaitEstimate?.openHome!=='function')throw Error('Estimate module is unavailable. Reload and try again.');
@@ -429,7 +430,6 @@
     }
     if(masterKeys.includes(next)){if(!masterRole())throw Error("Reception access required.");++sequence;clearTimeout(pendingTimer);screen="master";section=next;masterQuery="";masterSource="direct-jobs";masterPage=0;masterMore=false;render();return;}
     if(next==='insurance')return window.zukaitInsuranceManagement?.open();
-    if(next==="vehicle-delivery"&&role()==="Receptionist")return window.zukaitReceptionist?.deliveries?.();
     if(next==="new")return window.zukaitReception.newChecklist();
     if(next==="create-job")return window.zukaitReception.directJob();
     screen="list";section=next;page=0;filters={search:"",month:"",from:"",to:"",missing_only:false,dated_only:false,checklist_status:"all",company_filter:"all"};
