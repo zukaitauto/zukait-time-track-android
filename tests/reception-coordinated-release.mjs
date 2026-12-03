@@ -72,13 +72,13 @@ try {
   await assert.rejects(verifyRelease(record,publicFetch));
 } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 const workflow=fs.readFileSync('.github/workflows/publish-approved-release.yml','utf8');
-const order=['Verify complete V305 acceptance','Pin both clients','Retrieve the exact physically accepted signed APK','Verify accepted APK embedded','Create draft GitHub release','Deploy coordinated Pages candidate','Verify public Pages bytes','Make approved release public','Verify public signed APK before updater','Publish matching update metadata','Verify public updater'];
+const order=['Validate reusable manifest at protected approval commit','Pin both clients','Stage the verified signed APK','Verify accepted APK embedded','Create draft GitHub release','Deploy coordinated Pages candidate','Verify public Pages bytes','Make approved release public','Verify public signed APK before updater','Publish matching update metadata','Verify public updater'];
 let last=-1;
 for(const step of order){const pos=workflow.indexOf(step);assert.ok(pos>last,step+' ordering');last=pos;}
 assert.match(workflow,/group: github-pages/);
 assert.match(workflow,/force-with-lease="refs\/heads\/architecture-v2:\$APPROVAL_SHA"/);
 assert.doesNotMatch(workflow,/git rebase|gh release delete|gradle assembleRelease/);
-assert.match(workflow,/\.head_sha.*SOURCE_SHA/);
+assert.match(fs.readFileSync('scripts/reusable-release-evidence.cjs','utf8'),/r\.head_sha,candidate\.sourceCommit/);
 assert.match(fs.readFileSync('.github/workflows/pages.yml','utf8'),/Require single coordinated publisher[\s\S]*?exit 1/);
 const legacy=fs.readFileSync('.github/workflows/pages.yml','utf8').replaceAll('\r\n','\n');
 const staging=content=>content.replaceAll('\r\n','\n').split('      - name: Prepare PC site\n')[1].split('      - name: Verify staged shared Reception UI assets before public deployment\n')[0];

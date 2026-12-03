@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {validateManifest,approvalInput}=require('./reusable-release-manifest.cjs');
 const {validateApproval}=require('./reusable-release-approval.cjs');
 const {collectManifest}=require('./reusable-release-live-evidence.cjs');
-const {verifyClientOnly}=require('./reusable-release-stock-policy.cjs');
+const {verifyClientOnly,verifyApprovalCommit}=require('./reusable-release-stock-policy.cjs');
 function preflight({manifest,live,owner,repository,api,git}){
  validateManifest(manifest);
  assert.equal(repository,'zukaitauto/zukait-time-track-android');
@@ -35,6 +35,7 @@ if(require.main===module){
  const liveRecord=api('repos/'+repository+'/contents/latest-version.json?ref=architecture-v2');
  const current=JSON.parse(Buffer.from(liveRecord.content,'base64').toString('utf8'));
  const live=Object.fromEntries(['versionName','versionCode','sourceCommit','releaseTag','apkSha256'].map(k=>[k,current[k]]));
+ verifyApprovalCommit(manifest,process.env.GITHUB_SHA,process.env.ZUKAIT_RELEASE_POLICY_COMMIT);
  const release=api('repos/'+repository+'/releases/tags/'+encodeURIComponent(live.releaseTag));
  assert.equal(release.tag_name,live.releaseTag);assert.equal(release.draft,false);assert.equal(release.prerelease,false);
  const assets=release.assets.filter(a=>a.name==='ZUKAIT_TIME_TRACK_LATEST.apk');

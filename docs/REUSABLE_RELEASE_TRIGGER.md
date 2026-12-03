@@ -1,15 +1,15 @@
-# Reusable release triggering (development only)
+# Protected Android and Web releases
 
-The release manifest is the single candidate record. Do not edit workflow code to change a version.
+## Release policy setup
 
-1. Prepare a held manifest with the exact candidate commit, selected workflow IDs, signed artifact ID and digest, previous release identity and pending manual acceptance.
-2. Commit it as release-manifest.json on refactor/reusable-release-approval. The read-only preflight workflow automatically validates its structure. Held manifests cannot retrieve the APK or publish.
-3. Record explicit owner approval and actual acceptance evidence or explicitly authorized deferral in the manifest. Never record deferred checks as passed.
-4. Commit the approved manifest. The same read-only preflight automatically verifies live evidence, candidate safety and signed artifact bytes. Configure ZUKAIT_AUTHORIZED_RELEASE_OWNER separately before an approved preflight; a manifest owner string is not authentication.
-5. Inspect the workflow result and exact commit. An approved preflight is not a publication authorization or a production release.
-6. Until the production integration is reviewed and activated, the existing protected publication workflow remains the only supported production publisher. Its existing release-request and acceptance checks still apply. From GitHub Actions choose Publish Approved Signed APK, Run workflow, architecture-v2, coordinated-release. Alternatively an authenticated operator with Actions write access may use:
-   `gh workflow run publish-approved-release.yml --repo zukaitauto/zukait-time-track-android --ref architecture-v2 -f publication_mode=coordinated-release`
-   Do not execute this command for a held candidate, a shadow-only manifest, or an already published version.
-7. Confirm the actual release, APK digest and live website separately.
+After reviewing a release-engineering change, set the protected `github-pages` environment variable `ZUKAIT_RELEASE_POLICY_COMMIT` to its full commit SHA on `architecture-v2`. Keep the existing environment reviewers, `ZUKAIT_AUTHORIZED_RELEASE_OWNER`, and publication credentials. Update the policy SHA only when reviewing changes to `.github/` or `scripts/`. Regular app releases reuse the same SHA.
 
-No push-triggered production publication, new publication token, or automatic backend deployment is introduced. The GitHub chat connector currently exposes no workflow-dispatch operation. The production dispatch remains an explicit authenticated action. The owner identity variable is not a substitute for protected environment authorization.
+## Release a candidate
+
+1. Merge application changes and set the Android version. A source push on `architecture-v2` starts all eight required workflows. Approval and updater metadata pushes do not start another build. The signed workflow records the candidate SHA, package, version, certificate, and signed artifact.
+2. Record the exact candidate commit, eight successful workflow run IDs, signed artifact ID and digest, and the previous published release in `release-manifest.json`. The preflight checks these against GitHub. A successful run from a different commit provides no evidence for this release.
+3. Record the owner's explicit approval and acceptance results in the manifest. Record an authorized manual deferral as `DEFERRED_BY_OWNER_NOT_PERFORMED` with `passed: false` and bind it to the exact candidate and signed run. Commit only `release-manifest.json` after signing. Application or test changes require a fresh candidate.
+4. In GitHub Actions, open **Publish Approved Signed APK** and run **coordinated-release** on `architecture-v2`. The protected job verifies the live baseline, policy, approval, eight runs, APK archive, package, version and signer. It builds the Web deployment from the signed candidate SHA. Backend changes require their own reviewed policy and live readback. The client-only path disallows them.
+5. Check the workflow's final public verification. It checks the Pages asset manifest, signed APK download, and Android updater metadata. Treat a failed or interrupted workflow as an incomplete publication and reconcile the public state before another release.
+
+Changing the version requires candidate and approval metadata. The protected workflow is shared across versions.

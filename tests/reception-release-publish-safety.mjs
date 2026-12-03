@@ -13,11 +13,10 @@ for (const [name, workflow] of [['signed APK',approved],['PC Pages',pages],['Rec
  assert.doesNotMatch(workflow,/^\s+push:\s*$/m,name+' cannot publish from Git push');
  assert.match(workflow,/github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/architecture-v2'/,name+' must refuse main and other branches');
 }
-assert.match(approved,/release-request\.json is not approved/,'signed APK must require staff approval');
-assert.match(approved,/git merge-base --is-ancestor/,'signed APK must verify source ancestry');
-assert.match(approved,/Production source drift detected/,'signed APK must reject unauthorized drift');
-assert.match(approved, /'\:\(exclude\)docs\/INSURANCE_V305_ACCEPTANCE_GATE\.json'/,
- 'Acceptance records may be attested after application source is frozen');
+const releasePolicy=fs.readFileSync('scripts/reusable-release-stock-policy.cjs','utf8');
+assert.match(approved,/reusable-release-stock-policy\.cjs --approval/,'Publisher requires staff approval and source drift check');
+assert.match(releasePolicy,/merge-base.*--is-ancestor/,'Release policy checks source ancestry');
+assert.match(releasePolicy,/Only the release approval manifest may differ after signing/,'Publisher rejects candidate drift');
 assert.doesNotMatch(approved, /'\:\(exclude\)app\/src\/main\/assets/,
  'Application assets must not be excluded from signed source drift protection');
 assert.match(approved,/apksigner["']? verify/,'signed APK must verify signature');
@@ -75,9 +74,11 @@ if (updater.versionCode < release.versionCode) {
  assert.match(updater.apkSha256,/^[a-f0-9]{64}$/);
  assert.equal(updater.releaseTag,'release-'+updater.versionName+'-architecture-v2');
 } else if(release.releaseScope==='reception-contact-role-and-notification-fixes') {
- assert.equal(release.approvedForStaff,true,'Current coordinated source must have explicit owner staff approval');
+ const manifest=JSON.parse(fs.readFileSync('release-manifest.json','utf8'));
+ const coordinated=manifest.candidate.versionName===updater.versionName&&manifest.approval.approvedForStaff ? manifest.candidate : release;
+ assert.ok(coordinated===manifest.candidate||release.approvedForStaff,'Current coordinated source must have explicit owner staff approval');
  assert.equal(release.ownerPublicationRequested,true,'Current signed publication requires owner intent');
- assert.equal(updater.sourceCommit,release.sourceCommit,'Latest signed version must match approved source');
+ assert.equal(updater.sourceCommit,coordinated.sourceCommit,'Latest signed version must match approved source');
  assert.equal(updater.versionCode,release.versionCode);
  assert.equal(updater.versionName,release.versionName);
  assert.match(updater.apkSha256,/^[a-f0-9]{64}$/);

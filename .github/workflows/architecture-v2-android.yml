@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - architecture-v2
+    paths-ignore:
+      - 'release-manifest.json'
+      - 'release-request.json'
+      - 'release-ui-request.json'
+      - 'latest-version.json'
+
   workflow_dispatch:
 
 permissions:
