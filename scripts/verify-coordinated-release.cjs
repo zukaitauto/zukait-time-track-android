@@ -94,11 +94,20 @@ async function verifyRelease(record, fetcher=fetch, checkMetadata=true) {
   assert.equal(hash(await bytes(expected,fetcher)),record.apkSha256,'Public APK differs from accepted signed bytes');
 }
 async function main() {
-  const [mode,dir]=process.argv.slice(2);
+  const [mode,dir,approvedManifestPath]=process.argv.slice(2);
   assert.ok(['manifest','pages','apk','release'].includes(mode), 'Expected manifest/pages/apk/release and site directory');
   if (mode==='manifest') {
     const sourceSha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-    const record=manifest(dir,JSON.parse(fs.readFileSync('/tmp/zukait-approved-request.json','utf8')),sourceSha,fs.readFileSync('ZUKAIT_TIME_TRACK_LATEST.apk'));
+    assert.ok(approvedManifestPath, 'Explicit validated release manifest path required');
+    const approved=JSON.parse(fs.readFileSync(approvedManifestPath,'utf8'));
+    assert.equal(approved.schemaVersion,1);
+    assert.equal(approved.approval?.approvedForStaff,true,'Manifest is not approved');
+    assert.equal(approved.approval?.ownerPublicationRequested,true);
+    assert.equal(approved.approval?.releaseHeldByOwner,false);
+    assert.match(approved.candidate?.versionName,/^V[1-9][0-9]*$/);
+    assert.ok(Number.isSafeInteger(approved.candidate.versionCode)&&approved.candidate.versionCode>0);
+    assert.ok(Number.isSafeInteger(approved.candidate.signedAcceptanceRun)&&approved.candidate.signedAcceptanceRun>0);
+    const record=manifest(dir,approved.candidate,sourceSha,fs.readFileSync('ZUKAIT_TIME_TRACK_LATEST.apk'));
     fs.writeFileSync(path.join(dir,'release-integrity.json'),JSON.stringify(record,null,2)+'\n');
     return;
   }
