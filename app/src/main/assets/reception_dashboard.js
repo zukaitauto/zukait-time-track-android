@@ -18,6 +18,7 @@
     ["delivered","Delivered Vehicle List","Latest delivered first","📦"],
     ["followup","Delivery Follow-up","Promise date · no promise date","📅"],
     ["vehicle-master","Vehicle Master","Vehicle identity and registration","🚗"],
+    ["vehicle-delivery","Vehicle Delivery","Deliver vehicles and confirm saved deliveries","🚚"],
     ["customer-master","Customer Master","Customer and visit records","👥"]
   ];
   // Correct the ampersand/angle/quote escapes without passing input as HTML.
@@ -175,16 +176,16 @@
     `;
     document.head.appendChild(s);
   }
-  const countFor=key=>(["new","create-job","estimate"].includes(key)||masterKeys.includes(key))?"":key==="vwc"?counts.vwc??"":counts[key]??"";
+  const countFor=key=>(["new","create-job","estimate","vehicle-delivery"].includes(key)||masterKeys.includes(key))?"":key==="vwc"?counts.vwc??"":counts[key]??"";
   function tiles(){
-    return definitions.filter(d=>(d[0]!=="insurance"||role()==="Manager")&&(!masterKeys.includes(d[0])||masterRole())).map(([key,title,sub,icon])=>
+    return definitions.filter(d=>(d[0]!=="insurance"||role()==="Manager")&&(d[0]!=="vehicle-delivery"||role()==="Receptionist")&&(!masterKeys.includes(d[0])||masterRole())).map(([key,title,sub,icon])=>
       '<button type="button" class="rdb-card" data-rdb="tile" data-section="'+key+'" data-active="false" aria-label="Open '+safe(title)+'">'+
       '<span class="rdb-emoji" aria-hidden="true">'+icon+'</span><span class="rdb-content"><b>'+safe(title)+
-      '</b><small>'+safe(!backendAvailable&&!['new','checklists','estimate'].includes(key)?'Server update required':sub)+'</small></span><span class="rdb-count">'+safe(backendAvailable?countFor(key):'')+'</span></button>').join("");
+      '</b><small>'+safe(!backendAvailable&&!['new','checklists','estimate','vehicle-delivery'].includes(key)?'Server update required':sub)+'</small></span><span class="rdb-count">'+safe(backendAvailable?countFor(key):'')+'</span></button>').join("");
   }
   const label=key=>definitions.find(x=>x[0]===key)?.[1]||"Reception";
   function filterHtml(){
-    return (section==='checklists'?'<label>Checklist Status<select data-rdb-filter="checklist_status"><option value="all">All</option><option value="pending"'+(filters.checklist_status==='pending'?' selected':'')+'>Pending</option><option value="opened"'+(filters.checklist_status==='opened'?' selected':'')+'>JC Opened</option><option value="not_opened"'+(filters.checklist_status==='not_opened'?' selected':'')+'>Job Card Not Open</option></select></label>':'')+'<div class="rdb-filter">'+
+    return window.zukaitJobTypeFilter.html('rdbJobType',filters.company_filter)+(section==='checklists'?'<label>Checklist Status<select data-rdb-filter="checklist_status"><option value="all">All</option><option value="pending"'+(filters.checklist_status==='pending'?' selected':'')+'>Pending</option><option value="opened"'+(filters.checklist_status==='opened'?' selected':'')+'>JC Opened</option><option value="not_opened"'+(filters.checklist_status==='not_opened'?' selected':'')+'>Job Card Not Open</option></select></label>':'')+'<div class="rdb-filter">'+
       '<label class="rdb-company-filter">Company / Job Type<select data-rdb-filter="company_filter">'+companyOptionsHtml()+'</select></label>'+
       '<label>Search<input data-rdb-filter="search" placeholder="RC / JC / registration / vehicle" value="'+safe(filters.search)+'"></label>'+
       '<label>Month<input type="month" data-rdb-filter="month" value="'+safe(filters.month)+'"></label>'+
@@ -364,6 +365,7 @@
     root.addEventListener('keydown',event=>{if(event.target.matches('.rdb-checklist-click')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.click()}});
     root.addEventListener("input",onFilter);
     root.addEventListener("change",onFilter);
+    window.zukaitJobTypeFilter.bind("rdbJobType",value=>{if(filters.company_filter===value)return;const select=root.querySelector('[data-rdb-filter="company_filter"]');if(select){select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));}});
     showRows();
   }
   function showRows(){
@@ -427,6 +429,7 @@
     }
     if(masterKeys.includes(next)){if(!masterRole())throw Error("Reception access required.");++sequence;clearTimeout(pendingTimer);screen="master";section=next;masterQuery="";masterSource="direct-jobs";masterPage=0;masterMore=false;render();return;}
     if(next==='insurance')return window.zukaitInsuranceManagement?.open();
+    if(next==="vehicle-delivery"&&role()==="Receptionist")return window.zukaitReceptionist?.deliveries?.();
     if(next==="new")return window.zukaitReception.newChecklist();
     if(next==="create-job")return window.zukaitReception.directJob();
     screen="list";section=next;page=0;filters={search:"",month:"",from:"",to:"",missing_only:false,dated_only:false,checklist_status:"all",company_filter:"all"};
@@ -438,6 +441,7 @@
       filters.missing_only=event.target.value==="missing";
       filters.dated_only=event.target.value==="dated";
     }else filters[k]=event.target.value;
+    if(k==="company_filter")window.zukaitJobTypeFilter.sync("rdbJobType",filters.company_filter);
     if(event.type==="input"&&k!=="search")return;
     clearTimeout(pendingTimer);page=0;
     if(k==="search")pendingTimer=setTimeout(()=>load(),280);

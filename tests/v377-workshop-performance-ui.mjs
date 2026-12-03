@@ -32,7 +32,7 @@ assert.match(qcUi,/window\.zukaitQCRefreshManagerCards=apply/,'Live QC cards rec
 assert.match(qcUi,/me\.role==='Manager'\?\[estimate,consumables,parts,deliveredCard\]/,'Manager Control Center no longer relocates QC or Ready');
 assert.match(section,/order:3!important/,'QC is in row two on all screens');
 assert.match(section,/order:4!important/,'Ready is in row two on all screens');
-assert.match(html,/qc_delivery\.js\?v=2026111303/,'Browser loads updated QC dashboard module instead of cached old file');
+assert.match(html,/<script\s+type="module"\s+src="qc_delivery\.js\?v=437-filter-1"\s*>/,'Browser loads the V437 QC dashboard module instead of a cached old file');
 
 assert.match(section,/button\.remove\(\);continue/,'duplicate repeat and efficiency overview tiles removed, features retained elsewhere');
 assert.match(section,/window\.v377OpenOverAllocated\(\)/,'over-allocated tile opens overdue list');

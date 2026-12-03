@@ -12,6 +12,7 @@ try{
    window.me={id:'QA',role};
    window.zukaitReception={endpoint:'test-only',dashboardShell:(_title,body)=>document.getElementById('modal').innerHTML='<div id="rc-root">'+body+'</div>',action:body=>window.projectDashboard(body)};
   },role);
+  await page.addScriptTag({content:fs.readFileSync('app/src/main/assets/job_type_filter.js','utf8')});
   await page.addScriptTag({content:fs.readFileSync('app/src/main/assets/reception_dashboard.js','utf8')});
   await page.evaluate(async()=>{await zukaitReceptionDashboard.open({backendAvailable:true});await zukaitReceptionDashboard.choose('followup')});
   assert.equal(await page.locator('.rdb-followup-table tbody tr').count(),50);

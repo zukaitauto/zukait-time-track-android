@@ -1,115 +1,97 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V436",
-    "versionCode": 399,
-    "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
-    "signedAcceptanceRun": 46898575749,
-    "signedArtifactId": 15615257505,
-    "signedArtifactDigest": "sha256:c10c8e034283b79b356a4a5131b888f76817882553da33bbff7d67d9bd274431",
+    "versionName": "V437",
+    "versionCode": 400,
+    "sourceCommit": null,
+    "signedAcceptanceRun": null,
+    "signedArtifactId": null,
+    "signedArtifactDigest": null,
     "workflowRuns": {
-      "build-apk.yml": 46898575939,
-      "accountant-qa.yml": 46901892465,
-      "architecture-v2-android.yml": 46898575875,
-      "stock-live-data-safety.yml": 46901944735,
-      "connection-outage-safety.yml": 46898575730,
-      "mechanical-accounting-contracts.yml": 46898575944,
-      "build-signed-acceptance.yml": 46898575749,
-      "reception-check.yml": 46898575793
+      "build-apk.yml": null,
+      "accountant-qa.yml": null,
+      "architecture-v2-android.yml": null,
+      "stock-live-data-safety.yml": null,
+      "connection-outage-safety.yml": null,
+      "mechanical-accounting-contracts.yml": null,
+      "build-signed-acceptance.yml": null,
+      "reception-check.yml": null
     }
   },
   "previous": {
-    "versionName": "V435",
-    "versionCode": 398,
-    "sourceCommit": "1ab22455b4b8fc86c12c321e87f06420c5ace826",
-    "releaseTag": "release-V435-architecture-v2",
-    "apkSha256": "55d3381b0ef0b20446ea70cc82f24f4b58522be6ebbbd8a05f51873f8d5a49c8"
+    "versionName": "V436",
+    "versionCode": 399,
+    "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
+    "releaseTag": "release-V436-architecture-v2",
+    "apkSha256": "889e6080012fd3edae5c34244ae9ff65a3420df734a260986fff0dd6574c9912"
   },
   "approval": {
-    "approvedForStaff": true,
-    "ownerPublicationRequested": true,
-    "releaseHeldByOwner": false,
+    "approvedForStaff": false,
+    "ownerPublicationRequested": false,
+    "releaseHeldByOwner": true,
     "releaseScope": "standard",
-    "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-02T15:07:01.450Z",
-    "publishNonce": "v436-owner-20261202150701450-15615257505",
+    "authorizedBy": null,
+    "approvedAt": null,
+    "publishNonce": null,
     "productionBackendChanges": false,
     "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
-    "manualDeferral": {
-      "versionName": "V436",
-      "versionCode": 399,
-      "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
-      "signedAcceptanceRun": 46898575749,
-      "authorizedBy": "zukaitauto",
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly instructed: Defer all eight manual acceptance checks and publish V436. No manual check is claimed to have passed.",
-      "checks": [
-        "client_https_restart",
-        "physical_android",
-        "physical_safari",
-        "full_data_preservation",
-        "fresh_backup_restored",
-        "pc_site_reconciled",
-        "production_backend_smoke",
-        "production_authenticated_acceptance"
-      ]
-    }
+    "manualDeferral": null
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: client_https_restart",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: physical_android",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: physical_safari",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: full_data_preservation",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: fresh_backup_restored",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: pc_site_reconciled",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: production_backend_smoke",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Explicitly deferred by the owner for V436; not performed and not a pass: production_authenticated_acceptance",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     }
