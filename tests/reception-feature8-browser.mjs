@@ -15,6 +15,7 @@ for(const [engineName,engine] of [['chromium',chromium],['webkit',webkit]]){
   window.zukaitAuth={getToken:()=> 'test'};window.zukaitReception={endpoint:'QA',dashboardShell:(title,html)=>openModal('<div id="rc-root"><h3>'+title+'</h3><div id="rc-error"></div>'+html+'</div>'),action:args=>window.qaList(args)};
   window.fetch=async(_url,options)=>({ok:true,json:async()=>({ok:true,job:await window.qaJob(JSON.parse(options.body).jobCard)})});window.printed=[];window.AndroidBridge={printHtmlNamed:(html,title)=>window.printed.push({html,title})};
  });
+ await page.addScriptTag({path:'app/src/main/assets/job_type_filter.js'});
  await page.addScriptTag({path:'app/src/main/assets/reception_dashboard.js'});await page.addScriptTag({path:'app/src/main/assets/job_card_edit.js'});
  await page.evaluate(()=>zukaitReceptionDashboard.open({backendAvailable:true}));await page.locator('[data-rdb=tile][data-section=jobs]').click();await page.locator('[data-rdb=open]').waitFor();
  assert.equal(await page.locator('[data-rdb=open]').innerText(),'View','Job Card list uses the compact View action');
