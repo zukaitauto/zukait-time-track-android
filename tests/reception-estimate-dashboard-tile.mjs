@@ -11,8 +11,8 @@ const receptionist=fs.readFileSync('app/src/main/assets/receptionist.html','utf8
 test('Estimate is a shared Reception tile and opens the existing Estimate window',()=>{
  assert.match(dashboard,/\["estimate","Estimate","New · Find · Saved · Print \/ PDF","🧾"\]/);
  assert.match(dashboard,/if\(next==='estimate'\)[\s\S]*?return window\.zukaitEstimate\.openHome\(\)/);
- assert.match(dashboard,/\["new","create-job","estimate"\]\.includes\(key\)/);
- assert.match(dashboard,/\['new','checklists','estimate'\]\.includes\(key\)/);
+ assert.match(dashboard,/\["new","create-job","estimate","vehicle-delivery"\]\.includes\(key\)/);
+ assert.match(dashboard,/\['new','checklists','estimate','vehicle-delivery'\]\.includes\(key\)/);
  assert.match(estimate,/function canUse\(\)[\s\S]*?Receptionist/);
  assert.match(estimate,/window\.zukaitEstimate=\{normalizeDescription:normalizeEstimateDescriptionInput,openHome/);
 });
@@ -23,7 +23,7 @@ test('Manager and Supervisor retain their existing Estimate dashboard cards',()=
 });
 test('Both workshop and Receptionist entry points request refreshed dashboard asset',()=>{
  for(const html of [workshop,receptionist]){
-  assert.match(html,/reception_dashboard\.js\?v=20261110-estimate-tile/);
+  assert.match(html,/reception_dashboard\.js\?v=437-combined-1/);
   assert.match(html,/v2\/features\/estimate\/main_module\.js/);
  }
 });
