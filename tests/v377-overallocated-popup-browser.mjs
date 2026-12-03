@@ -37,6 +37,7 @@ try{
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
   await page.goto(origin,{waitUntil:'domcontentloaded'});
   await page.addScriptTag({content:formatterSource});
+  await page.addScriptTag({content:readFileSync('app/src/main/assets/job_type_filter.js','utf8')});
   await page.evaluate(async()=>{
    const t=h=>Date.parse('2026-10-05T'+String(h).padStart(2,'0')+':00:00+04:00');
    window.me={role:'Manager',id:'MAN001'};
