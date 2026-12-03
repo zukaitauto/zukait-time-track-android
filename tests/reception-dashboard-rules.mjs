@@ -38,17 +38,17 @@ assert.equal(start.counts.no_promise_date,2);
 assert.deepEqual(projection({section:"ready"}).rows.map(r=>r.job_card),["JC125"]);
 assert.equal(projection({section:"delivered"}).rows[0].job_card,"JC199");
 assert.equal(projection({section:"approved"}).rows[0].rc_no,"RC0010");
-assert.deepEqual(projection({section:"jobs"}).rows.map(r=>r.job_card),["JC100","JC120","JC125","JC199"]);
+assert.deepEqual(projection({section:"jobs"}).rows.map(r=>r.job_card),["JC199","JC125","JC120","JC100"]);
 const isolated=[...cases, {...rec("RC-DIRECT",99,"APPROVED","VIW","JC-DIRECT","INSURANCE"),details:{...rec("RC-DIRECT",99,"APPROVED","VIW").details,direct_job_only:true}}];
 const isolatedData={...data,jobs:[...jobs,{no:"JC-DIRECT",receptionNo:"RC-DIRECT",createdAt:Date.parse("2026-10-11T12:00:00+04:00"),jobType:"INSURANCE",status:"Open"}]};
 const isolatedProjection=section=>receptionDashboardProjection(isolatedData,isolated,{section});
 assert.equal(isolatedProjection("checklists").rows.some(r=>r.rc_no==="RC-DIRECT"),false,"Direct Job Cards must not appear as checklists");
-assert.equal(isolatedProjection("jobs").rows[0].job_card,"JC-DIRECT","Alphanumeric Job Cards sort before JC100 in natural ascending order");
+assert.equal(isolatedProjection("jobs").rows[0].job_card,"JC199","Highest natural Job Card number first");
 const simultaneousData={...isolatedData,jobs:[...isolatedData.jobs,
  {no:"JC-LINKED-NEW",receptionNo:"RC0010",createdAt:Date.parse("2026-10-11T13:00:00+04:00"),jobType:"INSURANCE",status:"Open"},
  {no:"JC-LINKED-NEW",receptionNo:"RC0010",createdAt:Date.parse("2026-10-11T13:00:00+04:00"),jobType:"INSURANCE",status:"Open"}]};
 const simultaneous=receptionDashboardProjection(simultaneousData,isolated,{section:"jobs"});
-assert.equal(simultaneous.rows[0].job_card,"JC-DIRECT","Job Card listing uses natural numeric/alphanumeric order, not newest creation date");
+assert.equal(simultaneous.rows[0].job_card,"JC199","Job Card listing uses descending natural number order, not creation date");
 assert.equal(simultaneous.rows.filter(r=>r.job_card==="JC-LINKED-NEW").length,1,"Duplicate state entries must not duplicate the visible Job Card");
 assert.equal(receptionDashboardProjection(simultaneousData,isolated,{section:"jobs",search:"JC-LINKED-NEW"}).total,1,"Job number lookup stays unique");
 assert.equal(receptionDashboardProjection(simultaneousData,isolated,{section:"jobs",search:"qa-11"}).rows.some(r=>r.job_card==="JC125"),true,"Registration search finds matching Job Card");
@@ -105,14 +105,14 @@ assert.deepEqual(followupOrder({missing_only:true}),["JC204","JC205"]);
 const numericJobs={jobs:[{no:"JC10",createdAt:"2026-12-01",promiseDate:"2026-12-02"},{no:"JC2",createdAt:"2026-12-02",promiseDate:"2026-12-04"},{no:"JC100",createdAt:"2026-12-03"},{no:"JC11",createdAt:"2026-12-04"}]};
 for(const section of ["jobs","followup"]){
  const rows=receptionDashboardProjection(numericJobs,[],{section}).rows;
- assert.deepEqual(rows.map(x=>x.job_card),section==="followup"?["JC10","JC100","JC2","JC11"]:["JC2","JC10","JC11","JC100"],section+" must preserve its business ordering");
+ assert.deepEqual(rows.map(x=>x.job_card),section==="followup"?["JC10","JC100","JC2","JC11"]:["JC100","JC11","JC10","JC2"],section+" must preserve its business ordering");
 }
 const paginationJobs={jobs:Array.from({length:65},(_,i)=>({no:"JC"+(65-i),createdAt:"2026-12-01",status:"Open"}))};
 const pg0=receptionDashboardProjection(paginationJobs,[],{section:"jobs",page:0});
 const pg1=receptionDashboardProjection(paginationJobs,[],{section:"jobs",page:1});
-assert.equal(pg0.rows[0].job_card,"JC1");
-assert.equal(pg0.rows.at(-1).job_card,"JC50");
-assert.equal(pg1.rows[0].job_card,"JC51");
+assert.equal(pg0.rows[0].job_card,"JC65");
+assert.equal(pg0.rows.at(-1).job_card,"JC16");
+assert.equal(pg1.rows[0].job_card,"JC15");
 assert.equal(projection({section:"invalid"}).code,"reception_invalid_section");
 assert.equal(validPromiseDate("2026-02-30"),false);
 assert.equal(validPromiseDate("2026-10-15"),true);
@@ -206,3 +206,15 @@ console.log('Days-open calendar boundaries, delivery cutoff, company/type isolat
 // Oman midnight fallback, missing dates and a stable numeric tie-break.
 const dateEdges={jobs:[{no:"JC100",createdAt:"2026-12-01T20:01:00Z"},{no:"JC2",promiseDate:"2026-12-02"},{no:"JC10",createdAt:"2026-12-01T19:59:00Z"},{no:"JC50"}]};
 assert.deepEqual(receptionDashboardProjection(dateEdges,[],{section:"followup"}).rows.map(r=>r.job_card),["JC10","JC2","JC100","JC50"]);
+
+// Corrected and opaque identities must sort by public number before paging, with no identity rewrite.
+const publicNumbers=new Map([['12219','12209'],['JOPAQUE','12219']]);
+const display=n=>publicNumbers.get(n)||n;
+const identityData={jobs:[{no:'12219',jobType:'CASH'},{no:'JOPAQUE',jobType:'INSURANCE'},{no:'12218',jobType:'INSURANCE'},...Array.from({length:55},(_,i)=>({no:String(12000+i),jobType:'CASH'}))]};
+const identitySnapshot=JSON.stringify(identityData);
+const identityPage=(opts={})=>receptionDashboardProjection(identityData,[],{section:'jobs',...opts},Date.now(),display);
+assert.deepEqual(identityPage().rows.slice(0,3).map(r=>r.job_card),['JOPAQUE','12218','12219']);
+assert.deepEqual(identityPage({company_filter:'insurance'}).rows.map(r=>r.job_card),['JOPAQUE','12218']);
+assert.equal(identityPage({page:1}).rows.length,8);
+assert.equal(new Set([...identityPage().rows,...identityPage({page:1}).rows].map(r=>r.job_card)).size,58);
+assert.equal(JSON.stringify(identityData),identitySnapshot);
