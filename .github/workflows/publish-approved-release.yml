@@ -51,7 +51,11 @@ jobs:
           test "$(git ls-remote origin refs/heads/architecture-v2 | cut -f1)" = "$GITHUB_SHA"
           node scripts/reusable-release-stock-policy.cjs --approval release-manifest.json
           if [ "$(jq -er '.approval.productionBackendChanges | tostring' release-manifest.json)" = true ]; then
-            echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV"
+            case "$(jq -er '.candidate.versionName' release-manifest.json)" in
+              V435) echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV" ;;
+              V438) echo "V438_JOB_IDENTITY_BACKEND=true" >> "$GITHUB_ENV" ;;
+              *) echo 'Unreviewed backend release' >&2; exit 1 ;;
+            esac
           fi
 
       - name: Stage audited public-delivery verifier from this immutable approval commit
@@ -64,7 +68,7 @@ jobs:
           node --check /tmp/zukait-release-verifier.cjs
 
       - name: Read back the live V435 production function
-        if: env.V435_RECEPTION_BACKEND == 'true'
+        if: env.V435_RECEPTION_BACKEND == 'true' || env.V438_JOB_IDENTITY_BACKEND == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_FUNCTION_READ_TOKEN }}
         shell: bash
@@ -72,7 +76,7 @@ jobs:
           set -euo pipefail
           test -n "$SUPABASE_ACCESS_TOKEN"
           umask 077
-          READBACK=$(mktemp -d "$RUNNER_TEMP/v435-readback.XXXXXX")
+          READBACK=$(mktemp -d "$RUNNER_TEMP/protected-backend-readback.XXXXXX")
           cd "$READBACK"
           PROJECT=pjknotnjkufadqavcmii
           URL="https://api.supabase.com/v1/projects/$PROJECT/functions/workshop-api"
@@ -80,6 +84,22 @@ jobs:
           npx --yes supabase@2.76.15 functions download workshop-api --project-ref "$PROJECT" --use-api
           curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$URL" > after.json
           echo "ZUKAIT_PRODUCTION_READBACK=$READBACK" >> "$GITHUB_ENV"
+
+      - name: Read V438 production schema and staged identity control
+        if: env.V438_JOB_IDENTITY_BACKEND == 'true'
+        env:
+          SUPABASE_DB_READ_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_DB_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_READ_TOKEN"
+          test -d "$ZUKAIT_PRODUCTION_READBACK"
+          jq -n --rawfile query scripts/reusable-release-v438-schema-readback.sql '{query:$query}' > "$ZUKAIT_PRODUCTION_READBACK/schema-request.json"
+          curl --fail --silent --show-error --max-time 30 \
+            -H "Authorization: Bearer $SUPABASE_DB_READ_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @"$ZUKAIT_PRODUCTION_READBACK/schema-request.json" \
+            "https://api.supabase.com/v1/projects/pjknotnjkufadqavcmii/database/query/read-only" > "$ZUKAIT_PRODUCTION_READBACK/schema.json"
 
       - name: Validate reusable manifest at protected approval commit
         env:
