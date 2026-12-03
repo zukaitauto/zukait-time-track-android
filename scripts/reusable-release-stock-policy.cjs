@@ -18,7 +18,8 @@ function checkChangedPaths(paths){
  return true;
 }
 // Trusted once per release-engineering update, independently of candidate approval.
-const infrastructure=['.github/','scripts/'];
+const infrastructure=['.github/','scripts/','docs/REUSABLE_RELEASE_TRIGGER.md'];
+const isInfrastructure=path=>infrastructure.some(rule=>rule.endsWith('/')?path.startsWith(rule):path===rule);
 function changedPaths(from,to,run){
  const diff=run(['diff','--no-renames','--name-only','-z',from,to,'--']);
  assert.ok(typeof diff==='string'&&(diff===''||diff.endsWith('\0')));
@@ -49,7 +50,7 @@ function verifyClientOnly(manifest,verifiedLive,run=git){
  assert.match(base,shaPattern);
  run(['merge-base','--is-ancestor',base,head]);
  const paths=changedPaths(base,head,run);
- checkChangedPaths(paths.filter(path=>path!=='latest-version.json'&&!infrastructure.some(prefix=>path.startsWith(prefix))));
+ checkChangedPaths(paths.filter(path=>path!=='latest-version.json'&&!isInfrastructure(path)));
  const html=run(['show',head+':app/src/main/assets/offline_test.html']);
  assert.ok(html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'),'Stock preview guard missing');
  return {backendChanged:false,phase2ActivationApproved:false,changedPaths:paths};

@@ -4,7 +4,7 @@ const {checkChangedPaths}=require('../scripts/reusable-release-stock-policy.cjs'
 assert.equal(checkChangedPaths(['app/src/main/assets/purchaser.js','app/build.gradle','tests/purchaser.mjs','release-manifest.json']),true);
 assert.equal(checkChangedPaths([]),true);
 for(const p of ['supabase/functions/workshop-api/index.ts','supabase/staged/new.sql','.github/workflows/deploy.yml','scripts/deploy.cjs','package.json','app/src/main/assets/migrations/new.js','app/src/main/assets/new.sql','tests/deploy.sh','../app/build.gradle','/app/build.gradle','app/src/main/assets/../../supabase/x','app/src/main/assets/x.ps1'])assert.throws(()=>checkChangedPaths([p]),p);
-const {verifyApprovalCommit}=require('../scripts/reusable-release-stock-policy.cjs');
+const {verifyApprovalCommit,verifyClientOnly}=require('../scripts/reusable-release-stock-policy.cjs');
 const {requiredWorkflows}=require('../scripts/reusable-release-evidence.cjs');
 const {manualChecks}=require('../scripts/reusable-release-approval.cjs');
 const source='a'.repeat(40),approval='b'.repeat(40),policy='c'.repeat(40);
@@ -28,3 +28,8 @@ assert.throws(()=>verifyApprovalCommit(manifest,approval,policy,args=>args.inclu
 assert.throws(()=>verifyApprovalCommit(manifest,approval,policy,args=>args.includes('.github/')?'.github/workflows/build-apk.yml\n':git(args)),/differs from the protected/);
 assert.throws(()=>verifyApprovalCommit(manifest,approval,policy,args=>{if(args[0]==='merge-base')throw Error('Not ancestor');return git(args)}),/Not ancestor/);
 console.log('PASS: release policy pins reviewed infrastructure, rejects backend paths and limits approval changes to the manifest.');
+const runbook='docs/REUSABLE_RELEASE_TRIGGER.md';
+const clientGit=args=>args[0]==='diff'?runbook+'\0':args[0]==='show'?'window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true':git(args);
+assert.deepEqual(verifyClientOnly(manifest,manifest.previous,clientGit).changedPaths,[runbook]);
+assert.throws(()=>verifyClientOnly(manifest,manifest.previous,args=>args.includes('-z')?runbook+'.extra\0':clientGit(args)),/Non-client/);
+assert.throws(()=>verifyApprovalCommit(manifest,approval,policy,args=>args.includes(runbook)?runbook+'\n':git(args)),/differs from the protected/);
