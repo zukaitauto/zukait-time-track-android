@@ -28,7 +28,8 @@ x=await setup({apiOverride:async body=>body.action==='mechanical_delivery_previe
 // Run the actual isolated Receptionist host function, replacing only module
 // loading and network with the tested module/synthetic adapters.
 const receptionSource=fs.readFileSync('app/src/main/assets/receptionist_session.js','utf8');
-const hostSource=receptionSource.slice(receptionSource.indexOf(' async function deliveries(){'),receptionSource.indexOf(" el('deliveries').onclick")).replace("await import('./mechanical_delivery.js')","await loadDelivery()");
+assert.ok(receptionSource.includes(' async function deliveries(){')&&receptionSource.includes(' async function restore(){'));
+const hostSource=receptionSource.slice(receptionSource.indexOf(' async function deliveries(){'),receptionSource.indexOf(' async function restore(){')).replace("await import('./mechanical_delivery.js')","await loadDelivery()");
 const hostDom=new JSDOM('<div id="workspace"></div><div id="message"></div>',{url:'https://example.invalid'}),hostCalls=[];let registered=true,wasDelivered=false,legacyCalls=0;
 const hostWindow=hostDom.window;hostWindow.me={id:'QA_REC',role:'Receptionist'};hostWindow.ZUKAIT_MECHANICAL_ENABLED=true;hostWindow.ZUKAIT_MECHANICAL_DELIVERY_ENABLED=true;
 const env={window:hostWindow,document:hostWindow.document,localStorage:hostWindow.localStorage,navigator:{onLine:true},crypto:globalThis.crypto,token:'QA_REC_TOKEN',el:id=>hostWindow.document.getElementById(id),pending:()=>null,escape:s=>String(s??''),error:e=>assert.fail(e.message),confirm:()=>true,loadDelivery:async()=>({mountMechanicalDelivery}),deliver:async()=>{legacyCalls++},request:async(_,body)=>{
