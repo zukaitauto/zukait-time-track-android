@@ -73,6 +73,7 @@ w.zukaitReception.open=reopen;
 await w.closeModal();
 assert.ok(w.document.getElementById('rc-root'),'Returning to Reception must render the workspace');
 // Pending delivery recovery must stay reachable even if the dashboard backend is unavailable.
+w.eval(fs.readFileSync('app/src/main/assets/job_type_filter.js','utf8'));
 w.eval(fs.readFileSync('app/src/main/assets/reception_dashboard.js','utf8'));
 await w.zukaitReceptionDashboard.open({backendAvailable:false});
 const deliveryTile=w.document.querySelector('[data-section="vehicle-delivery"]');

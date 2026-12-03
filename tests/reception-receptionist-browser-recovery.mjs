@@ -10,7 +10,7 @@ const host='reception-recovery.invalid';
 const apiHost='pjknotnjkufadqavcmii.supabase.co';
 const user={id:'QA-RC',name:'QA Browser Receptionist',role:'Receptionist',department:'Reception'};
 const files=new Map(['session_privacy.js','receptionist.html','vendor/pdf/html2canvas-1.4.1.min.js','vendor/pdf/jspdf-4.2.1.min.js','report_pdf_export.js','receptionist_session.js',
- 'v2/features/insurance/reception.js','vin_scan.js','reception_estimate.js','v2/features/estimate/main_module.js','reception_vin.js','insurance_management.js','reception_dashboard.js','job_card_edit.js'].map(
+ 'v2/features/insurance/reception.js','vin_scan.js','reception_estimate.js','v2/features/estimate/main_module.js','reception_vin.js','insurance_management.js','job_type_filter.js','reception_dashboard.js','job_card_edit.js'].map(
   path=>['/'+path,fs.readFileSync('app/src/main/assets/'+path,'utf8')]));
 const testKey='zukait_receptionist_delivery_v1:https://'+apiHost+'/functions/v1/:QA-RC';
 const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*',

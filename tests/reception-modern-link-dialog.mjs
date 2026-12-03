@@ -21,6 +21,7 @@ w.zukaitReception={
  },
  dashboardShell:(_name,body)=>{w.document.querySelector('#rc-root')?.remove();const root=w.document.createElement('div');root.id='rc-root';root.innerHTML='<div id="rc-error"></div>'+body;w.document.body.appendChild(root);}
 };
+w.eval(fs.readFileSync('app/src/main/assets/job_type_filter.js','utf8'));
 w.eval(fs.readFileSync('app/src/main/assets/reception_dashboard.js','utf8'));
 const tick=async()=>{for(let i=0;i<12;i++)await new Promise(resolve=>setImmediate(resolve));};
 await w.zukaitReceptionDashboard.open({backendAvailable:true});
