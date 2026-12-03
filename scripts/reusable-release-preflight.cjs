@@ -15,8 +15,14 @@ function preflight({manifest,live,owner,repository,api,git}){
   const dir=process.env.ZUKAIT_PRODUCTION_READBACK;
   assert.ok(dir,'Independent production readback required');
   const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
-  safety=require('./verify-v435-reception-backend.cjs').verifyDownloadedProduction(
-   manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'));
+  assert.deepEqual(manifest.previous,live,'Previous live release mismatch');
+  if(manifest.candidate.versionName==='V438'){
+   safety=require('./reusable-release-v438-backend.cjs').verifyDownloadedProduction(
+    manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'),read('schema.json'));
+  }else{
+   safety=require('./verify-v435-reception-backend.cjs').verifyDownloadedProduction(
+    manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'));
+  }
  }else safety=verifyClientOnly(manifest,live,git);
  validateApproval({candidate:manifest.candidate,approval:approvalInput(manifest),acceptance:manifest.acceptance,previous:live,authorizedOwner:owner,backendChanged:safety.backendChanged});
  const evidence=collectManifest(manifest,repository,api);
