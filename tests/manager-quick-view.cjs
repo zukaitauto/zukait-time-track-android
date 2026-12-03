@@ -6,7 +6,7 @@ const state={jobs:[{no:'OLD',createdAt:1},{no:'NEW'},{no:'DONE',completed:true},
 const statuses=users.map(u=>({emp:u.id,status:u.id==='waiting'?'ID001':'Available'})).concat([{emp:'worker1',status:'Working',job:'OLD'},{emp:'worker2',status:'Overtime',job:'OLD'},{emp:'worker3',status:'Working',job:'DONE'},{emp:'worker4',status:'Working',job:'DEL'},{emp:'worker5',status:'Working',job:'ARCH'},{emp:'worker6',status:'ID001',job:'ID001'},{emp:'worker7',status:'Paused',job:'PAUSED'}]);
 let fresh=true;
 const window={currentStaffStatuses:()=>statuses,zukaitLiveStatusAuthority:{fresh:()=>fresh},zukaitQCPendingJobs:()=>[{no:'QC1'}],zukaitOpenQCQueue(){qcOpened++},v273RunningAttentionCount:()=>2,openModal(html){modal=html},zukaitV2:{sparePartsMain:{managerDashboardSummary:()=>({waiting:3,pending:7,deliveredPending:1})}}};
-const document={addEventListener(type,fn){listeners.push({type,fn})},createElement(){return{}},head:{appendChild(){}},body:{},getElementById(){return null}};
+const document={addEventListener(type,fn){listeners.push({type,fn})},createElement(){return{}},head:{appendChild(){}},body:{},querySelectorAll(){return[]},getElementById(){return null}};
 window.v247CurrentIdealRows=()=>[{u:users[0],minutes:15}];window.v247OpenIdealTime=()=>{idleOpened++};
 vm.runInNewContext(fs.readFileSync('app/src/main/assets/job_type_filter.js','utf8'),{window,document});
 vm.runInNewContext(source,{window,document,state,users,me:{role:'Manager'},navigator:{onLine:true},MutationObserver:class{observe(){}},setTimeout(){},setInterval(){},Date,Intl});
