@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),playwright=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const user={id:'QA-RC',name:'QA Receptionist',role:'Receptionist',department:'Reception'};
-const files=new Map(['vehicle_index.js','vehicle_index_autocomplete.js','vehicle_index_bootstrap.js','vehicle_index_loader.js','vehicle_index_qa_sync.js','session_privacy.js','mechanical_release_flags.js','vehicle_identifier_uppercase.js','receptionist.html','vendor/pdf/html2canvas-1.4.1.min.js','vendor/pdf/jspdf-4.2.1.min.js','report_pdf_export.js','receptionist_session.js','v2/features/insurance/reception.js','vin_scan.js','reception_estimate.js','v2/features/estimate/main_module.js','reception_vin.js','insurance_management.js','reception_dashboard.js','job_card_edit.js'].map(path=>['/'+path,fs.readFileSync('app/src/main/assets/'+path,'utf8')]));
+const files=new Map(['vehicle_index.js','vehicle_index_autocomplete.js','vehicle_index_bootstrap.js','vehicle_index_loader.js','vehicle_index_qa_sync.js','session_privacy.js','mechanical_release_flags.js','vehicle_identifier_uppercase.js','receptionist.html','vendor/pdf/html2canvas-1.4.1.min.js','vendor/pdf/jspdf-4.2.1.min.js','report_pdf_export.js','receptionist_session.js','v2/features/insurance/reception.js','vin_scan.js','reception_estimate.js','v2/features/estimate/main_module.js','reception_vin.js','insurance_management.js','job_type_filter.js','reception_dashboard.js','job_card_edit.js'].map(path=>['/'+path,fs.readFileSync('app/src/main/assets/'+path,'utf8')]));
 const record={rc_no:'RC-QA',revision:1,insurance_company:'QA Insurance',details:{make:'Toyota',model:'Camry',customer:'QA <script>unsafe</script>',registration:'QA123'},location:'VWC',approval_status:'APPROVED',can_edit:true};
 for(const engine of ['chromium','webkit']){
  const browser=await playwright[engine].launch({headless:true});
@@ -31,13 +31,14 @@ for(const engine of ['chromium','webkit']){
   await page.goto('https://reception-qa.invalid/receptionist.html');await page.locator('[data-rdb=tile]').first().waitFor();
   assert.equal(await page.locator('[data-rdb=tile]').count(),16,'Thirteen existing Reception options plus two Master cards and Vehicle Delivery');
   assert.equal(await page.locator('[data-rdb=tile][data-section=vehicle-delivery]').count(),1,'Vehicle Delivery remains accessible');
-  assert.deepEqual(await page.locator('[data-rdb=tile]').evaluateAll(nodes=>nodes.slice(-3).map(n=>n.dataset.section)),['followup','vehicle-master','customer-master']);
+  assert.deepEqual(await page.locator('[data-rdb=tile]').evaluateAll(nodes=>nodes.slice(-4).map(n=>n.dataset.section)),['followup','vehicle-master','vehicle-delivery','customer-master']);
   assert.equal(await page.locator('[data-rdb=tile][data-section=insurance]').count(),0,'Manager-only insurance tile remains restricted');
   await page.locator('[data-rdb=tile][data-section=checklists]').click();
   await page.locator('.rdb-row').waitFor();
   assert.equal(await page.locator('.rdb-grid').count(),0,'Checklist List opens without dashboard above');
-  assert.equal(await page.locator('#reception-app nav button').count(),4);
-  assert.deepEqual(await page.locator('script').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('src').split('?')[0])),["vehicle_index.js","vehicle_index_autocomplete.js","vehicle_index_bootstrap.js","vehicle_index_loader.js","vehicle_index_qa_sync.js","session_privacy.js","mechanical_release_flags.js","vehicle_identifier_uppercase.js","vendor/pdf/html2canvas-1.4.1.min.js","vendor/pdf/jspdf-4.2.1.min.js","report_pdf_export.js","receptionist_session.js","v2/features/insurance/reception.js","vin_scan.js","reception_estimate.js","v2/features/estimate/main_module.js","reception_vin.js","insurance_management.js","reception_dashboard.js","job_card_edit.js"]);
+  assert.equal(await page.locator('#reception-app nav button').count(),0,'Legacy header navigation stays removed');
+  assert.equal(await page.locator('#reception-account-toggle').count(),1,'Single account control remains available');
+  assert.deepEqual(await page.locator('script').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('src').split('?')[0])),["vehicle_index.js","vehicle_index_autocomplete.js","vehicle_index_bootstrap.js","vehicle_index_loader.js","vehicle_index_qa_sync.js","session_privacy.js","mechanical_release_flags.js","vehicle_identifier_uppercase.js","vendor/pdf/html2canvas-1.4.1.min.js","vendor/pdf/jspdf-4.2.1.min.js","report_pdf_export.js","receptionist_session.js","v2/features/insurance/reception.js","vin_scan.js","reception_estimate.js","v2/features/estimate/main_module.js","reception_vin.js","insurance_management.js","job_type_filter.js","reception_dashboard.js","job_card_edit.js"]);
   assert.equal(await page.locator('[data-rdb=tile]').count(),0,'Dedicated Reception list hides dashboard cards');
   assert.equal(await page.locator('.rdb-row script').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${engine} ${width} list overflow`);
