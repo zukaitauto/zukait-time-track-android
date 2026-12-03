@@ -352,7 +352,7 @@ jobs:
         run: python3 scripts/verify-reception-platform-assets.py --site _site
 
       - name: Create source and asset integrity manifest
-        run: node /tmp/zukait-release-verifier.cjs manifest _site
+        run: node /tmp/zukait-release-verifier.cjs manifest _site "$RUNNER_TEMP/reusable-manifest.json"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
