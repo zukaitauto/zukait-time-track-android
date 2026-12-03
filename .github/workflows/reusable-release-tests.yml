@@ -37,5 +37,3 @@ jobs:
       - run: node scripts/reusable-release-recovery.cjs
       - run: node tests/reusable-release-publisher.cjs
       - run: node tests/reusable-release-v435-reception.cjs
-
-      - run: node tests/reusable-release-v436-client-only.cjs

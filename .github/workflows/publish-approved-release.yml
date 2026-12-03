@@ -42,358 +42,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify approved release source is an immutable Git ref
+      - name: Verify the release candidate and approval commits
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          ZUKAIT_RELEASE_POLICY_COMMIT: ${{ vars.ZUKAIT_RELEASE_POLICY_COMMIT }}
         run: |
           set -euo pipefail
-          # A publication must never silently approve a held or unverified release.
-          # GitHub allows the ordinary GITHUB_TOKEN to release a source with
-          # workflow-file changes when that exact source already has a ref.
-          # This pinned ref is release metadata, not a source modification.
-          APPROVED_VERSION=$(jq -r '.versionName // empty' release-request.json)
-          if ! [[ "$APPROVED_VERSION" =~ ^V[1-9][0-9]*$ ]]; then
-            echo "::error::Invalid release version in release-request.json; publication stopped."
-            exit 1
-          fi
-          if [ "$(jq -r '.approvedForStaff // false' release-request.json)" != "true" ]; then
-            echo "::error::$APPROVED_VERSION is not approved for staff publication. Complete required release acceptance and update release-request.json before dispatching this workflow."
-            exit 1
-          fi
-          APPROVED_SOURCE=$(jq -r '.sourceCommit // empty' release-request.json)
-          if ! [[ "$APPROVED_SOURCE" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::$APPROVED_VERSION has no valid pinned sourceCommit. Verify the exact tested commit before publication."
-            exit 1
-          fi
-          PINNED_REF="approved-$(printf '%s' "$APPROVED_VERSION" | tr '[:upper:]' '[:lower:]')-source"
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PINNED_REF" >/tmp/approved-ref.json 2>/dev/null; then
-            # A pre-created release metadata ref avoids granting the workflow
-            # permission to create refs for a source containing workflow edits.
-            # The exact source comparison below applies to either named ref.
-            PINNED_BRANCH="release/$(printf '%s' "$APPROVED_VERSION" | tr '[:upper:]' '[:lower:]')-approved-source"
-            if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$PINNED_BRANCH" >/tmp/approved-ref.json 2>/dev/null; then
-              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$PINNED_REF" -f sha="$APPROVED_SOURCE" >/tmp/approved-ref.json
-            fi
-          fi
-          PINNED_SOURCE=$(jq -r '.object.sha' /tmp/approved-ref.json)
-          test "$PINNED_SOURCE" = "$APPROVED_SOURCE" || {
-            echo "::error::Pinned source ref mismatch: $PINNED_REF; do not publish."
-            exit 1
-          }
-          echo "Approved $APPROVED_VERSION source has a verified named ref: $PINNED_SOURCE"
-
-      - name: Resolve explicitly owner-authorized management scope
-        run: node scripts/verify-management-release.cjs >> "$GITHUB_ENV"
-
-      - name: Resolve explicitly owner-authorized UI-only scope
-        run: node scripts/verify-ui-only-release.cjs >> "$GITHUB_ENV"
-
-      - name: Verify explicitly owner-approved Accountant live-test scope
-        run: node scripts/verify-accountant-release.cjs >> "$GITHUB_ENV"
-
-      - name: Verify approved source commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          APPROVED=$(jq -r '.approvedForStaff // false' release-request.json)
-          SOURCE_COMMIT=$(jq -r '.sourceCommit // empty' release-request.json)
-          test "$APPROVED" = "true" || { echo "release-request.json is not approved"; exit 1; }
-          test -n "$SOURCE_COMMIT" || { echo "release-request.json is missing sourceCommit"; exit 1; }
-          git cat-file -e "$SOURCE_COMMIT^{commit}"
-          git merge-base --is-ancestor "$SOURCE_COMMIT" "$GITHUB_SHA" || {
-            echo "Approved source commit is not an ancestor of the release approval commit."
-            exit 1
-          }
-          if [ "$GITHUB_REF_NAME" = "architecture-v2" ]; then
-            test "$(git rev-parse origin/architecture-v2)" = "$GITHUB_SHA" || { echo "architecture-v2 release must run from current branch HEAD"; exit 1; }
-          fi
-          EXCLUDES=(':(exclude)release-manifest.json' ':(exclude)release-request.json' ':(exclude)latest-version.json' ':(exclude)release-accountant-activation.json' ':(exclude)docs/INSURANCE_V305_ACCEPTANCE_GATE.json')
-          if [ "$UI_ONLY_PUBLICATION" = "true" ]; then
-            # Runtime assets stay strictly pinned. Only this reviewed publication
-            # controller, its waiver record, and controller tests may differ.
-            EXCLUDES+=(':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/reception-check.yml' ':(exclude)scripts/verify-ui-only-release.cjs' ':(exclude)release-ui-request.json' ':(exclude)tests/reception-ui-only-release.mjs')
-          fi
-          # Scoped V411 continuation after an already-published, verified APK:
-          # two server-auth fixes and two publication-verifier changes landed
-          # AFTER the signed V411 source. None is packaged from the pinned
-          # V411 source checkout. Validate all four exact blob IDs; any other
-          # drift remains a hard failure. This is NOT a generic bypass.
-          if [ "$UI_ONLY_PUBLICATION" = "true" ] &&
-             [ "$(jq -r '.versionName' release-request.json)" = "V411" ] &&
-             [ "$SOURCE_COMMIT" = "11d8e53a04ebda055d678fc3fe23a54316865c44" ]; then
-            verify_followup_blob() {
-              local path="$1" expected="$2" actual
-              actual=$(git rev-parse "$GITHUB_SHA:$path")
-              test "$actual" = "$expected" || {
-                echo "::error::V411 scoped recovery source mismatch: $path"
-                exit 1
-              }
-              EXCLUDES+=(":(exclude)$path")
-            }
-            verify_followup_blob 'supabase/functions/staff-auth/index.ts' 'f7e6229d96151124ada2b47061eea207837ec59e'
-            verify_followup_blob 'tests/staff-session-database-outage.mjs' '2e14da1955429f05e4507f096ad424690ff3274e'
-            verify_followup_blob 'scripts/verify-coordinated-release.cjs' '054886ee69e6b9785ea4e39a48800172e2e0d7fa'
-            verify_followup_blob 'tests/reception-coordinated-release.mjs' 'e97c251bab5a004ea3ed61f64cdeca18ad532e6c'
-          fi
-          # V420: only the scoped owner-deferral verifier and publication controller
-          # may differ from the already-signed source. No runtime asset is excluded.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V420" ] &&
-             [ "$SOURCE_COMMIT" = "c521ccc89c7a11897cb1d536f9a877e7280856d0" ] &&
-             [ "$(jq -r '.backupRestoreDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "fa95cfb31de04a5850111cd4b0667c2116e71a50" || {
-              echo "::error::V420 scoped backup-deferral verifier drift"; exit 1;
-            }
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "5b61f91cff7594b1ae52bf3672cfdf0c3c40a5ad" || {
-              echo "::error::V420 scoped release-fixture drift"; exit 1;
-            }
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude).github/workflows/publish-approved-release.yml' ':(exclude)tests/reception-v305-acceptance.mjs')
-          fi
-          # V421 owner-directed acceptance exception: only pinned publication control files may differ.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V421" ] &&
-             [ "$SOURCE_COMMIT" = "5e02808249f536505d115d2f054651c161617408" ] &&
-             [ "$(jq -r '.v421AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "47dca72c54931ad7786ea59066253d8cecdd3c5d"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "f329c8669137c8359515fa6d213464a535f26a47"
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V422 owner-directed acceptance exception: only pinned publication control files may differ.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V422" ] &&
-             [ "$SOURCE_COMMIT" = "4f390af88fea04b28f72cb5b063ed549916f110d" ] &&
-             [ "$(jq -r '.v422AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "c2b8289ece01a95baf8ca55e251ddce2a9a3ee73"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "bdaae55ed4d765fbff14ee3342085caac590aba9"
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V423 owner-directed acceptance exception: only pinned publication control files may differ.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V423" ] &&
-             [ "$SOURCE_COMMIT" = "84038ef89c235c0e056dc47bbadbed24992e2547" ] &&
-             [ "$(jq -r '.v423AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "4799140c0f306a82e2bd1486364965d6a3dd730b"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "fba7fe5b8c138b3cbfe6795a53df90e05aabf6ec"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45618137889" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45618137977" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V424 exact-source owner-directed manual acceptance deferral.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V424" ] &&
-             [ "$SOURCE_COMMIT" = "20d8364f4c63897000da4270fc4a322113d85a92" ] &&
-             [ "$(jq -r '.v424AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "b19a9eee83268526b16a11170ca52a8b32edccb5"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "ae834b349f4893c49472afeab328ec395ad33f0d"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45633682316" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45633682310" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45633682313" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45633682321" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45633682330" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/45633682402" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V425 owner-directed manual acceptance deferral; exact source and provenance only.
-          if [ "$(jq -r .versionName release-request.json)" = "V425" ] &&
-             [ "$SOURCE_COMMIT" = "3f5373d6977e806070dda9c1445b0f76ba36fa2a" ] &&
-             [ "$(jq -r .v425AcceptanceDeferral.status release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "33d1c0e54c3a714bf46ba7f0f6aa21ea0d630557"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "f3e7e05d9d47810a1913c13761912813b6cc54fc"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46140586267" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46140586327" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46140586282" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46140586290" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46140586268" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46140586278" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V426 owner-directed exception, scoped to exact signed source and verified live backend.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V426" ] &&
-             [ "$SOURCE_COMMIT" = "e47889c6631f43395ad548fae7d82b7923ac4ef8" ] &&
-             [ "$(jq -r '.v426AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "a8f6a98265e857aed9c8c7a475145094369f2947"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "0af965457537ede66a001553287c13bc1326a2cf"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147572851" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147572965" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147572899" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147572845" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147573011" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147572911" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147572934" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46147572830" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V427 exception is limited to this exact tested source and hashed review-only release controls.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V427" ] &&
-             [ "$SOURCE_COMMIT" = "5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e" ] &&
-             [ "$(jq -r '.v427AcceptanceDeferral.status' release-request.json)" = "REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "785d7e7253237d75f745e0b9a90db7c9e288677c"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "bbd3098684afea1d41a2e8d0c7b3d2746f341c2e"
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/reception-check.yml")" = "a3ddfcafd3f9a1cdc81c0c1572ec7ff559900797"
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/stock-live-data-safety.yml")" = "fb3a39e1f738f1e980b90f7b4f546451c3aab0c4"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146852" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146835" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146869" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146844" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146871" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146872" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146845" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46240146842" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15300969790" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:16446310cf4971d3575af274336af0ed052f9b8da5bda02331358970088ebf69"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/reception-check.yml' ':(exclude).github/workflows/stock-live-data-safety.yml')
-          fi
-          # V428 exact-source dashboard-only owner deferral; no runtime exclusions.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V428" ] && [ "$SOURCE_COMMIT" = "de7e5f6586feeadf5058ac5e12202d56d4003a47" ] && [ "$(jq -r '.v428AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "665a69bcb043e0b3ca290d2eac8f02802a5fc848"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "7411b87dfbbbc8062c1b25d77a2940aeeb02e7ef"
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/stock-live-data-safety.yml")" = "3efb837457449dbd483e5118dc8051f8f73a7f84"
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/reception-check.yml")" = "ca002cedb5d8008be962c091390df8cf93e9eb89"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217362" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217413" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217406" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217391" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217420" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217474" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217371" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46248217369" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15304299745" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:d0bfdfae815206847d5cc866ecae5e785a2117669d4938362b884ecf38d5c782"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/stock-live-data-safety.yml' ':(exclude).github/workflows/reception-check.yml' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V429 exact-source dashboard-only owner deferral; no runtime exclusions.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V429" ] && [ "$SOURCE_COMMIT" = "2a0a7472a4e5d6f6822f574e1393a975515f788f" ] && [ "$(jq -r '.v429AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "d2421f3ee19c53686c8bb11a3f0c2f7423ec8736"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "4283a1df86921a717e3bcd0e7b13a43d7b1dfd70"
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/stock-live-data-safety.yml")" = "d0030bec8a5d0422cbd7cad632db9a6759e9c924"
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/reception-check.yml")" = "cde3bbee9aaf64f3588b32a3e82703e3319a87d2"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410278" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410274" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410266" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410367" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410299" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410271" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410319" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46262410284" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15310118263" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:da0d8c349bda1153f4f312c1311d0fb64f3bbb2e74aa02be4736bef8bcc18045"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/stock-live-data-safety.yml' ':(exclude).github/workflows/reception-check.yml' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          # V430 explicit owner manual deferral: preserve exact tested runtime and eight automated provenance checks.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V430" ] && [ "$SOURCE_COMMIT" = "dbeb11224127bde839f4be680fd7550d02acee4c" ] && [ "$(jq -r '.v430AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "2f7ed1b5c16c435a81d6edcbb7d30af452836695"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "9e0ccae8d19ed75d9eac09fec51f581b2b8bfab0"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514553" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-pages-staging-test.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514494" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514530" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514517" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514497" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514521" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514535" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46362514563" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15351326413" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:2a1140d18ae8dbed3b387cd7f5448e77471c584627b48c7e7a6f5424bac0fce6"'
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/stock-live-data-safety.yml")" = "63a0b4340d3239b9031642bb1bb9fe726c5282bf"
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/stock-live-data-safety.yml')
-          fi
-          # V432 exact-source owner-authorized manual acceptance deferral.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V432" ] && [ "$SOURCE_COMMIT" = "e512804889f92e19781516cd940ca06ad5f44d7a" ] && [ "$(jq -r '.v432AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "0921611ef056b38997e3029ab22f4c84e91a0cfe"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "813eb9bb5caf053db2827a29ca43cf5bba5948d7"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533138" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533068" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533197" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533141" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/stock-live-data-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533170" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533215" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464533039" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46464532819" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .status=="completed" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15400975598" | jq -e --arg sha "$SOURCE_COMMIT" '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:0cd2eb9f193acc1a1121a6d873b4e1771ade50afe548c8d087f69b6168c3f2c1" and .workflow_run.id==46464533039 and .workflow_run.head_sha==$sha'
-            test "$(git rev-parse "$GITHUB_SHA:.github/workflows/stock-live-data-safety.yml")" = "e732c05c53903bbb9615942e6a7c214bb6e14110"
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/stock-live-data-safety.yml')
-          fi
-          # V431 exact-source owner-authorized manual acceptance deferral.
-          if [ "$(jq -r '.versionName' release-request.json)" = "V431" ] && [ "$SOURCE_COMMIT" = "14ecd950d263defcf6323f73555ddc4cb862059b" ] && [ "$(jq -r '.v431AcceptanceDeferral.status' release-request.json)" = "DEFERRED_BY_OWNER_NOT_PERFORMED" ]; then
-            test "$(git rev-parse "$GITHUB_SHA:scripts/verify-v305-acceptance.cjs")" = "787d0d1db917f40c8ef2a2ea4dcc122bb2eb2d63"
-            test "$(git rev-parse "$GITHUB_SHA:tests/reception-v305-acceptance.mjs")" = "3cf62efcf98318a06617678c9fe4e7c7d8c84374"
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416497979" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/native-pdf-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416497962" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/reception-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416498077" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/architecture-v2-android.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416498015" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/connection-outage-safety.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416498078" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/sync-traffic-check.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416498088" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-phone-qa.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416498037" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/mechanical-accounting-contracts.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416497967" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/accountant-qa.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416497963" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-apk.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/46416498051" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha==$sha and .head_branch=="architecture-v2" and .conclusion=="success" and .path==".github/workflows/build-signed-acceptance.yml"'
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15376922028" | jq -e '.expired==false and .name=="ZUKAIT_SIGNED_ACCEPTANCE_APK" and .digest=="sha256:74781ecd9f379f0d1267990372cab642c2aa3c35c6090f10743b80eaba6c0c20"'
-            EXCLUDES+=(':(exclude)scripts/verify-v305-acceptance.cjs' ':(exclude)tests/reception-v305-acceptance.mjs' ':(exclude).github/workflows/publish-approved-release.yml')
-          fi
-          if [ "$SOURCE_COMMIT" = "1ab22455b4b8fc86c12c321e87f06420c5ace826" ] && [ "$(jq -r '.productionBackendChanges' release-request.json)" = true ]; then
-            EXCLUDES+=(':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/reusable-release-tests.yml'
-              ':(exclude)scripts/verify-v435-reception-backend.cjs' ':(exclude)docs/v435-reception-backend-evidence.json'
-              ':(exclude)scripts/reusable-release-approval.cjs' ':(exclude)scripts/reusable-release-manifest.cjs'
-              ':(exclude)scripts/reusable-release-preflight.cjs' ':(exclude)tests/reusable-release-v435-reception.cjs')
+          test "$(git ls-remote origin refs/heads/architecture-v2 | cut -f1)" = "$GITHUB_SHA"
+          node scripts/reusable-release-stock-policy.cjs --approval release-manifest.json
+          if [ "$(jq -er '.approval.productionBackendChanges | tostring' release-manifest.json)" = true ]; then
             echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV"
-          fi
-          if [ "$SOURCE_COMMIT" = "910fcbe84ac14230308428679d6501d52d78bd2b" ] && [ "$(jq -r '.versionName' release-request.json)" = V436 ] && [ "$(jq -r '.productionBackendChanges' release-request.json)" = false ]; then
-            EXCLUDES+=(':(exclude).github/workflows/publish-approved-release.yml' ':(exclude).github/workflows/reusable-release-tests.yml' ':(exclude)scripts/reusable-release-stock-policy.cjs' ':(exclude)tests/reusable-release-v435-reception.cjs' ':(exclude)tests/reusable-release-v436-client-only.cjs')
-          fi
-          if ! git diff --quiet "$SOURCE_COMMIT" "$GITHUB_SHA" -- . "${EXCLUDES[@]}"; then
-            echo "Production source drift detected after approved source commit:"
-            git diff --name-only "$SOURCE_COMMIT" "$GITHUB_SHA" -- . ':(exclude)release-request.json'
-            exit 1
-          fi
-          echo "Approved source commit verified: $SOURCE_COMMIT"
-
-      - name: Verify complete V305 acceptance and recovery evidence
-        if: env.UI_ONLY_PUBLICATION != 'true' && env.MANAGEMENT_PUBLICATION != 'true' && env.ACCOUNTANT_PUBLICATION != 'true'
-        env:
-          ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
-        run: |
-          set -euo pipefail
-          if [ -f release-manifest.json ]; then
-            node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");const {validateManifest,approvalInput}=require("./scripts/reusable-release-manifest.cjs");validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);require("./scripts/reusable-release-approval.cjs").validateApproval({candidate:m.candidate,approval:approvalInput(m),acceptance:m.acceptance,previous:m.previous,authorizedOwner:process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER,backendChanged:m.approval.productionBackendChanges})'
-          else
-            node scripts/verify-v305-acceptance.cjs
-          fi
-
-      - name: Verify UI-only compatibility source CI provenance
-        if: env.UI_ONLY_PUBLICATION == 'true' || env.MANAGEMENT_PUBLICATION == 'true' || env.ACCOUNTANT_PUBLICATION == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UI_VERIFICATION_RUN" > /tmp/ui-verification-run.json
-          VERIFY_SHA=$(jq -r '.head_sha' /tmp/ui-verification-run.json)
-          SOURCE_SHA=$(jq -r '.sourceCommit' release-request.json)
-          test "$(jq -r '.head_branch' /tmp/ui-verification-run.json)" = "architecture-v2"
-          test "$(jq -r '.path' /tmp/ui-verification-run.json)" = ".github/workflows/reception-check.yml"
-          test "$(jq -r '.conclusion' /tmp/ui-verification-run.json)" = "success"
-          git cat-file -e "$VERIFY_SHA^{commit}"
-          git merge-base --is-ancestor "$SOURCE_SHA" "$VERIFY_SHA"
-          git merge-base --is-ancestor "$VERIFY_SHA" "$GITHUB_SHA"
-          git diff --quiet "$SOURCE_SHA" "$VERIFY_SHA" -- . \
-            ':(exclude)release-request.json' \
-            ':(exclude)release-ui-request.json' || {
-            echo "::error::Reception verification source contains runtime-code drift."
-            exit 1
-          }
-          test "$(jq -r '.head_branch' /tmp/ui-verification-run.json)" = "architecture-v2"
-          test "$(jq -r '.path' /tmp/ui-verification-run.json)" = ".github/workflows/reception-check.yml"
-          test "$(jq -r '.conclusion' /tmp/ui-verification-run.json)" = "success"
-          echo 'Owner-authorized publication. Consult release-request.json for exact scope, server deployment evidence, and explicitly deferred backup/physical checks.' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify Accountant browser and financial acceptance provenance
-        if: env.ACCOUNTANT_PUBLICATION == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          RUN=$(jq -r '.accountantVerificationRun' release-request.json)
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > /tmp/accountant-verification.json
-          jq -e --arg sha "$(jq -r .sourceCommit release-request.json)" '.head_sha==$sha and .head_branch=="architecture-v2" and .path==".github/workflows/accountant-qa.yml" and .conclusion=="success"' /tmp/accountant-verification.json
-
-      - name: Verify Mechanical dashboard phone QA provenance
-        if: env.ACCOUNTANT_PUBLICATION == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$(jq -r .releaseScope release-request.json)" = "mechanical-ui-test" ]; then
-            RUN=$(jq -r .mechanicalVerificationRun release-request.json)
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg sha "$(jq -r .sourceCommit release-request.json)" '.head_sha==$sha and .head_branch=="architecture-v2" and .path==".github/workflows/mechanical-phone-qa.yml" and .conclusion=="success"'
           fi
 
       - name: Stage audited public-delivery verifier from this immutable approval commit
@@ -426,12 +84,12 @@ jobs:
       - name: Validate reusable manifest at protected approval commit
         env:
           GH_TOKEN: ${{ github.token }}
+          ZUKAIT_RELEASE_POLICY_COMMIT: ${{ vars.ZUKAIT_RELEASE_POLICY_COMMIT }}
           ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "$ZUKAIT_AUTHORIZED_RELEASE_OWNER"
-          node -e 'const a=require("./release-request.json"),m=require("./release-manifest.json");require("./scripts/reusable-release-manifest.cjs").validateManifest(m);const assert=require("node:assert/strict");for(const k of ["versionName","versionCode","sourceCommit","signedAcceptanceRun"])assert.equal(a[k],m.candidate[k],k);for(const k of ["approvedForStaff","ownerPublicationRequested","releaseHeldByOwner","releaseScope","productionBackendChanges","backendDeploymentRequired","phase2ActivationApproved","publishNonce"])assert.equal(a[k],m.approval[k],k);assert.equal(m.approval.approvedForStaff,true);assert.equal(m.approval.authorizedBy,process.env.ZUKAIT_AUTHORIZED_RELEASE_OWNER)'
           node scripts/reusable-release-preflight.cjs release-manifest.json > "$RUNNER_TEMP/reusable-preflight.json"
           mkdir -p "$RUNNER_TEMP/reusable-validator"
           cp scripts/reusable-release-*.cjs "$RUNNER_TEMP/reusable-validator/"
@@ -443,12 +101,12 @@ jobs:
       - name: Pin both clients to the approved source
         shell: bash
         run: |
-          node scripts/verify-pc-pages-publication.cjs --coordinated >> "$GITHUB_ENV"
-          echo "SIGNED_ACCEPTANCE_RUN=$(jq -r '.signedAcceptanceRun' release-request.json)" >> "$GITHUB_ENV"
+          set -euo pipefail
+          SOURCE_SHA=$(jq -er '.candidate.sourceCommit' "$RUNNER_TEMP/reusable-manifest.json")
+          echo "SOURCE_SHA=$SOURCE_SHA" >> "$GITHUB_ENV"
           echo "APPROVAL_SHA=$GITHUB_SHA" >> "$GITHUB_ENV"
-          cp release-request.json /tmp/zukait-approved-request.json
-          git -c advice.detachedHead=false checkout --detach --force "$(jq -r '.sourceCommit' release-request.json)"
-          test "$(git rev-parse HEAD)" = "$(jq -r '.sourceCommit' /tmp/zukait-approved-request.json)"
+          git -c advice.detachedHead=false checkout --detach --force "$SOURCE_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 
       - name: Resolve approved version
         id: approved
@@ -458,8 +116,8 @@ jobs:
           VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*\([0-9][0-9]*\).*/\1/p' app/build.gradle | head -n 1)
           test -n "$VERSION_NAME" || { echo "Could not read versionName from app/build.gradle"; exit 1; }
           test -n "$VERSION_CODE" || { echo "Could not read versionCode from app/build.gradle"; exit 1; }
-          test "$VERSION_NAME" = "$(jq -r '.versionName' /tmp/zukait-approved-request.json)" || { echo "Approved versionName does not match app"; exit 1; }
-          test "$VERSION_CODE" = "$(jq -r '.versionCode' /tmp/zukait-approved-request.json)" || { echo "Approved versionCode does not match app"; exit 1; }
+          test "$VERSION_NAME" = "$(jq -r '.candidate.versionName' "$RUNNER_TEMP/reusable-manifest.json")" || { echo "Approved versionName does not match app"; exit 1; }
+          test "$VERSION_CODE" = "$(jq -r '.candidate.versionCode' "$RUNNER_TEMP/reusable-manifest.json")" || { echo "Approved versionCode does not match app"; exit 1; }
           echo "Resolved production version: $VERSION_NAME (code $VERSION_CODE)"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
@@ -500,18 +158,8 @@ jobs:
           test -x "$BT/aapt"
           node "$RUNNER_TEMP/reusable-validator/reusable-release-apk.cjs" "$RUNNER_TEMP/reusable-manifest.json" "$RUNNER_TEMP/reusable-approved.zip" "$RUNNER_TEMP/reusable-approved.apk" "$BT" > "$RUNNER_TEMP/reusable-apk-evidence.json"
 
-      - name: ${{ (env.UI_ONLY_PUBLICATION == 'true' || env.ACCOUNTANT_PUBLICATION == 'true' || env.SOURCE_VERSION_NAME == 'V421' || env.SOURCE_VERSION_NAME == 'V422' || env.SOURCE_VERSION_NAME == 'V423' || env.SOURCE_VERSION_NAME == 'V424' || env.SOURCE_VERSION_NAME == 'V425' || env.SOURCE_VERSION_NAME == 'V426' || env.SOURCE_VERSION_NAME == 'V427' || env.SOURCE_VERSION_NAME == 'V428' || env.SOURCE_VERSION_NAME == 'V429' || env.SOURCE_VERSION_NAME == 'V430' || env.SOURCE_VERSION_NAME == 'V431' || env.SOURCE_VERSION_NAME == 'V432') && 'Retrieve owner-approved signed candidate; physical acceptance NOT_RUN' || 'Retrieve the exact physically accepted signed APK' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SIGNED_ACCEPTANCE_RUN" > /tmp/acceptance-run.json
-          test "$(jq -r '.head_sha' /tmp/acceptance-run.json)" = "$SOURCE_SHA"
-          test "$(jq -r '.head_branch' /tmp/acceptance-run.json)" = "architecture-v2"
-          test "$(jq -r '.path' /tmp/acceptance-run.json)" = ".github/workflows/build-signed-acceptance.yml"
-          test "$(jq -r '.conclusion' /tmp/acceptance-run.json)" = "success"
-          gh run download "$SIGNED_ACCEPTANCE_RUN" --repo "$GITHUB_REPOSITORY" --name ZUKAIT_SIGNED_ACCEPTANCE_APK --dir /tmp/accepted-apk
-          cp /tmp/accepted-apk/ZUKAIT_TIME_TRACK_LATEST.apk ZUKAIT_TIME_TRACK_LATEST.apk
+      - name: Stage the verified signed APK
+        run: cp "$RUNNER_TEMP/reusable-approved.apk" ZUKAIT_TIME_TRACK_LATEST.apk
 
       - name: Sign and verify APK
         shell: bash
@@ -538,6 +186,11 @@ jobs:
           GH_TOKEN: ${{ secrets.ZUKAIT_RELEASE_TOKEN }}
         run: |
           test -n "$GH_TOKEN" || { echo 'Required repository publication secret is missing'; exit 1; }
+          PINNED_REF="approved-source-$SOURCE_SHA"
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$PINNED_REF" > /tmp/approved-ref.json 2>/dev/null; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$PINNED_REF" -f sha="$SOURCE_SHA" > /tmp/approved-ref.json
+          fi
+          jq -e --arg sha "$SOURCE_SHA" '.object.type == "commit" and .object.sha == $sha' /tmp/approved-ref.json
           TAG="release-${{ steps.approved.outputs.version_name }}${{ github.ref_name == 'architecture-v2' && '-architecture-v2' || '' }}"
           if gh release view "$TAG" --json databaseId >/tmp/existing-release.json 2>/dev/null; then
             RELEASE_ID=$(jq -r .databaseId /tmp/existing-release.json)
@@ -558,7 +211,7 @@ jobs:
             -f tag_name="$TAG" \
             -f target_commitish="${SOURCE_SHA}" \
             -f name="Zukait Time Track ${{ steps.approved.outputs.version_name }}" \
-            -f body="Owner-approved ${{ steps.approved.outputs.version_name }}. UI-only publication: ${UI_ONLY_PUBLICATION}. Source ${SOURCE_SHA}. Scope $(jq -r .releaseScope /tmp/zukait-approved-request.json). Server deployment and owner-authorized deferrals are documented in release-request.json. Physical acceptance status and rollback/backup evidence are recorded in the owner-approved release request." \
+            -f body="Owner-approved ${{ steps.approved.outputs.version_name }}. Source ${SOURCE_SHA}. Acceptance and owner deferrals are recorded in the protected release manifest." \
             -F draft=true \
             -F prerelease=false)
           RELEASE_ID=$(printf '%s' "$RELEASE_JSON" | jq -r '.id // empty')

@@ -2,6 +2,12 @@ name: Inactive Mechanical and Accountant contracts
 on:
   push:
     branches: [architecture-v2, feature/mechanical-accounting-foundation]
+    paths-ignore:
+      - 'release-manifest.json'
+      - 'release-request.json'
+      - 'release-ui-request.json'
+      - 'latest-version.json'
+
   workflow_dispatch:
 permissions:
   contents: read

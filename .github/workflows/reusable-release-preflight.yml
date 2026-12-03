@@ -34,6 +34,7 @@ jobs:
         if: steps.candidate.outputs.approved == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          ZUKAIT_RELEASE_POLICY_COMMIT: ${{ vars.ZUKAIT_RELEASE_POLICY_COMMIT }}
           ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
         run: |
           set -euo pipefail

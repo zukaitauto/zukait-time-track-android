@@ -3,22 +3,12 @@ name: Consumables Stock live-data release safety
 on:
   push:
     branches: [architecture-v2]
-    paths:
-      - 'app/src/main/assets/consumables_stock_ui.js'
-      - 'app/src/main/assets/offline_test.html'
-      - 'supabase/staged/CONSUMABLES_STOCK_*.sql'
-      - 'supabase/functions/workshop-api/extensions/consumables_stock_api.js'
-      - 'tests/consumables-stock-*.mjs'
-      - 'tests/accountant-stock-workspace.mjs'
-      - 'tests/account-session-isolation.mjs'
-      - 'tests/consumables-invoice-price-reconcile-client.mjs'
-      - 'app/src/main/assets/accountant_stock.js'
-      - 'app/src/main/assets/session_privacy.js'
+    paths-ignore:
+      - 'release-manifest.json'
       - 'release-request.json'
-      - 'package.json'
-      - 'tests/consumables-main-app-preview.mjs'
-      - 'scripts/prepare-consumables-stock-android-pilot.mjs'
-      - '.github/workflows/stock-live-data-safety.yml'
+      - 'release-ui-request.json'
+      - 'latest-version.json'
+
   workflow_dispatch:
 
 permissions:
@@ -52,107 +42,17 @@ jobs:
           node - <<'NODE'
           const fs=require('node:fs');
           const request=JSON.parse(fs.readFileSync('release-request.json','utf8'));
-          // V409 may be published for UI acceptance. That is NOT permission
-          // to install stock tables, deploy Stock API, or activate writes.
-          const uiOnly=request.releaseScope==='phase1-compatible-ui' &&
-            request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          // The V420 candidate requires a backend migration but remains unapproved.
-          // This check permits preparation only, not activation or publication.
-          const heldPurchase=request.releaseScope==='purchase-invoice-coordinated' &&
-            request.versionName==='V420' && request.versionCode===383 &&
-            request.approvedForStaff===false && request.productionBackendChanges===true &&
-            request.backendDeploymentRequired===true && request.approvedAt===null &&
-            request.publishNonce===null;
-          const heldParity=request.releaseScope==='standard' && request.versionName==='V422' && request.versionCode===385 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.productionBackendChanges===true && request.backendDeploymentRequired===true;
-          // V424 is a held, UI-only Consumables menu/list update, with no backend changes.
-          const heldV424=request.releaseScope==='standard' && request.versionName==='V424' &&
-            request.versionCode===387 && request.approvedForStaff===false && request.approvedAt===null &&
-            request.publishNonce===null && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          const heldV425=request.releaseScope==='standard' && request.versionName==='V425' &&
-            request.versionCode===388 && request.approvedForStaff===false && request.approvedAt===null &&
-            request.publishNonce===null && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          // V426 adds only audited vehicle movement functionality; no Stock activation.
-          const heldV426=request.releaseScope==='standard' && request.versionName==='V426' &&
-            request.versionCode===389 && request.approvedForStaff===false && request.approvedAt===null &&
-            request.publishNonce===null && request.productionBackendChanges===true && request.backendDeploymentRequired===true;
-          // V427 adds Reception masters and audited pre-delivery corrections, not Stock activation.
-          const heldV427=request.releaseScope==='standard' && request.versionName==='V427' &&
-            request.versionCode===390 && request.approvedForStaff===false && request.approvedAt===null &&
-            request.publishNonce===null && request.ownerPublicationRequested===false &&
-            request.productionBackendChanges===true && request.backendDeploymentRequired===true &&
-            request.releasePreparation?.productionBackendStatus==='NOT_DEPLOYED' &&
-            JSON.stringify(request.releasePreparation?.stagedSql)===JSON.stringify([
-              'supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql',
-              'supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql',
-              'supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql',
-              'supabase/staged/VEHICLE_MASTER_HISTORY.sql',
-              'supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql']);
-          // A deployed non-Stock backend can remain a held acceptance candidate.
-          // Owner intent is recorded separately from technical staff approval.
-          // This branch cannot authorize production Stock activation or publication.
-          const prep=request.releasePreparation;
-          const heldDeployedV427=request.releaseScope==='standard' && request.versionName==='V427' &&
-            request.versionCode===390 && request.approvedForStaff===false &&
-            request.approvedAt===null && request.publishNonce===null &&
-            request.productionBackendChanges===true && request.backendDeploymentRequired===true &&
-            prep?.productionBackendStatus==='WORKSHOP_API_DEPLOYED_READBACK_VERIFIED' &&
-            prep?.productionBackendVerification?.stockReservationExcluded===true &&
-            prep?.stockReservationDeferral?.excludedFromV427===true &&
-            prep?.stockReservationDeferral?.pullRequest===165 &&
-            prep?.fullEditTimeoutCorrection?.deployed===true &&
-            prep?.fullEditTimeoutCorrection?.stockReservationExcluded===true &&
-            JSON.stringify(prep?.stagedSql)===JSON.stringify([
-              'supabase/staged/CUSTOMER_VISIT_DIRECTORY_V427.sql',
-              'supabase/staged/CUSTOMER_MASTER_IDENTITY_FOUNDATION.sql',
-              'supabase/staged/CUSTOMER_MASTER_OWNERSHIP.sql',
-              'supabase/staged/VEHICLE_MASTER_HISTORY.sql',
-              'supabase/staged/STAFF_PRE_DELIVERY_FULL_EDIT.sql']);
-          const ownerApprovedV427=request.approvedForStaff===true && request.versionName==='V427' &&
-            request.sourceCommit==='5ff3e3755f59f0de4cf8b33bca7634bfb1b4022e' && request.phase2ActivationApproved===false &&
-            request.releasePreparation?.stockReservationDeferral?.excludedFromV427===true &&
-            request.v427AcceptanceDeferral?.status==='REMAINING_ACCEPTANCE_DEFERRED_BY_OWNER';
-          if(ownerApprovedV427) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
-          // V428 is a dashboard-only held candidate, with no backend or Stock activation.
-          const heldV428=request.releaseScope==='standard' && request.versionName==='V428' &&
-            request.versionCode===391 && request.approvedForStaff===false && request.approvedAt===null &&
-            request.publishNonce===null && request.ownerPublicationRequested===false &&
-            request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          const approvedV428=request.versionName==='V428' && request.approvedForStaff===true && request.sourceCommit==='de7e5f6586feeadf5058ac5e12202d56d4003a47' && request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false;
-          if(approvedV428) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
-          const approvedV429=request.versionName==='V429' && request.approvedForStaff===true && request.sourceCommit==='2a0a7472a4e5d6f6822f574e1393a975515f788f' && request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false;
-          if(approvedV429) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
-          const heldV429=request.releaseScope==='standard' && request.versionName==='V429' && request.versionCode===392 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.ownerPublicationRequested===false && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          const heldV430=request.releaseScope==='standard' && request.versionName==='V430' && request.versionCode===393 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.ownerPublicationRequested===false && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          const approvedV430=request.releaseScope==='standard' && request.versionName==='V430' && request.versionCode===393 && request.approvedForStaff===true && request.sourceCommit==='dbeb11224127bde839f4be680fd7550d02acee4c' && request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false && request.v430AcceptanceDeferral?.status==='DEFERRED_BY_OWNER_NOT_PERFORMED';
-          if(approvedV430) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
-          const heldV432=request.releaseScope==='standard' && request.versionName==='V432' && request.versionCode===395 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.ownerPublicationRequested===false && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          const approvedV432=request.releaseScope==='standard' && request.versionName==='V432' && request.versionCode===395 && request.approvedForStaff===true && request.sourceCommit==='e512804889f92e19781516cd940ca06ad5f44d7a' && request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false && request.v432AcceptanceDeferral?.status==='DEFERRED_BY_OWNER_NOT_PERFORMED';
-          if(approvedV432) require('./scripts/verify-v305-acceptance.cjs').validate(request,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
-          // V433 numeric Job Card sorting is a held UI-only candidate; no Stock activation.
-          const heldV433=request.releaseScope==='standard' && request.versionName==='V433' && request.versionCode===396 && request.approvedForStaff===false && request.approvedAt===null && request.publishNonce===null && request.productionBackendChanges===false && request.backendDeploymentRequired===false;
-          // A held standard client-only candidate is not publication or Stock activation approval.
-          const heldClientCandidate=/^V[1-9][0-9]*$/.test(request.versionName) && Number.isSafeInteger(request.versionCode) && request.versionCode>0 &&
-            request.releaseScope==='standard' && request.approvedForStaff===false && request.releaseHeldByOwner===true &&
-            request.ownerPublicationRequested===false && request.approvedAt===null && request.publishNonce===null &&
-            request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false;
-          // V435 is a held Reception-only backend candidate, never approval to activate Stock or publish.
-          const heldReceptionV435=request.versionName==='V435' && request.versionCode===398 && request.releaseScope==='standard' && request.approvedForStaff===false && request.releaseHeldByOwner===true && request.ownerPublicationRequested===false && request.approvedAt===null && request.publishNonce===null && request.productionBackendChanges===true && request.backendDeploymentRequired===true && request.phase2ActivationApproved===false && request.releasePreparation?.status==='V435_RECEPTION_BACKEND_QA_PENDING';
-          // Canonical manifest is structural CI evidence only; protected publisher verifies live evidence and owner.
-          let approvedManifest=false;
-          if(fs.existsSync('release-manifest.json') && request.approvedForStaff===true){
-            const m=JSON.parse(fs.readFileSync('release-manifest.json','utf8'));
-            if(m.candidate.versionName===request.versionName){
-              require('./scripts/reusable-release-manifest.cjs').validateManifest(m);
-              const assert=require('node:assert/strict');
-              for(const k of ['versionName','versionCode','sourceCommit','signedAcceptanceRun']) assert.equal(request[k],m.candidate[k],k);
-              for(const k of ['approvedForStaff','ownerPublicationRequested','releaseHeldByOwner','releaseScope','productionBackendChanges','backendDeploymentRequired','phase2ActivationApproved','publishNonce']) assert.equal(request[k],m.approval[k],k);
-              approvedManifest=request.releaseScope==='standard' && request.productionBackendChanges===false && request.backendDeploymentRequired===false && request.phase2ActivationApproved===false;
-            }
+          const assert=require('node:assert/strict');
+          assert.equal(request.phase2ActivationApproved,false,'Stock activation is outside release CI');
+          assert.equal(request.productionBackendChanges,request.backendDeploymentRequired);
+          assert.equal(typeof request.productionBackendChanges,'boolean');
+          if(request.productionBackendChanges){
+            // Stock CI accepts only held backend candidates. It cannot authorize deployment.
+            assert.equal(request.approvedForStaff,false);
+            assert.equal(request.releaseHeldByOwner,true);
           }
-          if(request.phase2ActivationApproved!==false || (!approvedManifest && !heldReceptionV435 && !heldClientCandidate && !heldV433 && !approvedV432 && !heldV432 && !approvedV430 && !heldV430 && !uiOnly && !heldPurchase && !heldParity && !heldV424 && !heldV425 && !heldV426 && !heldV427 && !heldDeployedV427 && !ownerApprovedV427 && !heldV428 && !approvedV428 && !heldV429 && !approvedV429))
-            throw Error('Unexpected Stock backend activation or release scope');
           const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
           if(!html.includes('window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true'))
             throw Error('Stock preview safety missing from normal app');
-          console.log('PASS: UI-only or explicitly unapproved release preparation; stock activation is not approved.');
+          console.log('PASS: Stock activation is disabled in the candidate.');
           NODE

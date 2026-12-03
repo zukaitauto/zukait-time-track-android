@@ -3,30 +3,12 @@ on:
   workflow_dispatch:
   push:
     branches: [architecture-v2]
-    paths:
-      - 'app/src/main/assets/manager_profit_performance.js'
-      - 'app/src/main/assets/offline_test.html'
-      - 'tests/manager-profit-*'
-      - 'app/src/main/assets/accountant*'
-      - 'app/build.gradle'
-      - 'scripts/verify-accountant-release.cjs'
-      - 'tests/reception-pages-publication-safety.mjs'
-      - 'supabase/functions/workshop-api/accountant/**'
-      - 'supabase/functions/workshop-api/index.ts'
-      - 'app/src/main/assets/cloud_sync.js'
-      - 'tests/id001-assignment-uniqueness.mjs'
-      - 'tests/cloud-permission-retry-barrier.mjs'
-      - 'tests/reception-api.mjs'
-      - 'supabase/functions/staff-auth/index.ts'
-      - 'supabase/migrations/*accountant*'
-      - 'tests/accountant*'
-      - 'app/src/main/assets/v2/features/notifications/**'
-      - 'tests/v2-notification-center.mjs'
-      - 'tests/notification-*.mjs'
-      - '.github/workflows/accountant-qa.yml'
-      - '.github/workflows/build-signed-acceptance.yml'
+    paths-ignore:
+      - 'release-manifest.json'
       - 'release-request.json'
-      - 'app/src/main/assets/consumables_ui.js'
+      - 'release-ui-request.json'
+      - 'latest-version.json'
+
 permissions:
   contents: read
 jobs:

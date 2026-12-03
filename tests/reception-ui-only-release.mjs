@@ -28,11 +28,6 @@ try {
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp,'release-request.json'),'utf8')),candidate);
 } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
 const publishWorkflow=fs.readFileSync('.github/workflows/publish-approved-release.yml','utf8');
-assert.ok(publishWorkflow.includes('git merge-base --is-ancestor "$SOURCE_SHA" "$VERIFY_SHA"'),
- 'Reception verification may be on a metadata-only descendant of the pinned source');
-assert.ok(publishWorkflow.includes(":(exclude)release-request.json") &&
- publishWorkflow.includes(":(exclude)release-ui-request.json"),
- 'Runtime and test source drift remain blocked by the publication gate');
-assert.ok(publishWorkflow.includes('.github/workflows/reception-check.yml'),
- 'Only Reception verification may provide UI publication provenance');
+assert.match(publishWorkflow,/node scripts\/reusable-release-preflight\.cjs release-manifest\.json/,
+ 'Historical UI-only evidence cannot substitute for the protected same-source checks');
 console.log('PASS: explicit UI-only owner waiver; historical approval cannot publish newer unapproved candidate');

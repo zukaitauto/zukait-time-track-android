@@ -6,83 +6,11 @@ on:
   workflow_dispatch:
   push:
     branches: [architecture-v2]
-    paths:
-      # Rebuild the signed candidate for any shared runtime or acceptance-test change.
-      - "app/src/main/assets/**"
-      - "app/src/main/java/**"
-      - "tests/**"
-      - scripts/verify-reception-platform-assets.py
-      - app/src/main/assets/mechanical_*
-      - .github/workflows/pages.yml
-      - .github/workflows/publish-approved-release.yml
-      - app/src/main/assets/manager_profit_performance.js
-      - app/src/main/assets/v68_updates.js
-      - tests/jobcard-reopen-authority.mjs
-      - tests/paint-*.mjs
-      - app/src/main/assets/paint_module.js
-      - app/src/main/assets/offline_test.html
-      - app/src/main/assets/technician_workload.js
-      - app/src/main/assets/v2/features/spare-parts/**
-      - tests/technician-workload.mjs
-      - tests/parts-status-confirmation.mjs
-      - app/src/main/assets/time_management*
-      - app/src/main/assets/session_privacy.js
-      - app/src/main/assets/cloud_sync.js
-      - app/src/main/assets/v74_updates.js
-      - .github/workflows/mechanical-phone-qa.yml
-      - supabase/functions/workshop-api/**
-      - supabase/migrations/*mechanical*
-      - tests/mechanical-*
-      - tests/employee-daily-report.mjs
-      - tests/hidden-read-traffic.mjs
-      - scripts/ci-full-regression.sh
-      - tests/time-management.mjs
-      - tests/manager-time-management.mjs
-      - tests/historical-missing-time.mjs
-      - tests/continue-working.mjs
-      - tests/history-reader-rollout.mjs
-      - tests/workshop-save-pressure.mjs
-      - tests/consumables-invoice-*.mjs
-      - tests/consumables-purchase-browser-acceptance.mjs
-      - tests/manager-profit-*
-      - tests/v377-performance-browser.mjs
-      - tests/v377-workshop-efficiency-month-filter.mjs
-      - tests/v377-workshop-performance-ui.mjs
-      - tests/finished-assignment-performance.mjs
-      - .github/workflows/reception-check.yml
-      - .github/workflows/build-signed-acceptance.yml
-      - .github/workflows/accountant-qa.yml
-      - app/src/main/assets/consumables_ui.js
-      - app/src/main/assets/consumables_stock_ui.js
-      - app/src/main/assets/consumables_stock_core.js
-      - tests/consumables-stock-*.mjs
-      - .github/workflows/stock-live-data-safety.yml
-      - tests/consumables-ui.mjs
-      - app/build.gradle
-      - release-request.json
-      - release-ui-request.json
-      - tests/accountant-*
-      - app/src/main/assets/v2/features/notifications/**
-      - tests/v2-notification-center.mjs
-      - tests/notification-*.mjs
-      - supabase/migrations/*accountant*
-      - app/src/main/assets/v2/features/estimate/**
-      - tests/v2-estimate-*
-      - app/src/main/assets/v2/features/insurance/**
-      - tests/reception-*
-      - app/src/main/assets/monthly_employee_performance.js
-      - tests/monthly-employee-performance*.mjs
-      - tests/labour-history*.mjs
-      - app/src/main/assets/insurance_management.js
-      - app/src/main/assets/staff_management.js
-      - app/src/main/assets/secure_auth.js
-      - supabase/functions/staff-auth/**
-      - supabase/migrations/*manager_staff*
-      - tests/staff-management.mjs
-      - app/src/main/assets/reception_dashboard.js
-      - tests/insurance-wip-all-dates.mjs
-      - tests/insurance-management*.mjs
-      - tests/shared-incentive-window.mjs
+    paths-ignore:
+      - 'release-manifest.json'
+      - 'release-request.json'
+      - 'release-ui-request.json'
+      - 'latest-version.json'
 
 permissions:
   contents: read
