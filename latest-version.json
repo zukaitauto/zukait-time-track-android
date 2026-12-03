@@ -1,9 +1,9 @@
 {
-  "versionCode": 399,
-  "versionName": "V436",
+  "versionCode": 400,
+  "versionName": "V437",
   "status": "current",
   "package": "com.zukait.timetrack",
-  "sourceCommit": "910fcbe84ac14230308428679d6501d52d78bd2b",
-  "apkSha256": "889e6080012fd3edae5c34244ae9ff65a3420df734a260986fff0dd6574c9912",
-  "releaseTag": "release-V436-architecture-v2"
+  "sourceCommit": "fecf8a5937a69ef0eb82616df1a6714b1b40ce55",
+  "apkSha256": "96f0811906df45ea5e84d72c2a320c9901a544ce6c7af18cc648e2b671d46f75",
+  "releaseTag": "release-V437-architecture-v2"
 }
