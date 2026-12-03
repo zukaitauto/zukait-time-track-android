@@ -167,6 +167,7 @@ for (const engine of ['chromium', 'webkit']) {
       assert.equal(await page.locator('#rc-error').textContent(),"");
       // V427 retains the original fourteen tiles and appends both Master cards.
        // Load the same dashboard bundle used by both production entrypoints.
+      await page.addScriptTag({content:fs.readFileSync('app/src/main/assets/job_type_filter.js','utf8')});
       await page.addScriptTag({content:fs.readFileSync('app/src/main/assets/reception_dashboard.js','utf8')});
       await page.evaluate(()=>window.zukaitReception.open());
       await page.locator('[data-rdb=tile][data-section=followup]').waitFor();
