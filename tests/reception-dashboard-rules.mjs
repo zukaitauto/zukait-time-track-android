@@ -218,3 +218,9 @@ assert.deepEqual(identityPage({company_filter:'insurance'}).rows.map(r=>r.job_ca
 assert.equal(identityPage({page:1}).rows.length,8);
 assert.equal(new Set([...identityPage().rows,...identityPage({page:1}).rows].map(r=>r.job_card)).size,58);
 assert.equal(JSON.stringify(identityData),identitySnapshot);
+
+// Missing or nonnumeric identifiers must never displace latest numbered jobs.
+const mixed={jobs:[{no:'MISSING'},{no:'12219'},{no:'JC2'},{no:'12218'},{no:'OTHER'}]};
+const mixedRows=receptionDashboardProjection(mixed,[],{section:'jobs'}).rows.map(r=>r.job_card);
+assert.equal(mixedRows.slice(0,3).every(n=>/^(?:JC)?\d+$/.test(n)),true);
+assert.ok(mixedRows.indexOf('12219')<mixedRows.indexOf('12218'));

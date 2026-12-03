@@ -9,12 +9,12 @@ const original={jobs:[
  {no:'11',jobType:'Cash',createdAt:Date.parse('2026-10-14T13:00:00Z')}
 ]};
 const preserved=structuredClone(original);
-for(let i=0;i<3;i++)assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs'}).rows.map(r=>r.job_card),['11','12','13','99999','MISSING']);
-assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs',month:'2026-10',search:'1'}).rows.map(r=>r.job_card),['11','12','13']);
+for(let i=0;i<3;i++)assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs'}).rows.map(r=>r.job_card),['99999','13','12','11','MISSING']);
+assert.deepEqual(receptionDashboardProjection(original,[],{section:'jobs',month:'2026-10',search:'1'}).rows.map(r=>r.job_card),['13','12','11']);
 assert.deepEqual(original,preserved,'Sorting and filtering must not edit dates or records');
 const many={jobs:Array.from({length:75},(_,i)=>({no:String(10000-i),jobType:'Cash',createdAt:Date.parse('2026-10-14T12:00:00Z')+i}))};
 const paged=[...receptionDashboardProjection(many,[],{section:'jobs',page:0}).rows,...receptionDashboardProjection(many,[],{section:'jobs',page:1}).rows];
-assert.equal(paged.length,75);assert.equal(paged[0].job_card,'9926');assert.equal(paged[74].job_card,'10000');
+assert.equal(paged.length,75);assert.equal(paged[0].job_card,'10000');assert.equal(paged[74].job_card,'9926');
 const long='Repair panel and repaint.\n'.repeat(180)+'FINAL DESCRIPTION MARKER';
 const record={no:'12079',createdAt:Date.parse('2026-10-14T13:00:00Z'),jobType:'Insurance',make:'Toyota',model:'RAV4',year:'2020',reg:'TEST-80',vin:'JTMRF9EV6HJ151476',color:'White',customer:'Customer Eight',mobile:'99990000',insuranceCompany:'Company Eight',claimNo:'CL-8',notes:long,workDescription:'Original complete scope',amount:80,status:'Approval Pending',receptionNo:'RC-SEPARATE',paintCost:999,financialAudit:[{private:'not a read field'}]};
 assert.equal(jobViewProjection(record).paintCost,undefined);assert.equal(jobViewProjection(record).financialAudit,undefined);

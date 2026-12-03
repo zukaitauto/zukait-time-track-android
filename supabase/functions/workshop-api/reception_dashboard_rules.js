@@ -22,6 +22,9 @@ const createdTime=value=>{if(value==null||value==='')return 0;const n=typeof val
 // Compare displayed numbers, not stable internal identities, before pagination.
 const compareJobs=(a,b,displayNumber,descending)=>{
  const an=text(displayNumber(a.job_card)),bn=text(displayNumber(b.job_card));
+ // Keep numeric and JC-prefixed numeric numbers above nonnumeric placeholders.
+ const numbered=value=>/^(?:JC[\s-]*)?\d+$/i.test(value);
+ if(descending&&numbered(an)!==numbered(bn))return numbered(an)?-1:1;
  return (descending?bn.localeCompare(an,"en",{numeric:true}):an.localeCompare(bn,"en",{numeric:true}))||createdTime(a.created_at)-createdTime(b.created_at)||String(a.job_id||"").localeCompare(String(b.job_id||""),"en",{numeric:true})||String(a.job_card).localeCompare(String(b.job_card));
 };
 function safeRc(r,company) {
