@@ -38,3 +38,30 @@ assert.match(job,/ZUKAIT_RELEASE_POLICY_COMMIT/);
 assert.match(job,/Verify public updater and downloadable APK parity/);
 assert.doesNotMatch(job,/\$SOURCE_COMMIT.*V4[0-9]{2}|dispatch_pinned/);
 console.log('PASS: protected publisher gate order, exact APK parity, owner configuration and fail-closed controls');
+
+ // Execute the real CLI with the staged manifest, not an obsolete flat request.
+ const os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zukait-integrity-cli-'));
+ const verifier=path.resolve('scripts/verify-coordinated-release.cjs');
+ try{
+  const git=args=>{const r=spawnSync('git',args,{cwd:dir,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
+  git(['init','-q']);git(['-c','user.name=QA','-c','user.email=qa@example.invalid','commit','--allow-empty','-qm','Fixture']);
+  const sha=git(['rev-parse','HEAD']);
+  const site=path.join(dir,'site');fs.mkdirSync(site);
+  for(const name of ['index.html','accountant.html','receptionist.html'])fs.writeFileSync(path.join(site,name),name);
+  fs.writeFileSync(path.join(dir,'ZUKAIT_TIME_TRACK_LATEST.apk'),'signed fixture bytes');
+  const staged=path.join(dir,'reusable-manifest.json');
+  const m={schemaVersion:1,candidate:{sourceCommit:sha,versionName:'V999',versionCode:962,signedAcceptanceRun:123},approval:{approvedForStaff:true,ownerPublicationRequested:true,releaseHeldByOwner:false}};
+  fs.writeFileSync(staged,JSON.stringify(m));
+  const cli=(...args)=>spawnSync(process.execPath,[verifier,'manifest',site,...args],{cwd:dir,encoding:'utf8'});
+  const ok=cli(staged);assert.equal(ok.status,0,ok.stderr);
+  const output=JSON.parse(fs.readFileSync(path.join(site,'release-integrity.json'),'utf8'));
+  assert.equal(output.sourceCommit,sha);assert.equal(output.versionName,'V999');assert.equal(output.versionCode,962);assert.equal(output.signedAcceptanceRun,123);
+  assert.equal(output.apkSha256,require('node:crypto').createHash('sha256').update('signed fixture bytes').digest('hex'));
+  assert.ok(Object.keys(output.files).length===3);
+  assert.notEqual(cli().status,0,'Missing explicit input must fail closed');
+  m.candidate.sourceCommit='a'.repeat(40);fs.writeFileSync(staged,JSON.stringify(m));assert.notEqual(cli(staged).status,0,'Mismatched source must fail closed');
+  m.candidate.sourceCommit=sha;m.approval.approvedForStaff=false;fs.writeFileSync(staged,JSON.stringify(m));assert.notEqual(cli(staged).status,0,'Unapproved manifest must fail closed');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+ assert.ok(job.includes('node /tmp/zukait-release-verifier.cjs manifest _site "$RUNNER_TEMP/reusable-manifest.json"'),'Integrity verifier must consume staged validated manifest');
+ console.log('PASS: actual integrity verifier CLI accepts explicit approved manifest and rejects missing, held and mismatched inputs');
