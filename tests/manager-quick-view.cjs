@@ -8,6 +8,7 @@ let fresh=true;
 const window={currentStaffStatuses:()=>statuses,zukaitLiveStatusAuthority:{fresh:()=>fresh},zukaitQCPendingJobs:()=>[{no:'QC1'}],zukaitOpenQCQueue(){qcOpened++},v273RunningAttentionCount:()=>2,openModal(html){modal=html},zukaitV2:{sparePartsMain:{managerDashboardSummary:()=>({waiting:3,pending:7,deliveredPending:1})}}};
 const document={addEventListener(type,fn){listeners.push({type,fn})},createElement(){return{}},head:{appendChild(){}},body:{},getElementById(){return null}};
 window.v247CurrentIdealRows=()=>[{u:users[0],minutes:15}];window.v247OpenIdealTime=()=>{idleOpened++};
+vm.runInNewContext(fs.readFileSync('app/src/main/assets/job_type_filter.js','utf8'),{window,document});
 vm.runInNewContext(source,{window,document,state,users,me:{role:'Manager'},navigator:{onLine:true},MutationObserver:class{observe(){}},setTimeout(){},setInterval(){},Date,Intl});
 const api=window.zukaitWorkshopOverview,q=api.quickData(state,users,statuses,Date.parse('2026-10-05T10:00:00Z'));
 assert.deepEqual(Array.from(q.running,j=>j.no),['OLD'],'count unique running jobs from earlier days, excluding paused, ID001 and closed jobs');
