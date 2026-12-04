@@ -131,7 +131,8 @@ BEGIN
    'assign',(SELECT coalesce(jsonb_agg(record ORDER BY record_position,id),'[]') FROM assignments),
    'sessions',(SELECT coalesce(jsonb_agg(record ORDER BY record_position,id),'[]') FROM periods),
    'jobs',(SELECT coalesce(jsonb_agg(record || jsonb_build_object(
-      'status',coalesce(c.status,j.record->>'status','Open'),'completed',c.status IS NOT DISTINCT FROM 'Completed',
+      'status',CASE WHEN j.record->>'delivered'='true' THEN 'Delivered'
+        ELSE coalesce(c.status,j.record->>'status','Open') END,'completed',c.status IS NOT DISTINCT FROM 'Completed',
       'completedAt',c.completed_at)),'[]') FROM qa_b1.management_jobs j
      LEFT JOIN qa_b1.job_completion c ON c.job=j.id WHERE j.id=subject),
    'progress',(SELECT jsonb_build_object(
