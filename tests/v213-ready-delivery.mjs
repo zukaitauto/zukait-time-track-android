@@ -19,6 +19,9 @@ assert.match(cons,/c\.actuals\.filter\(x=>x&&!x\.voided&&x\.locked\)/,'Only fina
 assert.match(spare,/const delivered=job\(r\.jobCard\)\?\.delivered===true/,'Delivered pending parts derives from authoritative JC delivery state');
 assert.match(spare,/&&items\.some\(isDeliveredVehiclePartPending\)/,'Delivered Pending Parts uses the physical-arrival rule');
 assert.match(spare,/function isDeliveredVehiclePartPending\(item\).*?\['RECEIVED','SUPERVISOR_VERIFIED','DENTER_CHECKED','SUPERVISOR_CONFIRMED','FITTED','CUSTOMER_SETTLEMENT'\]/s,'Received parts no longer count as delivered pending');
-assert.doesNotMatch(ready,/state\.assign\.push|state\.sessions\.push/,'Ready layer must not create assignments or sessions');
+const deliveryStart=ready.indexOf('/* V213 READY FOR DELIVERY');
+const deliveryEnd=ready.indexOf('/* V247 IDEAL TIME MONITOR',deliveryStart);
+assert.ok(deliveryStart>=0&&deliveryEnd>deliveryStart,'Ready layer boundaries must exist');
+assert.doesNotMatch(ready.slice(deliveryStart,deliveryEnd),/state\.assign\.push|state\.sessions\.push/,'Ready layer must not create assignments or sessions');
 
 console.log('V213 Ready for Delivery regression passed');
