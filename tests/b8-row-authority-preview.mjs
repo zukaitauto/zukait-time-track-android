@@ -14,7 +14,7 @@ assert.equal(rowAuthorityPreviewPath('/functions/v1/workshop-api-b8-preview'), t
 assert.equal(rowAuthorityPreviewPath('/functions/v1/workshop-api-b8-preview/extra'), true);
 assert.equal(rowAuthorityPreviewPath('/functions/v1/workshop-api'), false);
 assert.equal(rowAuthorityPreviewPath('/functions/v1/workshop-api-b8-preview-v2'), false);
-for (const action of ['load', 'save', 'employee_time_action', 'time_management', 'manager_job_full_edit', 'qc_delivery']) {
+for (const action of ['load', 'save', 'employee_time_action', 'manager_job_full_edit', 'qc_delivery']) {
   assert.deepEqual(await handle({ action }), { status: 409, body: { ok: false, code: 'b8_preview_read_only' } });
 }
 for (const overrides of [
@@ -48,3 +48,17 @@ assert.equal((await handle({user:timerUser,action:'save'})).status,403);
 assert.equal((await handle({user:timerUser,action:timerCommand.action,rpc:async()=>({error:{message:'stale_records'}})})).status,409);
 assert.equal((await handle({user:timerUser,action:timerCommand.action,rpc:async()=>({error:{message:'any secret database error'}})})).body.code,'b8_preview_unavailable');
 console.log('B8 fixture employee timer only uses the direct QA RPC and fails closed.');
+
+const saveCard = {action:'b8_job_card_save',operation:'CREATE',requestId:'fixture',plan:{ignored:true}};
+const newCard = await handle({action:saveCard.action,command:saveCard,rpc:async(name,args)=>{
+  assert.equal(name,'zukait_qa_b8_staff');
+  assert.equal(args.p_method,'job_save_create');
+  assert.equal(args.p_token_hash,'fixture-hash');
+  assert.deepEqual(args.p_args,[{operation:'CREATE',requestId:'fixture',plan:{ignored:true}}]);
+  return {data:{ok:true,jobId:'qa-b1-job-fixture'}};
+}});
+assert.equal(newCard.body.jobId,'qa-b1-job-fixture');
+assert.equal((await handle({action:'b8_qc_save',user:timerUser})).status,403);
+assert.equal((await handle({action:'b8_job_card_save',user:{id:'MGR001',role:'Manager'}})).status,403);
+assert.equal((await handle({action:'time_management',rpc:async()=>({error:{message:'time_permission_denied'}})})).status,403);
+console.log('B8 staff methods are allowlisted, use the verified adapter, and deny other identities.');

@@ -1,3 +1,4 @@
+import { staffPreviewCommand } from './b8_staff_commands.js';
 // The B8 fixture endpoint is a separate QA deployment of workshop-api.
 // The regular workshop-api URL and all write actions keep their own authority.
 const qaProject = 'https://omqgkqknbdcnotabffek.supabase.co';
@@ -31,6 +32,8 @@ export async function rowAuthorityPreview({ project, user, action, command, sess
     if (error?.message === 'b8_preview_forbidden') return { status:403, body:{ ok:false, code:'b8_preview_forbidden' } };
     return { status:503, body:{ ok:false, code:'b8_preview_unavailable' } };
   }
+  const staff = await staffPreviewCommand({action,command,user,sessionHash,rpc});
+  if (staff) return staff;
   if (!/^qa-b4-b8-(manager|supervisor)-/.test(user?.id ?? '') || !['Manager', 'Supervisor'].includes(user.role)) {
     return { status: 403, body: { ok: false, code: 'b8_preview_forbidden' } };
   }

@@ -114,3 +114,11 @@ Six samples per path on the same QA snapshot and synthetic Employee START after-
 | Direct Employee timer command | 2.261 ms | 85 | 181 bytes |
 
 The verified Employee path currently accepts fixture IDs only. It does not write the 88 staged legacy records. QC and Job Card writers, migration of remaining overlapping writers, activation and rollback of one authority for real workshop identities, and device acceptance remain open. This checkpoint is not a release candidate.
+
+## Connected B4–B7 staff workflow on the hosted QA preview
+
+Edge release 3 reuses the original B4–B7 JavaScript adapters through the QA preview. The standalone QA tests import the same modules. A fixed dispatcher is executable only by the Edge service role, rechecks the fixture session and delegates authorization and row mutations to the existing database functions. The browser cannot supply an RPC method, SQL text or a row write plan. The regular API writer is unchanged.
+
+Hosted authenticated HTTP passed a connected flow with a Manager, Supervisor, Employee and designated Painting QC approver. It created a Cash Job Card and replayed the request, allocated the employee, started and finished the timer, rejected the Manager's Painting QC request, then accepted and replayed the designated approver's pass. The job and employee reports returned the resulting work. The existing B6/B7 tests passed after the adapter move, including edit, Mechanical and audit rollback behaviour. QA readback showed zero fixture accounts, Job Cards and periods, exact legacy parity and no compatibility bridge.
+
+The preview accepts the existing `time_management` command plus fixture-only Job Card, QC and report commands. The hosted smoke covers allocation and the connected flow above. Manager time correction, ID001 transfers, Job Card edit and Mechanical/Final QC have prior isolated evidence and still need authenticated application acceptance. The 88 staged original records remain outside this write route. Nothing in this checkpoint changes Reception, Mechanical or Accountant snapshot ownership. Full device QA and matched HTTP, CPU and memory benchmarks remain release gates. The previously measured 95.2% SQL improvement applies to the matched timer benchmark only.
