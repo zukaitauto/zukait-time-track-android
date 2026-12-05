@@ -521,9 +521,9 @@
     }catch(e){console.warn('Unable to cache workshop state locally',e)}
   }
 
-  function normalizeRemote(remoteData){
+  function normalizeRemote(remoteData,identityMeta){
     state=remoteData&&typeof remoteData==='object'?remoteData:{};
-    if(window.zukaitJobIdentity?.required)state=window.zukaitJobIdentity.stamp(state);
+    if(window.zukaitJobIdentity?.required)state=window.zukaitJobIdentity.stampSnapshot?window.zukaitJobIdentity.stampSnapshot(state,identityMeta):window.zukaitJobIdentity.stamp(state);
     ensureShape();
     persistLocal();
   }
@@ -761,7 +761,7 @@
       const previousSnapshot=lastSyncedState||before;
       cloudApplying=true;
       try{
-        normalizeRemote(r.data);
+        normalizeRemote(r.data,r.job_identity);
         cloudRevision=remoteRev;
         localStorage.setItem(REV_KEY,String(cloudRevision));
       }finally{cloudApplying=false}
@@ -891,7 +891,7 @@
           if(r.data&&typeof r.data==='object'){
             const beforeAckRender=clone(state||{});
             cloudApplying=true;
-            try{normalizeRemote(r.data);reconcileConsumablesDuplicates(state);persistLocal()}finally{cloudApplying=false}
+            try{normalizeRemote(r.data,r.job_identity);reconcileConsumablesDuplicates(state);persistLocal()}finally{cloudApplying=false}
             if(me?.role==='Employee')finalizeEmployeeOfflineMarkers(state,me.id);
             lastSyncedState=clone(state||{});
             scheduleDashboardRender(beforeAckRender,state);
@@ -1030,7 +1030,7 @@
         try{localStorage.setItem(DENIED_KEY,JSON.stringify(deniedSnapshot))}catch(_){}
       }
       try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:pendingSnapshot,error:lastSyncError}))}catch(_){}
-      status(mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED'),navigator.onLine?'bad':'warn');
+      status(mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED',navigator.onLine?'bad':'warn');
       if(!blocked&&navigator.onLine&&sessionToken())setTimeout(()=>{if(cloudDirty&&!cloudPushing)push(0)},Math.max(api.retryAfter?.('save')||0,Math.min(15000,1000*Math.pow(2,Math.min(consecutiveSyncErrors,4)))));
       return false;
     }finally{

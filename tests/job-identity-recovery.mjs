@@ -1,103 +1,42 @@
-import assert from 'node:assert/strict';
-import * as fs from 'node:fs';
-import * as vm from 'node:vm';
-
-const protocol = fs.readFileSync('app/src/main/assets/job_identity_protocol.js', 'utf8').replaceAll('\r\n', '\n').trim();
-const storage = new Map();
-function client() {
- const localStorage = { get length() { return storage.size }, key: i => [...storage.keys()][i], getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) };
- const box = { window: {}, localStorage, Event: class { constructor(type) { this.type = type; } }, document: { body: null }, console };
- vm.createContext(box);
- vm.runInContext(protocol, box);
- return { box, api: box.window.zukaitJobIdentity };
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const protocol=fs.readFileSync('app/src/main/assets/job_identity_protocol.js','utf8').replaceAll('\r\n','\n').trim();
+const cloud=fs.readFileSync('app/src/main/assets/cloud_sync.js','utf8');
+function boot(storage=new Map()){
+ const localStorage={get length(){return storage.size},key:i=>[...storage.keys()][i],getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))};
+ const box={window:{},localStorage,Event:class{constructor(type){this.type=type}},document:{body:null,getElementById:()=>null},console};vm.createContext(box);vm.runInContext(protocol,box);return {box,api:box.window.zukaitJobIdentity,storage};
 }
-
-// Test 1: Legacy journal must never auto-rebind to new Job Card identity
+const meta=epoch=>({protocol:1,epoch});
+// 1. A pre-existing unbound journal is retained and never assigned today's directory.
 {
-  console.log('Test 1: Legacy journal auto-rebind protection');
-  const { box, api } = client();
-  // Set up a legacy journal entry
-  storage.set('zukait_job_identity_requests_v1', JSON.stringify({
-    'old-request': { request_id: 'old-request', jobIdentityEpoch: 0 }
-  }));
-  // The legacy journal should NOT provide an epoch that auto-rebinds
-  const prepared = api.prepare({ action: 'reception', command: { request_id: 'old-request' } });
-  // Should not get a fresh epoch - legacy must stay frozen
-  assert.equal(prepared.jobIdentityEpoch, undefined, 'Legacy request must NOT acquire fresh epoch interpretation');
-  console.log('  PASS: Legacy journal not auto-rebound');
+ const storage=new Map([['zukait_pending',JSON.stringify({requestId:'legacy',job:'12219'})]]),before=storage.get('zukait_pending'),{api}=boot(storage);api.accept(meta(1));assert.equal(api.prepare({requestId:'legacy'}).jobIdentityEpoch,0);assert.equal(storage.get('zukait_pending'),before);
 }
-
-// Test 2: Exact retry stays frozen after a correction
+// 2. Original request IDs remain frozen across epoch changes and a real fresh runtime.
 {
-  console.log('Test 2: Exact retry stays frozen after correction');
-  const { box, api } = client();
-  api.accept({ protocol: 1, epoch: 1 });
-  // First prepare with new request gets epoch 1
-  const first = api.prepare({ action: 'reception', command: { request_id: 'new-request' } });
-  assert.equal(first.jobIdentityEpoch, 1, 'First new request should get epoch 1');
-  // Accept the correction
-  api.accept({ protocol: 1, epoch: 2 });
-  // Exact retry of the same request_id should stay frozen
-  const retry = api.prepare({ action: 'reception', command: { request_id: 'new-request' } });
-  assert.equal(retry.jobIdentityEpoch, 1, 'Exact retry must stay frozen at epoch 1 after correction');
-  console.log('  PASS: Exact retry stays frozen after correction');
+ const {api,storage}=boot();api.accept(meta(1));assert.equal(api.prepare({requestId:'original'}).jobIdentityEpoch,1);api.accept(meta(2));assert.equal(api.prepare({requestId:'original'}).jobIdentityEpoch,1);const reloaded=boot(storage).api;reloaded.accept(meta(2));assert.equal(reloaded.prepare({requestId:'original'}).jobIdentityEpoch,1);
 }
-
-// Test 3: Reload does not rebind saved retries
+// 3. Execute the actual cloud normalizer: only a fresh applied snapshot unlocks new work.
 {
-  console.log('Test 3: Reload does not rebind saved retries');
-  const { box, api } = client();
-  // Store a pending request
-  storage.set('zukait_reception_pending', JSON.stringify({ action: 'reception', command: { operation: 'CREATE_DIRECT_JOB', request_id: 'old-request', job_card: '12219' } }));
-  api.accept({ protocol: 1, epoch: 2 });
-  // Reload should not rebind the saved retry
-  const reloaded = api.prepare({ action: 'reception', command: { request_id: 'new-request' } });
-  assert.equal(reloaded.jobIdentityEpoch, 1, 'Reload must not rebind saved retry to new epoch');
-  console.log('  PASS: Reload does not rebind saved retries');
+ const {api,box,storage}=boot();box.state={jobIdentityEpoch:1,jobs:[{no:'12219',id:'PERMANENT-A'}]};api.setSnapshotEpoch(()=>box.state.jobIdentityEpoch);api.accept(meta(1));api.prepare({requestId:'old-click'});
+ storage.set('workshop_pending_draft',JSON.stringify({job:'12219',notes:'unsaved'}));const draft=storage.get('workshop_pending_draft');
+ api.accept(meta(2));assert.equal(api.epoch,2);assert.equal(api.stale,true);assert.equal(api.prepare({requestId:'unsafe-before-refresh'}).jobIdentityEpoch,0);assert.equal(api.stamp({eventId:'old-context'}).jobIdentityEpoch,0);
+ box.ensureShape=()=>{};box.persistLocal=()=>{};vm.runInContext(cloud.slice(cloud.indexOf('  function normalizeRemote('),cloud.indexOf('  function same(',cloud.indexOf('  function normalizeRemote(')))+';globalThis.apply=normalizeRemote',box);
+ box.apply({jobs:[{no:'12209',id:'PERMANENT-A'}]},meta(2));assert.equal(api.stale,false);assert.equal(box.state.jobIdentityEpoch,2);assert.equal(api.prepare({requestId:'new-reviewed-click'}).jobIdentityEpoch,2);assert.equal(api.prepare({requestId:'old-click'}).jobIdentityEpoch,1);assert.equal(storage.get('workshop_pending_draft'),draft);
 }
-
-// Test 4: Offline event captures epoch at enqueue time
+// 4. Rejected writes can signal a change but cannot authorize that epoch.
 {
-  console.log('Test 4: Offline event captures epoch at enqueue time');
-  const { box, api } = client();
-  api.accept({ protocol: 1, epoch: 1 });
-  const offlineJs = fs.readFileSync('app/src/main/assets/v2/core/offline_queue.js', 'utf8');
-  vm.runInContext(offlineJs, Object.assign(box, { navigator: { onLine: true } }));
-  box.window.zukaitV2.queue.enqueue({ eventId: 'queued', type: 'SPARE_PART_LIST_CREATED', payload: { jobCard: '12219' } });
-  assert.equal(box.window.zukaitV2.queue.read()[0].jobIdentityEpoch, 1, 'Offline event must capture epoch at enqueue time');
-  console.log('  PASS: Offline event captures epoch at enqueue time');
+ const {api}=boot();let snapshot=1;api.setSnapshotEpoch(()=>snapshot);api.accept(meta(1));api.accept(meta(3),false);assert.equal(api.epoch,1);assert.equal(api.stale,true);assert.equal(api.prepare({requestId:'untrusted'}).jobIdentityEpoch,0);api.accept(meta(3));snapshot=api.stampSnapshot({},meta(3)).jobIdentityEpoch;assert.equal(api.prepare({requestId:'trusted'}).jobIdentityEpoch,3);
 }
-
-// Test 5: Reload safety - retry retains original epoch
+// 5. Out-of-order reads and missing metadata cannot relabel an old snapshot.
 {
-  console.log('Test 5: Reload retains original epoch after correction');
-  const { box, api } = client();
-  api.accept({ protocol: 1, epoch: 2 });
-  const event = JSON.parse(storage.get('zukait_v2_event_queue_v1'))[0];
-  assert.equal(api.prepare({ action: 'v2_commit_event', event }).jobIdentityEpoch, 1, 'Offline retry retains original epoch after reload');
-  assert.equal(api.stamp(event).jobIdentityEpoch, 1, 'api.stamp retains original epoch');
-  console.log('  PASS: Reload retains original epoch after correction');
+ const {api}=boot();let snapshot=2;api.setSnapshotEpoch(()=>snapshot);api.accept(meta(2));api.accept(meta(1));assert.equal(api.epoch,2);snapshot=api.stampSnapshot({jobs:[{no:'old'}]},meta(1)).jobIdentityEpoch;assert.equal(snapshot,1);assert.equal(api.prepare({requestId:'stale-response'}).jobIdentityEpoch,0);assert.equal(api.stampSnapshot({jobs:[]},null).jobIdentityEpoch,0);
+ for(const epoch of [-1,null,'3',1.5])api.accept({protocol:1,epoch});assert.equal(api.epoch,2);
 }
-
-// Test 6: Fresh after reload gets new epoch
+// 6. Queued offline events retain their original directory after a successful refresh.
 {
-  console.log('Test 6: Fresh request after reload gets new epoch');
-  const { box, api } = client();
-  api.accept({ protocol: 1, epoch: 2 });
-  assert.equal(api.prepare({ action: 'reception', command: { request_id: 'fresh-after-reload' } }).jobIdentityEpoch, 2, 'Fresh request after reload gets new epoch');
-  console.log('  PASS: Fresh request after reload gets new epoch');
+ const {api,box}=boot();let snapshot=1;api.setSnapshotEpoch(()=>snapshot);api.accept(meta(1));box.navigator={onLine:true};vm.runInContext(fs.readFileSync('app/src/main/assets/v2/core/offline_queue.js','utf8'),box);box.window.zukaitV2.queue.enqueue({eventId:'queue-original',type:'SPARE_PART_LIST_CREATED',payload:{jobCard:'12219'}});api.accept(meta(2));snapshot=api.stampSnapshot({},meta(2)).jobIdentityEpoch;const event=box.window.zukaitV2.queue.read()[0];assert.equal(event.jobIdentityEpoch,1);assert.equal(api.prepare({action:'v2_commit_event',event}).jobIdentityEpoch,1);assert.equal(api.stamp({eventId:'fresh-event'}).jobIdentityEpoch,2);
 }
+// 7. Check the shipped entrypoint and every server-snapshot application site.
+assert.ok(fs.readFileSync('app/src/main/assets/session_privacy.js','utf8').replaceAll('\r\n','\n').startsWith(protocol));
+assert.match(cloud,/function normalizeRemote\(remoteData,identityMeta\)/);assert.doesNotMatch(cloud,/normalizeRemote\(r\.data\)/);
+console.log('PASS 7 identity recovery cases: original journals, real-runtime retries, authenticated snapshot application, untrusted metadata, out-of-order reads, offline queue retention and packaged entrypoint parity.');
 
-// Test 7: Fresh metadata cannot bless older dirty workshop snapshot
-{
-  console.log('Test 7: Fresh metadata cannot bless older dirty workshop snapshot');
-  const { box, api } = client();
-  api.accept({ protocol: 1, epoch: 2 });
-  api.setSnapshotEpoch(() => 1);
-  assert.equal(api.prepare({ action: 'time_management' }).jobIdentityEpoch, 0, 'Fresh metadata cannot bless older dirty snapshot');
-  api.setSnapshotEpoch(() => 2);
-  assert.equal(api.prepare({ action: 'time_management' }).jobIdentityEpoch, 2);
-  console.log('  PASS: Fresh metadata cannot bless older dirty snapshot');
-}
-
-console.log('\nAll Package A identity recovery tests passed!');
