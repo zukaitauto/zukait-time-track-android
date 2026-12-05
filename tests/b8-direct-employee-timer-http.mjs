@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { promisify } from 'node:util';
+import { JSDOM } from 'jsdom';
+
+const run=promisify(execFile);
+const key=process.env.ZUKAIT_B8_TEST_KEY;
+const session=process.env.ZUKAIT_B8_TEST_EMPLOYEE;
+const enemy=process.env.ZUKAIT_B8_TEST_OTHER_EMPLOYEE;
+assert.ok(key && session && enemy,'QA employee fixture credentials are required');
+const scope='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-b8-preview';
+const employee='qa-b1-emp-b8-direct-http';
+const assignment='qa-b1-assignment-b8-direct-http';
+const job='qa-b1-job-b8-direct-http';
+const observations=[];
+
+async function call(command,token=session) {
+  const input=JSON.stringify(command);
+  const {stdout}=await run('curl',['--silent','--show-error','--max-time','20',
+    '--header','apikey: '+key,'--header','Content-Type: application/json',
+    '--header','x-zukait-session: '+token,'--data',input,
+    '--write-out','\n%{http_code} %{time_total} %{size_download}',scope]);
+  const offset=stdout.lastIndexOf('\n');
+  const [status,seconds,bytes]=stdout.slice(offset+1).trim().split(' ').map(Number);
+  const data=JSON.parse(stdout.slice(0,offset));
+  if(command.action==='employee_time_action') observations.push({
+    operation:command.event_type, status, ms:Math.round(seconds*1000),
+    requestBytes:Buffer.byteLength(input), responseBytes:bytes, duplicate:data.duplicate??false
+  });
+  return {status,data};
+}
+
+const initial=await call({action:'load'});
+assert.equal(initial.status,200);
+assert.ok(initial.data.data.assign.some(a=>a.id===assignment));
+assert.ok(initial.data.data.users.every(u=>u.id===employee));
+const forbidden=await call({action:'save'});
+assert.equal(forbidden.status,403);
+
+const dom=new JSDOM('<!doctype html><body></body>',{url:'https://b8-timer.invalid',runScripts:'outside-only'});
+const w=dom.window;
+let loseStartReply=true;
+w.me={id:employee,role:'Employee'};
+w.state=initial.data.data;
+w.users=w.state.users;
+w.KEY='b8_test_only';
+w.render=()=>{};
+w.zukaitAuth={getToken:()=>session};
+w.fetch=async (url,options)=>{
+  assert.match(url,/\/functions\/v1\/workshop-api$/);
+  assert.equal(options.headers['x-zukait-session'],session);
+  const command=JSON.parse(options.body);
+  const {status,data}=await call(command);
+  if (command.action==='employee_time_action' && command.event_type==='START' && status===200 && loseStartReply) {
+    loseStartReply=false;
+    throw new Error('Injected lost response after commit');
+  }
+  return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+};
+w.eval(readFileSync('app/src/main/assets/cloud_sync.js','utf8'));
+const start={event_type:'START',job,assignment_id:assignment,action_id:'b8-direct-http-start',
+  new_session_id:'direct-http-start',client_time:Date.now(),device_id:'QA'};
+try{
+  const first=await w.zukaitCloud.employeeTimeAction(start);
+  assert.equal(first.duplicate,true);
+  assert.equal(first.audit.id,start.action_id);
+  assert.equal(first.status,'Working');
+  assert.ok(w.state.sessions.some(s=>s.id===first.session.id && s.start===first.session.start));
+  const action=(type,id,sessionId)=>({...start,event_type:type,action_id:id,session_id:sessionId});
+  const deny=await call({action:'employee_time_action',...action('PAUSE','b8-direct-http-foreign',first.session.id)},enemy);
+  assert.equal(deny.status,409);
+  const paused=await w.zukaitCloud.employeeTimeAction(action('PAUSE','b8-direct-http-pause',first.session.id));
+  assert.equal(paused.status,'Paused');
+  const resumed=await w.zukaitCloud.employeeTimeAction({...start,action_id:'b8-direct-http-resume',new_session_id:'direct-http-resume'});
+  assert.notEqual(resumed.session.id,first.session.id);
+  const finished=await w.zukaitCloud.employeeTimeAction(action('FINISH','b8-direct-http-finish',resumed.session.id));
+  assert.equal(finished.assignment.completed,true);
+  assert.equal(finished.status,'Available');
+  const loaded=await call({action:'load'});
+  assert.equal(loaded.status,200);
+  assert.equal(loaded.data.data.sessions.length,2);
+  assert.equal(loaded.data.revision,finished.server_revision);
+  assert.equal((await call({action:'live_status'})).data.rows[0].status,'Available');
+  console.log(JSON.stringify(observations));
+  console.log('Hosted direct Employee timer passed Start, lost reply replay, Pause, Resume, Finish, owner isolation and scoped readback.');
+} finally {
+  dom.window.close();
+}

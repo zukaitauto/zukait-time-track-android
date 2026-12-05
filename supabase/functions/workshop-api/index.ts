@@ -1319,7 +1319,7 @@ Deno.serve(async (req: Request) => {
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
     if (rowAuthorityPreviewPath(new URL(req.url).pathname)) {
       const result=await rowAuthorityPreview({
-        project:Deno.env.get("SUPABASE_URL"),user,action,
+        project:Deno.env.get("SUPABASE_URL"),user,action,command:body,
         sessionHash:await sha256Hex(token),rpc:(name:string,args:any)=>databaseAdmin.rpc(name,args)
       });
       return reply(result.body,result.status);

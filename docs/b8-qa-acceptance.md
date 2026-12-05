@@ -95,3 +95,22 @@ Six measured runs per path, using the same deployed generic save procedure, QA s
 | Shared compatibility trigger | 76.960 ms | 1,049 | 59,221 bytes |
 
 The compatibility trigger adds row work to snapshot saves. It does not eliminate full snapshot loads or writes, so the measured regression blocks adoption as the permanent hot path by itself. Direct application commands on authoritative rows, compatibility coverage for the remaining workflows, authenticated API and Android/Web write acceptance, and network and memory comparisons still lack release evidence.
+
+## Direct Employee timer on the hosted preview
+
+Preview Edge release 2 routes the normal `employee_time_action` request from the isolated Employee fixture cohort directly to the existing B1–B3 transactions. It returns the app's confirmed receipt and after-images. Scoped load, revision and live-status calls use the same row data. Authentication and ownership are checked in the database. The preview has no timer fallback to the legacy writer. The normal Workshop API routes are unchanged. The snapshot compatibility trigger remains disabled.
+
+The shared Android/Web `cloud_sync.js` client ran in JSDOM against authenticated HTTPS on the deployed preview. Start, Pause, Resume and Finish succeeded. The test dropped the first Start reply after the server committed it. The same request returned the original receipt and the completed run had four receipts and two periods. Another Employee's Pause was denied. The Job Card completion confirmed and scoped readback returned Available. An injected audit constraint failure rolled back Start completely. Direct RPC access for the authenticated client role was denied. QA cleanup confirmed zero fixture accounts, Job Cards and periods, exact legacy snapshot parity, and 88 retained staged records.
+
+The four first-attempt actions on the authenticated hosted preview ranged from 7.41 to 8.76 seconds in this test environment, with request JSON bodies of 254–307 bytes and response bodies of 1,255–1,310 bytes. These samples include network time. There is no matched before/after HTTP or memory benchmark.
+
+### Matched hosted database START benchmark
+
+Six samples per path on the same QA snapshot and synthetic Employee START after-image, with every test write rolled back. The legacy database procedure received the prepared session and audit arrays and live row. The direct procedure received the command and generated its own receipt and after-images. This measures database work and argument payload, excluding the legacy Edge planner, HTTP, client rendering and memory.
+
+| Database path | Median SQL time | Median shared blocks accessed | JSON arguments |
+|---|---:|---:|---:|
+| Legacy compact timer commit | 47.219 ms | 653.5 | 15,669 bytes |
+| Direct Employee timer command | 2.261 ms | 85 | 181 bytes |
+
+The verified Employee path currently accepts fixture IDs only. It does not write the 88 staged legacy records. QC and Job Card writers, migration of remaining overlapping writers, activation and rollback of one authority for real workshop identities, and device acceptance remain open. This checkpoint is not a release candidate.

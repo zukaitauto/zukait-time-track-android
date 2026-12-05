@@ -32,3 +32,19 @@ assert.equal(response.body.server_time, 100);
 assert.equal((await handle({ rpc: async () => ({ error: { message: 'b8_preview_forbidden' } }) })).status, 403);
 assert.equal((await handle({ rpc: async () => ({ data: null }) })).status, 503);
 console.log('B8 preview path, QA role gating, no legacy write fallback and response contract passed.');
+
+const timerUser = { id:'qa-b1-emp-b8-fixture', role:'Employee' };
+const timerCommand = { action:'employee_time_action', event_type:'START', job:'qa-b1-job-fixture',
+  assignment_id:'qa-b1-assignment-fixture', action_id:'request-1', new_session_id:'period-1' };
+const timer = await handle({ user:timerUser, action:timerCommand.action, command:timerCommand,
+  rpc:async (name,args)=>{
+    assert.equal(name,'zukait_qa_b8_employee_time');
+    assert.deepEqual(args,{p_token_hash:'fixture-hash',p_command:timerCommand});
+    return { data:{ok:true,audit:{confirmed:true,id:'request-1'},status:'Working'} };
+  }});
+assert.equal(timer.status,200);
+assert.equal(timer.body.audit.id,'request-1');
+assert.equal((await handle({user:timerUser,action:'save'})).status,403);
+assert.equal((await handle({user:timerUser,action:timerCommand.action,rpc:async()=>({error:{message:'stale_records'}})})).status,409);
+assert.equal((await handle({user:timerUser,action:timerCommand.action,rpc:async()=>({error:{message:'any secret database error'}})})).body.code,'b8_preview_unavailable');
+console.log('B8 fixture employee timer only uses the direct QA RPC and fails closed.');
