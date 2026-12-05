@@ -1,0 +1,30 @@
+name: Time Management identity regression
+on:
+  pull_request:
+    branches: [architecture-v2]
+    paths:
+      - 'supabase/functions/workshop-api/**'
+      - 'tests/*time*.mjs'
+      - '.github/workflows/time-token-identity.yml'
+  workflow_dispatch:
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: |
+          node tests/time-token-identity.mjs
+          node tests/time-management.mjs
+          node tests/manager-time-management.mjs
+          node tests/continue-working.mjs
+          node tests/historical-missing-time.mjs
+          node tests/cancel-unstarted-allotted-work.mjs
+          node tests/time-correction-disposition.mjs
+          node tests/job-identity-api.mjs
+          node tests/job-number-create-intent.mjs
+          node tests/sync-request-deadlines.mjs
