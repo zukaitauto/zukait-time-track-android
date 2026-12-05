@@ -40,6 +40,7 @@
   required=true;
   if(epoch===null){if(trustedRead)epoch=Number(meta.epoch);}
   else if(epoch!==Number(meta.epoch)){
+   epoch=Number(meta.epoch);
    stale=true;
    window.dispatchEvent?.(new Event('zukait-job-identity-changed'));
   }
@@ -62,4 +63,4 @@
   banner.style.cssText='position:fixed;bottom:0;left:0;right:0;z-index:2147483647;background:#8b2500;color:white;padding:14px;font:700 15px system-ui';
  });
 })();
-// JOB_IDENTITY_PROTOCOL_END
+ // JOB_IDENTITY_PROTOCOL_END
