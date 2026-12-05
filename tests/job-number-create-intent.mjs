@@ -38,8 +38,9 @@ for(const operation of ['CREATE_JOB','CREATE_EXTERNAL_JOB','CREATE_DIRECT_JOB','
  const request={action:'reception',command:{operation,job_card:'12209',request_id:'synthetic-request',reason:'Number claim'}};
  const response=await serve(new Request('https://qa.invalid',{method:'POST',headers:{apikey:'qa-key','x-zukait-session':'qa'},body:JSON.stringify(request)}));
  assert.equal(response.status,409);
- assert.equal((await response.json()).code,'job_number_duplicate');
+ assert.equal((await response.json()).code,'reception_job_number_exists');
  assert.equal(calls.at(-1).name,'zukait_reception_command');
  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1).args.p_command)),request.command,'SQL receives the original create fingerprint');
 }
 console.log('PASS create-number claims remain literal; links, edits and MC references retain stable identity; edge handler preserves duplicate protection and retry fingerprint.');
+

@@ -27,6 +27,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name == 'architecture-v2' && github.sha || 'architecture-v2' }}
+          fetch-depth: 0
 
       - name: Verify release branch and version
         shell: bash

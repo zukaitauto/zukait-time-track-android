@@ -45,5 +45,5 @@ assert.equal((await box.window.zukaitV2.sparePartsMain.commitEvent({...partEvent
 assert.equal(transportCalls,1);
 const cold=client().api;cold.accept({protocol:1,epoch:2},false);
 assert.equal(cold.prepare({action:'time_management'}).jobIdentityEpoch,0,'A failed first write cannot establish a fresh page identity');
-for(const file of ['offline_test.html','receptionist.html','accountant.html','mechanical_supervisor.html','mechanical_estimate.html'])assert.ok(fs.readFileSync('app/src/main/assets/'+file,'utf8').includes('session_privacy.js?v=20261203-job-identity1'));
+for(const file of ['offline_test.html','receptionist.html','accountant.html','mechanical_supervisor.html','mechanical_estimate.html'])assert.ok(fs.readFileSync('app/src/main/assets/'+file,'utf8').includes('session_privacy.js?v=20261205-emergency-recovery2'));
 console.log('PASS Android/Web shared protocol: frozen page epochs, legacy journal quarantine, durable exact retries, enqueue-time offline binding, reload safety and preserved drafts.');

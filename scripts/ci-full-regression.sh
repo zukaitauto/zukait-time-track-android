@@ -8,11 +8,14 @@ node tests/job-number-edit.mjs
 node tests/job-number-create-intent.mjs
 node tests/job-identity-api.mjs
 node tests/job-identity-client.mjs
+node tests/job-identity-recovery.mjs
+node tests/shared-write-identity-api.mjs
 node tests/job-card-manager-open.mjs
 # Every caller runs the same DOM tests with the pinned development dependencies.
 if ! node -e "require.resolve('jsdom')" >/dev/null 2>&1; then
   npm ci --ignore-scripts --include=dev
 fi
+node tests/shared-write-identity-sql.mjs
 node tests/vehicle-index-autocomplete.mjs
 node tests/manager-job-sync.mjs
 node tests/manager-full-edit.cjs
