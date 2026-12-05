@@ -8,7 +8,7 @@
  const key='zukait_job_identity_requests_v1',legacy=new Set();
  let journal={};
  try{journal=JSON.parse(localStorage.getItem(key)||'{}');if(!journal||Array.isArray(journal))journal={};}catch(_){}
- const requestId=v=>v?.request_id||v?.requestId||v?.eventId||v?.command?.request_id||v?.command?.requestId||v?.event?.eventId||v?.client_key||v?.clientKey||v?.submissionKey;
+ const requestId=v=>v?.request_id||v?.requestId||v?.action_id||v?.eventId||v?.command?.request_id||v?.command?.requestId||v?.event?.eventId||v?.client_key||v?.clientKey||v?.submissionKey;
  // Existing unbound journals stay available for reconciliation. Never stamp an
  // old journal with today's number interpretation just because it was retried.
  function collect(v,depth=0){
@@ -79,3 +79,4 @@
  });
 })();
 // JOB_IDENTITY_PROTOCOL_END
+

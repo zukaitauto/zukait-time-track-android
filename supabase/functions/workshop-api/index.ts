@@ -2434,6 +2434,7 @@ Deno.serve(async (req: Request) => {
       if (eventType==="ID001_PRELIMINARY_LINKED" && !["Manager","Supervisor"].includes(callerRole)) return reply({ok:false,code:"preliminary_link_forbidden"},403);
       if (eventType==="ID001_PRELIMINARY_REVERSED" && callerRole!=="Manager") return reply({ok:false,code:"preliminary_reverse_forbidden"},403);
       if (event.actorId && String(event.actorId) !== String(user.id)) return reply({ok:false,code:"actor_mismatch"},403);
+      // V2_EVENT_WRITE_BEGIN
       const jobCreation=eventType==='JOB_CREATED'&&identityContext?.enabled===true;
       const outcome=jobCreation
         ? await admin.rpc('zukait_v2_commit_job_identity',{p_actor_id:String(user.id),p_event:event})

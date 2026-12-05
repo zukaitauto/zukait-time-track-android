@@ -37,7 +37,28 @@ export function jobNumberChange(request){
 // A new number is a claim, never a reference to an existing job. Keep it
 // literal so the database can reject a duplicate without changing the request
 // fingerprint or accidentally selecting the corrected job's stable identity.
+// Tokens are serialized client after-images; translate only their Job Card
+// references through the authenticated directory before comparing every field.
+export function translateTimeManagementTokens(codec,request){
+ if(request?.action!=='time_management')return request;
+ const result={...request};
+ for(const [field,index,length] of [['expectedSource',1,9],['expectedTarget',1,9],['expectedSession',2,10]]){
+  if(typeof request[field]!=='string')continue;
+  try{const token=JSON.parse(request[field]);
+   if(!Array.isArray(token)||token.length!==length||typeof token[index]!=='string')continue;
+   token[index]=codec.internalNumber(token[index]);result[field]=JSON.stringify(token);
+  }catch(error){if(error?.message==='job_number_retired')throw error;}
+ }
+ if(typeof request.expectedSessions==='string'){
+  try{const sessions=JSON.parse(request.expectedSessions);
+   if(Array.isArray(sessions)&&sessions.every(s=>s&&typeof s==='object'&&!Array.isArray(s)))result.expectedSessions=JSON.stringify(codec.toInternal(sessions));
+  }catch(error){if(error?.message==='job_number_retired')throw error;}
+ }
+ return result;
+}
+
 export function jobNumberRequest(codec,request){
+ request=translateTimeManagementTokens(codec,request);
  const source=JSON.parse(JSON.stringify(request));
  const creates=new Set(['CREATE_JOB','CREATE_EXTERNAL_JOB','CREATE_DIRECT_JOB','CREATE_CHECKLIST_JOB']);
  if(source?.action==='reception'&&creates.has(source.command?.operation))delete source.command.job_card;

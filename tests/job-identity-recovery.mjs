@@ -16,6 +16,9 @@ const meta=epoch=>({protocol:1,epoch});
 }
 // 3. Execute the actual cloud normalizer: only a fresh applied snapshot unlocks new work.
 {
+ const {api,storage}=boot();api.accept(meta(1));assert.equal(api.prepare({action:'employee_action',action_id:'timer-original'}).jobIdentityEpoch,1);api.accept(meta(2));assert.equal(boot(storage).api.prepare({action:'employee_action',action_id:'timer-original'}).jobIdentityEpoch,1);
+}
+{
  const {api,box,storage}=boot();box.state={jobIdentityEpoch:1,jobs:[{no:'12219',id:'PERMANENT-A'}]};api.setSnapshotEpoch(()=>box.state.jobIdentityEpoch);api.accept(meta(1));api.prepare({requestId:'old-click'});
  storage.set('workshop_pending_draft',JSON.stringify({job:'12219',notes:'unsaved'}));const draft=storage.get('workshop_pending_draft');
  api.accept(meta(2));assert.equal(api.epoch,2);assert.equal(api.stale,true);assert.equal(api.prepare({requestId:'unsafe-before-refresh'}).jobIdentityEpoch,0);assert.equal(api.stamp({eventId:'old-context'}).jobIdentityEpoch,0);
@@ -39,4 +42,3 @@ const meta=epoch=>({protocol:1,epoch});
 assert.ok(fs.readFileSync('app/src/main/assets/session_privacy.js','utf8').replaceAll('\r\n','\n').startsWith(protocol));
 assert.match(cloud,/function normalizeRemote\(remoteData,identityMeta\)/);assert.doesNotMatch(cloud,/normalizeRemote\(r\.data\)/);
 console.log('PASS 7 identity recovery cases: original journals, real-runtime retries, authenticated snapshot application, untrusted metadata, out-of-order reads, offline queue retention and packaged entrypoint parity.');
-
