@@ -152,9 +152,9 @@ export function managerTimeTransition(current,actor,request,at=Date.now()){
  const own=(current.sessions||[]).filter(belongs),s=op==='ADD_SESSION'?null:own.find(x=>String(x.id)===command.sessionId);
  const data=copy(current),row=data.assign.find(x=>String(x.id)===String(a.id));let before=copy(a),after=null;
  const running=own.some(x=>!x.end);
- // A closed missing interval can precede later work, including a live timer.
+ // A closed missing or corrected interval can precede later work, including a live timer.
  // Paused describes only that interval; later assignment disposition is preserved.
- const historicalPaused=!j.delivered&&!j.archived&&op==='ADD_SESSION'&&command.workStatus==='PAUSED'&&Number.isSafeInteger(command.end)&&command.end<=at&&own.some(x=>!x.cancelled&&Number(x.start)>=command.end);
+ const historicalPaused=!j.delivered&&!j.archived&&['ADD_SESSION','CORRECT_SESSION'].includes(op)&&command.workStatus==='PAUSED'&&Number.isSafeInteger(command.end)&&command.end<=at&&own.some(x=>!x.cancelled&&x.id!==s?.id&&Number(x.start)>=command.end);
  if(['CORRECT_SESSION','ADD_SESSION','CANCEL_SESSION'].includes(op)){
   if(op!=='ADD_SESSION'&&(!s||!s.end||s.cancelled))return fail('time_session_inactive');
   if(command.workStatus){
