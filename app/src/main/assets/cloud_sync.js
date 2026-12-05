@@ -1015,8 +1015,11 @@
         setServerConnection('connected','Server reachable. ID001 is already assigned; pending changes are preserved for review.');
       }else if(permissionDenied){
         setServerConnection('connected','Server reachable, but a change was rejected by permissions. Pending changes are preserved for review.');
+      }else if(navigator.onLine){
+        // User is online but sync failed — don't falsely report "No internet connection"
+        setServerConnection('busy','Workshop sync is delayed. Pending changes are saved on this device and will retry automatically.');
       }else{
-        setServerConnection(navigator.onLine?'busy':'offline',navigator.onLine?'Workshop sync is delayed. Pending changes are saved on this device and will retry automatically.':'No internet connection. Pending changes are saved on this device.');
+        setServerConnection('offline','No internet connection. Pending changes are saved on this device and will sync after reconnection.');
       }
       // Keep clicks made while the denied request was in flight, not just the
       // older submitted snapshot. Persist the retry barrier across app restarts.
@@ -1027,7 +1030,7 @@
         try{localStorage.setItem(DENIED_KEY,JSON.stringify(deniedSnapshot))}catch(_){}
       }
       try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:pendingSnapshot,error:lastSyncError}))}catch(_){}
-      status(mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':(navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED'),navigator.onLine?'bad':'warn');
+      status(mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED'),navigator.onLine?'bad':'warn');
       if(!blocked&&navigator.onLine&&sessionToken())setTimeout(()=>{if(cloudDirty&&!cloudPushing)push(0)},Math.max(api.retryAfter?.('save')||0,Math.min(15000,1000*Math.pow(2,Math.min(consecutiveSyncErrors,4)))));
       return false;
     }finally{
