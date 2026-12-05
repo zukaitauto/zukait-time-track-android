@@ -29,7 +29,7 @@ create table public.staff_sessions(user_id text,token_hash text primary key,revo
 create table public.workshop_state(id text primary key,data jsonb,revision bigint);
 insert into public.workshop_state values ('main','{"jobs":[],"assign":[],"sessions":[],"employeeTimeActionAudit":[]}',3);
 SQL
-for phase in b1_start_resume b2_pause_finish b3_duty b4_management b5_reporting b6_job_cards b7_qc b8_live_preview; do
+for phase in b1_start_resume b2_pause_finish b3_duty b4_management b5_reporting b6_job_cards b7_qc b8_live_preview b8_identity_backfill; do
   psql -X -v ON_ERROR_STOP=1 -d b8_source -f "$qa_dir/$phase.sql" >/dev/null
 done
 psql -X -v ON_ERROR_STOP=1 -d b8_source >/dev/null <<'SQL'
@@ -47,14 +47,25 @@ insert into qa_b1.session_records(id,record,source_revision,record_position) val
 insert into qa_b1.audit_records(request_id,record,source_revision,record_position) values
  ('qa-b1-request-b8-restore','{"id":"qa-b1-request-b8-restore","type":"START","serverAt":1796184000000}',1,1);
 SQL
+psql -X -v ON_ERROR_STOP=1 -d b8_source >/dev/null <<'SQL'
+select qa_b8.stage_workshop_snapshot(3);
+update public.workshop_state set revision=4, data='{
+ "jobs":[{"no":"12219"}],
+ "assign":[{"id":"legacy-A","job":"12219","emp":"EMP001"}],
+ "sessions":[{"id":"legacy-S","assignmentId":"legacy-A","start":1796184000000,"end":1796187600000}],
+ "employeeTimeActionAudit":[{"id":"legacy-T","assignmentId":"legacy-A","sessionId":"legacy-S"}],
+ "parts":[{"id":"legacy-P","jobCard":"12219"}]
+}' where id='main';
+select qa_b8.stage_workshop_snapshot(4);
+SQL
 pg_dump -Fc -f "$scratch/b8.dump" b8_source
 pg_restore --exit-on-error --single-transaction -d b8_restore "$scratch/b8.dump"
 
-query="select public.zukait_qa_b8_live_status('restore-manager-token'), (select jsonb_agg(to_jsonb(r) order by request_id) from qa_b1.job_save_history r), (select jsonb_agg(to_jsonb(a) order by request_id) from qa_b1.audit_records a), (select data from public.workshop_state where id='main'), has_function_privilege('authenticated','public.zukait_qa_b8_live_status(text)','EXECUTE');"
+query="select public.zukait_qa_b8_live_status('restore-manager-token'), (select jsonb_agg(to_jsonb(r) order by request_id) from qa_b1.job_save_history r), (select jsonb_agg(to_jsonb(a) order by request_id) from qa_b1.audit_records a), (select data from public.workshop_state where id='main'), qa_b8.reconstruct_snapshot(3), qa_b8.reconstruct_snapshot(4), (select qa_b8.reconstruct_snapshot(revision)=data from public.workshop_state where id='main'), has_function_privilege('authenticated','public.zukait_qa_b8_live_status(text)','EXECUTE');"
 for db in b8_source b8_restore; do
   psql -X -v ON_ERROR_STOP=1 -At -d "$db" -c "$query" > "$scratch/$db.json"
 done
 cmp "$scratch/b8_source.json" "$scratch/b8_restore.json"
 grep -q '"status": "Working"' "$scratch/b8_restore.json"
-grep -q '|f$' "$scratch/b8_restore.json"
-echo "B8 local custom-format backup and restore passed: source snapshot, working status, Job Card and timer receipts and private access reproduced."
+grep -q '|t|f$' "$scratch/b8_restore.json"
+echo "B8 local custom-format backup and restore passed: source snapshot, working status, Job Card and timer receipts, both staged revisions and private access reproduced."
