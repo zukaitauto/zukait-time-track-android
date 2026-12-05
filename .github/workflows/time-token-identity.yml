@@ -23,6 +23,7 @@ jobs:
           node tests/manager-time-management.mjs
           node tests/continue-working.mjs
           node tests/historical-missing-time.mjs
+          node tests/historical-time-correction.mjs
           node tests/cancel-unstarted-allotted-work.mjs
           node tests/time-correction-disposition.mjs
           node tests/job-identity-api.mjs
