@@ -37,33 +37,15 @@ export function jobNumberChange(request){
 // A new number is a claim, never a reference to an existing job. Keep it
 // literal so the database can reject a duplicate without changing the request
 // fingerprint or accidentally selecting the corrected job's stable identity.
-// Tokens are serialized client after-images; translate only their Job Card
-// references through the authenticated directory before comparing every field.
-export function translateTimeManagementTokens(codec,request){
- if(request?.action!=='time_management')return request;
- const result={...request};
- for(const [field,index,length] of [['expectedSource',1,9],['expectedTarget',1,9],['expectedSession',2,10]]){
-  if(typeof request[field]!=='string')continue;
-  try{const token=JSON.parse(request[field]);
-   if(!Array.isArray(token)||token.length!==length||typeof token[index]!=='string')continue;
-   token[index]=codec.internalNumber(token[index]);result[field]=JSON.stringify(token);
-  }catch(error){if(error?.message==='job_number_retired')throw error;}
- }
- if(typeof request.expectedSessions==='string'){
-  try{const sessions=JSON.parse(request.expectedSessions);
-   if(Array.isArray(sessions)&&sessions.every(s=>s&&typeof s==='object'&&!Array.isArray(s)))result.expectedSessions=JSON.stringify(codec.toInternal(sessions));
-  }catch(error){if(error?.message==='job_number_retired')throw error;}
- }
- return result;
-}
-
 export function jobNumberRequest(codec,request){
- request=translateTimeManagementTokens(codec,request);
  const source=JSON.parse(JSON.stringify(request));
  const creates=new Set(['CREATE_JOB','CREATE_EXTERNAL_JOB','CREATE_DIRECT_JOB','CREATE_CHECKLIST_JOB']);
  if(source?.action==='reception'&&creates.has(source.command?.operation))delete source.command.job_card;
  if(source?.action==='mechanical_section'&&source.command?.operation==='CREATE_JOB'&&source.command.command)delete source.command.command.job_card;
+ const jobCreate=source?.action==='v2_commit_event'&&source.event?.type==='JOB_CREATED';
+ if(jobCreate){delete source.event.entityId;if(source.event.payload)delete source.event.payload.jobCard;}
  const translated=codec.toInternal(source);
+ if(jobCreate){translated.event.entityId=request.event.entityId;if(request.event.payload&&Object.hasOwn(request.event.payload,'jobCard'))translated.event.payload.jobCard=request.event.payload.jobCard;}
  if(request?.action==='reception'&&creates.has(request.command?.operation)&&Object.hasOwn(request.command,'job_card')){
   translated.command.job_card=request.command.job_card;
  }
@@ -75,6 +57,15 @@ export function jobNumberRequest(codec,request){
 }
 
 // Fail closed by default. Only explicit reads may omit a client numbering epoch.
+// These writes target immutable request/checklist IDs, never a displayed Job Card number.
+export function jobIdentityIndependent(request){
+ const references=new Set(['job','jobCard','job_card','job_no','jobNo','jobCardNo','job_card_no','jobNumber','job_number','sourceJob','source_job','previousJob','nextJob','expectedSource','expectedTarget','expectedSessions','expectedSession']);
+ function hasReference(value){return !!value&&typeof value==='object'&&Object.entries(value).some(([k,v])=>references.has(k)||hasReference(v));}
+ if(hasReference(request))return false;
+ if(['vehicle_master_customer_role','vehicle_master_direct_job_role'].includes(request?.action))return true;
+ return request?.action==='reception'&&['CREATE','EDIT','MOVE','ACCESS','SAVE_PARTS','LINK_ESTIMATE','RECORD_APPROVAL','REVOKE_APPROVAL','SAVE_ADDITIONAL_REQUEST','LINK_ADDITIONAL_ESTIMATE','APPROVE_ADDITIONAL','CLOSE','SET_CTL','SET_NOT_REPAIRED','RELEASE_CTL','SET_APPROVED'].includes(request.command?.operation);
+}
+
 export function jobIdentityRead(request){
  const action=String(request?.action||'load');
  if(['load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
@@ -82,4 +73,3 @@ export function jobIdentityRead(request){
  if(['reception','reception_estimate','mechanical_section','notification_receipts','consumables_stock','consumables_stock_master','consumables_invoice_price_apply','consumables_invoice_price_reconcile'].includes(action))return ['GET','READ','LIST','MASTER','CAPABILITIES','VEHICLE_LOOKUP'].includes(request.operation||request.command?.operation);
  return /(_read|_page|_status|_preview|_probe)$/.test(action)&&!request.command;
 }
-
