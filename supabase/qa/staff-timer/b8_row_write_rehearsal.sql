@@ -56,6 +56,9 @@ BEGIN
  ) THEN RAISE EXCEPTION 'b8_invalid_row_request'; END IF;
  SELECT revision INTO head FROM qa_b8.row_head WHERE singleton FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'b8_rehearsal_closed'; END IF;
+ IF EXISTS (
+  SELECT FROM pg_trigger WHERE tgrelid='public.workshop_state'::regclass AND tgname='b8_compatible_workshop_write'
+ ) THEN RAISE EXCEPTION 'b8_compatibility_owns_writes'; END IF;
  SELECT * INTO receipt FROM qa_b8.write_receipts WHERE request_id=req;
  IF FOUND THEN
   IF receipt.actor_id IS DISTINCT FROM actor OR receipt.expected_revision IS DISTINCT FROM expected

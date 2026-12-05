@@ -78,3 +78,20 @@ The fingerprints pin the hosted definitions reviewed for direct writes. They are
 | Accountant | `public.zukait_accountant_post` | `fa79ef0598b65d411a00ff0c00e9bd32` |
 
 The estimate paths need separate treatment from Job Card and timer writes. The Reception vehicle-change trigger needs its caller and linked records included in cutover testing. Accountant and Mechanical paths update shared Job Card or assignment data and require their existing side effects to remain in the same transaction. A live fence or change of authority remains premature while those contracts are unverified.
+
+## Shared compatibility layer
+
+A single transaction-bound database trigger accepts snapshot updates through the existing workflow procedures and applies changes to the matching Job Card, assignment, session and timer audit rows. It checks the prior row state, preserves array order, retains prior row versions in append-only compatibility events, and rejects malformed IDs, changes without advancing the revision, snapshot replacement and truncation. The owner-only direct rehearsal writer rejects calls while the compatibility trigger is attached. Existing permission, workflow and revision checks remain in the original procedures. Disabling the trigger requires exact reconciliation with the latest compatible snapshot.
+
+The compatibility regression passed ordering, history retention, service-role isolation, stale saves, divergence, atomic failure and rollback from the latest compatible save. In a hosted QA transaction, the deployed generic save procedure and compact employee timer save procedure each wrote through the shared trigger. Two protected rows changed, rollback of the compatibility mode reconciled at revision 869, and the outer test rollback restored revision 867. The staged snapshot still matched exactly and the temporary compatibility objects were absent afterward. These were database procedure calls with test changes, not authenticated client workflow tests.
+
+### Matched hosted SQL benchmark
+
+Six measured runs per path, using the same deployed generic save procedure, QA snapshot, Job Card change and projection input. Each run was rolled back so the same initial revision and data applied.
+
+| Path | Median SQL time | Median shared blocks accessed | Workshop data payload |
+|---|---:|---:|---:|
+| Existing save | 49.553 ms | 671.5 | 59,221 bytes |
+| Shared compatibility trigger | 76.960 ms | 1,049 | 59,221 bytes |
+
+The compatibility trigger adds row work to snapshot saves. It does not eliminate full snapshot loads or writes, so the measured regression blocks adoption as the permanent hot path by itself. Direct application commands on authoritative rows, compatibility coverage for the remaining workflows, authenticated API and Android/Web write acceptance, and network and memory comparisons still lack release evidence.
