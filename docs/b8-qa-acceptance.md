@@ -44,3 +44,37 @@ Hosted QA staged revision 867 in the private `qa_b8` schema. Readback independen
 The focused regression covers exact replay, stale source revision, duplicate identity rejection with no partial checkpoint, preservation of relationships, and reconstruction from a later revision while retaining earlier history. The PostgreSQL 17 custom-format rehearsal restored both staged revisions and reproduced the latest committed synthetic snapshot exactly. This is a checkpoint restore rehearsal. A rollback after authoritative row-level writes requires an integrated reverse projection and remains open.
 
 The staged records are separate from the fixture-only B1–B7 write functions. The catalogue scan still finds 17 direct snapshot-write references, including duty-end processing, Reception commands, Mechanical commits and Accountant posting. The write fence remains detached while these paths depend on legacy writes. Full write routing, all-role device acceptance and comparable before/after workload and memory measurements remain release gates.
+
+## Row-write and recovery rehearsal
+
+The owner-only rehearsal uses original identifiers from the reconciled checkpoint. It records changed rows and their prior values, rejects stale revisions and request-ID reuse with changed input, and keeps timer audit rows append-only. It does not implement the domain permissions or business transitions of the actual Workshop API.
+
+On hosted QA, a Job Card row change advanced the rehearsal from revision 867 to 868 and appeared in the recovery projection. The original checkpoint was unchanged. The entire rehearsal transaction was rolled back, and readback confirmed no rehearsal table, 88 retained staging records and exact legacy snapshot parity.
+
+In a disposable PostgreSQL 17 cluster, a real row transaction updated a timer session and appended its audit. A simultaneous identical request on a second connection returned the same revision with one recorded receipt. A legacy snapshot write affecting sessions was rejected while a separate parts change succeeded. The custom-format backup restored the latest timer and parts changes. A local, exclusive-lock reverse cutover materialized that exact recovery image for legacy use. These checks cover the rehearsal scope. They do not prove rollback for the unconverted application writers.
+
+### Hosted snapshot writer inventory
+
+The fingerprints pin the hosted definitions reviewed for direct writes. They are review evidence and do not establish complete coverage of indirect or dynamically dispatched writers. All entries below still require integration or proof that their transaction has no authority over protected sections.
+
+| Workflow | Database writer | Definition fingerprint |
+|---|---|---|
+| Timer and generic state | `private.commit_workshop_time_changes` | `c268d577d532525d51ceebb48015ab0e` |
+| Timer and generic state | `public.zukait_pause_at_duty_end` | `976792007faedadcbe40951e998c2863` |
+| Timer and generic state | `public.zukait_commit_workshop_manager_state` | `f9274c439eb105fe8d3f0bb4e704d315` |
+| Timer and generic state | `public.zukait_commit_workshop_staff_edit` | `f06acd8d5734d1b9ff7a7a27f27e7ae5` |
+| Timer and generic state | `public.zukait_commit_workshop_state_v2` | `b886b86345ec024805464f9f15ec9bf3` |
+| Mechanical | `public.zukait_mechanical_commit` | `6eed521a32effbd1fb4e6065ed7fb78c` |
+| Mechanical | `public.zukait_mechanical_deliver` | `25e5c9d7e222a2dd33af2c79d4ef2a86` |
+| Mechanical | `public.zukait_mechanical_section` | `d5b23eeee4c853e5da71ad0693a8e059` |
+| Reception and estimates | `public.zukait_reception_cash_base_command` | `1b7cf06698f690bf5e97d697a178f298` |
+| Reception and estimates | `public.zukait_reception_estimate_command` | `e6219d01ff4ebc6a72f8b1c027d0a6e7` |
+| Reception and estimates | `public.zukait_reception_identity_base_command` | `43bc7455bdaaaca7e8c4aba396c864f6` |
+| Reception and estimates | `public.zukait_reception_management_base_command` | `b24c25b9f086f3dbeabaa4baefe13572` |
+| Reception and estimates | `public.zukait_reception_role_base_command` | `b7b98bf6e24478220bd2146b55874f6c` |
+| Reception and estimates | `public.zukait_reception_vehicle_changed` | `9e3f0b07ed8563eb8c2b483efa1785b1` |
+| Reception and estimates | `public.zukait_reception_vehicle_command` | `96a6eb84174c9a73813ad7210fccaa71` |
+| Reception and estimates | `public.zukait_save_workshop_estimate` | `08de67fa2dd5c3318d8c8e172600fbe6` |
+| Accountant | `public.zukait_accountant_post` | `fa79ef0598b65d411a00ff0c00e9bd32` |
+
+The estimate paths need separate treatment from Job Card and timer writes. The Reception vehicle-change trigger needs its caller and linked records included in cutover testing. Accountant and Mechanical paths update shared Job Card or assignment data and require their existing side effects to remain in the same transaction. A live fence or change of authority remains premature while those contracts are unverified.

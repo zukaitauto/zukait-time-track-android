@@ -29,7 +29,7 @@ create table public.staff_sessions(user_id text,token_hash text primary key,revo
 create table public.workshop_state(id text primary key,data jsonb,revision bigint);
 insert into public.workshop_state values ('main','{"jobs":[],"assign":[],"sessions":[],"employeeTimeActionAudit":[]}',3);
 SQL
-for phase in b1_start_resume b2_pause_finish b3_duty b4_management b5_reporting b6_job_cards b7_qc b8_live_preview b8_identity_backfill; do
+for phase in b1_start_resume b2_pause_finish b3_duty b4_management b5_reporting b6_job_cards b7_qc b8_live_preview b8_identity_backfill b8_row_write_rehearsal b8_snapshot_write_fence; do
   psql -X -v ON_ERROR_STOP=1 -d b8_source -f "$qa_dir/$phase.sql" >/dev/null
 done
 psql -X -v ON_ERROR_STOP=1 -d b8_source >/dev/null <<'SQL'
@@ -57,15 +57,61 @@ update public.workshop_state set revision=4, data='{
  "parts":[{"id":"legacy-P","jobCard":"12219"}]
 }' where id='main';
 select qa_b8.stage_workshop_snapshot(4);
+select qa_b8.open_row_rehearsal(4);
+create trigger rehearsal_row_fence before insert or update or delete on public.workshop_state
+ for each row execute function qa_b1.fence_legacy_workshop_state();
+create trigger rehearsal_truncate_fence before truncate on public.workshop_state
+ for each statement execute function qa_b1.fence_legacy_workshop_state();
+update public.workshop_state set revision=5,data=data||'{"parts":[{"id":"latest-part"}]}' where id='main';
 SQL
+finish_sql="$(cat <<'SQL'
+select qa_b8.commit_row_rehearsal('b8000000-0000-4000-8000-000000000002','synthetic-rehearsal',4,
+ '[{"section":"sessions","id":"legacy-S","record":{"id":"legacy-S","assignmentId":"legacy-A","start":1796184000000,"end":1796191200000}},
+   {"section":"employeeTimeActionAudit","id":"legacy-finish","record":{"id":"legacy-finish","sessionId":"legacy-S","type":"FINISH"}}]');
+SQL
+)"
+PGAPPNAME=b8_first_writer psql -X -v ON_ERROR_STOP=1 -At -d b8_source \
+ -c "begin; ${finish_sql} select pg_sleep(2); commit;" > "$scratch/writer" &
+writer_pid=$!
+writer_ready=false
+for ((attempt=0;attempt<50;attempt++)); do
+  if [[ "$(psql -X -At -d b8_source -c "select exists(select from pg_stat_activity where application_name='b8_first_writer' and wait_event='PgSleep')")" == "t" ]]; then
+    writer_ready=true
+    break
+  fi
+  sleep 0.04
+done
+[[ "$writer_ready" == true ]]
+psql -X -v ON_ERROR_STOP=1 -At -d b8_source -c "$finish_sql" > "$scratch/replay"
+wait "$writer_pid"
+grep -qx '5' "$scratch/replay"
+[[ "$(psql -X -At -d b8_source -c 'select count(*) from qa_b8.write_receipts')" == "1" ]]
+if psql -X -v ON_ERROR_STOP=1 -d b8_source -c "update public.workshop_state set data=data||'{\"sessions\":[]}'" > "$scratch/fence" 2>&1; then
+  echo "Legacy overwrite unexpectedly succeeded" >&2
+  exit 1
+fi
+grep -q 'row_authority_legacy_write_blocked: sessions' "$scratch/fence"
 pg_dump -Fc -f "$scratch/b8.dump" b8_source
 pg_restore --exit-on-error --single-transaction -d b8_restore "$scratch/b8.dump"
 
-query="select public.zukait_qa_b8_live_status('restore-manager-token'), (select jsonb_agg(to_jsonb(r) order by request_id) from qa_b1.job_save_history r), (select jsonb_agg(to_jsonb(a) order by request_id) from qa_b1.audit_records a), (select data from public.workshop_state where id='main'), qa_b8.reconstruct_snapshot(3), qa_b8.reconstruct_snapshot(4), (select qa_b8.reconstruct_snapshot(revision)=data from public.workshop_state where id='main'), has_function_privilege('authenticated','public.zukait_qa_b8_live_status(text)','EXECUTE');"
+query="select public.zukait_qa_b8_live_status('restore-manager-token'), (select jsonb_agg(to_jsonb(r) order by request_id) from qa_b1.job_save_history r), (select jsonb_agg(to_jsonb(a) order by request_id) from qa_b1.audit_records a), (select data from public.workshop_state where id='main'), qa_b8.reconstruct_snapshot(3), qa_b8.reconstruct_snapshot(4), qa_b8.project_latest_recovery(), (select qa_b8.project_latest_recovery()->'data'->'sessions'->0->>'end'='1796191200000' and qa_b8.project_latest_recovery()->'data'->'parts'->0->>'id'='latest-part'), has_function_privilege('authenticated','public.zukait_qa_b8_live_status(text)','EXECUTE');"
 for db in b8_source b8_restore; do
   psql -X -v ON_ERROR_STOP=1 -At -d "$db" -c "$query" > "$scratch/$db.json"
 done
 cmp "$scratch/b8_source.json" "$scratch/b8_restore.json"
 grep -q '"status": "Working"' "$scratch/b8_restore.json"
 grep -q '|t|f$' "$scratch/b8_restore.json"
-echo "B8 local custom-format backup and restore passed: source snapshot, working status, Job Card and timer receipts, both staged revisions and private access reproduced."
+psql -X -v ON_ERROR_STOP=1 -At -d b8_restore > "$scratch/reverse" <<'SQL'
+begin;
+lock public.workshop_state in access exclusive mode;
+lock qa_b8.row_head in access exclusive mode;
+create temp table recovery_image on commit drop as select qa_b8.project_latest_recovery() image;
+drop trigger rehearsal_row_fence on public.workshop_state;
+drop trigger rehearsal_truncate_fence on public.workshop_state;
+update public.workshop_state w set revision=w.revision+1,data=r.image->'data'
+ from recovery_image r where w.id='main' and w.revision=(r.image->>'legacy_revision')::bigint;
+select w.revision=6 and w.data=r.image->'data' from public.workshop_state w,recovery_image r where w.id='main';
+commit;
+SQL
+grep -qx 't' "$scratch/reverse"
+echo "B8 local custom-format backup and restore passed: source snapshot, working status, Job Card and timer receipts, latest committed row write, concurrent retry, legacy fence and reverse projection reproduced."
