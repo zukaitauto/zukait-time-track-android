@@ -16,7 +16,7 @@ const meta=epoch=>({protocol:1,epoch});
 }
 // 3. Execute the actual cloud normalizer: only a fresh applied snapshot unlocks new work.
 {
- const {api,storage}=boot();api.accept(meta(1));assert.equal(api.prepare({action:'employee_action',action_id:'timer-original'}).jobIdentityEpoch,1);api.accept(meta(2));assert.equal(boot(storage).api.prepare({action:'employee_action',action_id:'timer-original'}).jobIdentityEpoch,1);
+ const {api,storage}=boot();api.accept(meta(1));assert.equal(api.prepare({action:'employee_action',action_id:'timer-original'}).jobIdentityEpoch,1);api.accept(meta(2));const reloaded=boot(storage).api;reloaded.accept(meta(2));assert.equal(reloaded.prepare({action:'employee_action',action_id:'timer-original'}).jobIdentityEpoch,1);
 }
 {
  const {api,box,storage}=boot();box.state={jobIdentityEpoch:1,jobs:[{no:'12219',id:'PERMANENT-A'}]};api.setSnapshotEpoch(()=>box.state.jobIdentityEpoch);api.accept(meta(1));api.prepare({requestId:'old-click'});
