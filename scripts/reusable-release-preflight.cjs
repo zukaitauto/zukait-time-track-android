@@ -16,7 +16,10 @@ function preflight({manifest,live,owner,repository,api,git}){
   assert.ok(dir,'Independent production readback required');
   const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
   assert.deepEqual(manifest.previous,live,'Previous live release mismatch');
-  if(manifest.candidate.versionName==='V438'){
+  if(manifest.candidate.versionName==='V439'){
+   safety=require('./reusable-release-v439-backend.cjs').verifyDownloadedProduction(
+    manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'),read('schema.json'));
+  }else if(manifest.candidate.versionName==='V438'){
    safety=require('./reusable-release-v438-backend.cjs').verifyDownloadedProduction(
     manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'),read('schema.json'));
   }else{
