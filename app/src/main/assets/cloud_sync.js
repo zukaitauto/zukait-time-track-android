@@ -748,6 +748,7 @@
         if(r.ok&&r.not_modified===true&&identitySnapshotNeedsRefresh())r=await api({action:'load'});
       }
     }finally{if(!stale(epoch))pullInFlight=false}
+    if(stale(epoch))return false;
     if(!r.ok){
       if(r.code==='invalid_session')status('LOGIN REQUIRED','bad');
       else status('SYNC ERROR','bad');
@@ -837,11 +838,14 @@
   }
 
   async function push(retry=0){
-    if(globalThis.window?.zukaitJobIdentity?.required&&(window.zukaitJobIdentity.stale||state?.jobIdentityEpoch!==window.zukaitJobIdentity.epoch)){
-      const e=Error('Job Card numbers changed. Saved changes need review before synchronization.');e.code='job_identity_stale';throw e;
-    }
     const epoch=sessionEpoch;
     if(cloudPushing||managerEditInFlight||!cloudDirty)return false;
+    if(globalThis.window?.zukaitJobIdentity?.required&&(window.zukaitJobIdentity.stale||state?.jobIdentityEpoch!==window.zukaitJobIdentity.epoch)){
+      // Old number-based changes cannot be rebound automatically. Preserve the
+      // original queue and stop this attempt without an unhandled rejection.
+      status('JOB CARD CHANGED — PENDING CHANGE PRESERVED','warn');
+      return false;
+    }
     if(api.retryAfter?.('save')>0)return false;
     if(permissionBlocked(payloadState())){
       const mechanicalBlocked=isMechanicalConflict(deniedSnapshot?.error);
@@ -914,6 +918,11 @@
         return true;
       }
 
+      if(r.code==='job_identity_stale'){
+        // A definitive identity rejection is not a transient network failure.
+        // Never replay an old snapshot with a new identity epoch.
+        const e=new Error('job_identity_stale');e.code='job_identity_stale';e.httpStatus=r._status||409;throw e;
+      }
       if(r.code==='conflict'&&r.data){
         const remote=clone(r.data||{});
         const base=lastSyncedState?clone(lastSyncedState):clone(remote);
@@ -1017,8 +1026,11 @@
       lastSyncError=String(e?.code||e?.message||'SAVE_FAILED');consecutiveSyncErrors++;
       const assignmentConflict=e?.code==='id001_already_assigned'&&e?.httpStatus===409;
       const mechanicalConflict=['mechanical_authority_conflict','mechanical_live_authority_conflict','mechanical_delivery_authority_conflict'].includes(e?.code);
-      const permissionDenied=e?.httpStatus===403,blocked=permissionDenied||assignmentConflict;
-      if(mechanicalConflict){
+      const identityBlocked=e?.code==='job_identity_stale';
+      const permissionDenied=e?.httpStatus===403,blocked=permissionDenied||assignmentConflict||identityBlocked;
+      if(identityBlocked){
+        setServerConnection('connected','Job Card identity changed. Pending changes are preserved for review.');
+      }else if(mechanicalConflict){
         setServerConnection('connected','Server reachable. A Mechanical handover changed this work. Pending changes are preserved; use Sync to review.');
       }else if(assignmentConflict){
         setServerConnection('connected','Server reachable. ID001 is already assigned; pending changes are preserved for review.');
@@ -1039,7 +1051,7 @@
         try{localStorage.setItem(DENIED_KEY,JSON.stringify(deniedSnapshot))}catch(_){}
       }
       try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:pendingSnapshot,error:lastSyncError}))}catch(_){}
-      status(mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED',navigator.onLine?'bad':'warn');
+      status(identityBlocked?'JOB CARD CHANGED — PENDING CHANGE PRESERVED':mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED',navigator.onLine?'bad':'warn');
       if(!blocked&&navigator.onLine&&sessionToken())setTimeout(()=>{if(cloudDirty&&!cloudPushing)push(0)},Math.max(api.retryAfter?.('save')||0,Math.min(15000,1000*Math.pow(2,Math.min(consecutiveSyncErrors,4)))));
       return false;
     }finally{
