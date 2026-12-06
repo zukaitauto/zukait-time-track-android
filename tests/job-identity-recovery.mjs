@@ -65,3 +65,20 @@ for(const scenario of ['known-stale','conditional-epoch-change','dirty-during-lo
  else {assert.equal(result,true);assert.equal(box.state.jobIdentityEpoch,2);assert.equal(box.state.jobs[0].no,'CURRENT');assert.equal(api.stale,false);assert.equal(calls.length,scenario==='known-stale'?1:2);assert.equal(calls.at(-1).known_revision,undefined);}
 }
 console.log('PASS actual pull: clean identity recovery, conditional epoch race, pending change preservation and unchanged cache');
+
+ // Execute shared queue guards for each role; later edits and manual sync must not release an identity-rejected queue.
+for(const role of ['Employee','Supervisor','Manager','Receptionist','Purchaser','Accountant','Mechanical Supervisor']){
+ const {box,api,storage}=boot();
+ const pending={jobIdentityEpoch:1,jobs:[{no:'12219',note:'pending'}]};
+ const preserved=JSON.stringify(pending),denied={user:'U',data:pending,error:'job_identity_stale'};
+ Object.assign(box,{me:{id:'U',role},state:JSON.parse(preserved),deniedSnapshot:denied,cloudDirty:true,cloudPushing:false,managerEditInFlight:false,sessionEpoch:0,navigator:{onLine:true},sessionToken:()=>true,status(){},payloadState:()=>box.state,api:()=>{throw Error('unexpected request')},push:()=>{throw Error('unexpected save')},confirm:()=>{throw Error('unsafe confirmation')},alert:()=>{},DENIED_KEY:'denied',PENDING_KEY:'pending'});
+ storage.set('pending',preserved);storage.set('denied',JSON.stringify(denied));
+ api.setSnapshotEpoch(()=>box.state.jobIdentityEpoch);api.accept(meta(1));api.accept(meta(2));
+ vm.runInContext(cloud.slice(cloud.indexOf('  function isMechanicalConflict('),cloud.indexOf('  let sessionEpoch='))+cloud.slice(cloud.indexOf('  async function push('),cloud.indexOf('  async function push(')+cloud.slice(cloud.indexOf('  async function push(')).indexOf('    if(api.retryAfter')))+' return false;}'+cloud.slice(cloud.indexOf('  async function syncNow(){'),cloud.indexOf('  async function backupNow(){'))+';globalThis.blocked=permissionBlocked;globalThis.sync=syncNow;globalThis.testPush=push',box);
+ box.state.jobs[0].note='newer edit';
+ assert.equal(box.blocked(box.state),true,role+' identity fence survives subsequent edits');
+ assert.equal(await box.sync(),false,role+' manual sync cannot clear identity fence');
+ assert.equal(await box.testPush(),false,role+' old snapshot cannot be sent');
+ assert.equal(storage.get('pending'),preserved);assert.equal(storage.get('denied'),JSON.stringify(denied));
+}
+console.log('PASS shared identity queue fences across seven roles; pending records preserved, no network write or manual bypass');
