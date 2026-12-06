@@ -29,7 +29,7 @@ assert.equal(change(stored,manager,{...req,start:start-1},at).code,'time_request
 assert.equal(change(result.data,manager,{...req,start:start-1},at).code,'time_request_reused');
 for(const role of ['Employee','Supervisor','Accountant','Mechanical Supervisor'])assert.equal(change(initial,{id:'X',role},req,at).code,'time_permission_denied');
 for(const extra of [{start:at+1},{start:0},{end:at}])assert.equal(change(initial,manager,command(initial,extra),at).code,'invalid_session_time');
-assert.equal(change(initial,manager,command(initial,{operation:'CORRECT_SESSION'}),at).code,'invalid_work_status');
+assert.equal(change(initial,manager,command(initial,{operation:'CORRECT_SESSION'}),at).code,'time_session_inactive','Continue correction requires an existing session');
 for(const flag of ['delivered','archived','cancelled','deleted']){const d=fixture();d.jobs[0][flag]=true;assert.equal(change(d,manager,command(d),at).code,'time_job_inactive');}
 const completed=fixture();completed.assign[0].completed=true;assert.equal(change(completed,manager,command(completed),at).code,'time_reopen_required');
 for(const other of [
