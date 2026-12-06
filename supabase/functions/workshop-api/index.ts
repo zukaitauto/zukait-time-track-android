@@ -2,6 +2,7 @@
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
 import { employeeTimeSections } from "./extensions/employee_time_sections.js";
+import { rowAuthorityPreview, rowAuthorityPreviewPath } from "./extensions/row_authority_preview.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
 import { invoicePriceApplyApi } from "./extensions/invoice_price_apply_api.js";
@@ -1349,6 +1350,13 @@ Deno.serve(async (req: Request) => {
       user = await sessionUser(token);
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
+    if (rowAuthorityPreviewPath(new URL(req.url).pathname)) {
+      const result=await rowAuthorityPreview({
+        project:Deno.env.get("SUPABASE_URL"),user,action,command:body,
+        sessionHash:await sha256Hex(token),rpc:(name:string,args:any)=>databaseAdmin.rpc(name,args)
+      });
+      return reply(result.body,result.status);
+    }
     identityContext=user._jobIdentity;
     if(identityContext?.enabled){
       const read=jobIdentityRead(body);
