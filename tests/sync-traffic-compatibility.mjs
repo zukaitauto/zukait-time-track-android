@@ -41,7 +41,7 @@ r=await call({action:'load',known_revision:42},'accountant');assert.equal(r.stat
 r=await call({action:'load',known_revision:42},'valid','wrong');assert.equal(r.status,401);assert.equal(r.reads.length,0);
 
 const client=fs.readFileSync('app/src/main/assets/cloud_sync.js','utf8');
-const start=client.indexOf('  async function pull(force){'),end=client.indexOf('  async function probeRevision(){',start);
+const start=client.indexOf('  function identitySnapshotNeedsRefresh(){'),end=client.indexOf('  async function probeRevision(){',start);
 async function clientPull({baseline=fixture,response={ok:true,revision:42,not_modified:true},dirty=false,revision=42,onRequest}={}){
  const sent=[];let ctx;
  ctx={sessionEpoch:0,stale:()=>false,state:structuredClone(fixture),lastSyncedState:baseline?structuredClone(baseline):null,cloudRevision:revision,cloudDirty:false,dirtyGeneration:0,pullInFlight:false,initialDone:true,cloudApplying:false,
@@ -66,8 +66,8 @@ const probeStart=client.indexOf('  async function probeRevision(){');
 const probeEnd=client.indexOf('  async function push(',probeStart);
 async function checkLiveRepair({remote=42,baseline=fixture,dirty=false,role=true,expected=true}={}){
  const calls=[];
- const ctx={sessionEpoch:0,revisionProbeInFlight:false,pullInFlight:false,cloudPushing:false,cloudDirty:dirty,cloudRevision:42,lastSyncedState:baseline,lastSuccessfulSyncAt:0,lastRevisionProbeAt:0,lastProbedRevision:-1,navigator:{onLine:true},sessionToken:()=>true,api:async()=>({ok:true,revision:remote}),pollWarnings:new Set(),setServerConnection(){},liveRole:()=>role,pull:async()=>true,push:async()=>{ctx.cloudDirty=false},pullLiveStatus:async(scheduled=false)=>calls.push(scheduled),stale:()=>false,Date};
- vm.createContext(ctx);vm.runInContext(client.slice(probeStart,probeEnd)+';this.probeRevision=probeRevision',ctx);
+ const ctx={window:{},sessionEpoch:0,revisionProbeInFlight:false,pullInFlight:false,cloudPushing:false,cloudDirty:dirty,cloudRevision:42,lastSyncedState:baseline,lastSuccessfulSyncAt:0,lastRevisionProbeAt:0,lastProbedRevision:-1,navigator:{onLine:true},sessionToken:()=>true,api:async()=>({ok:true,revision:remote}),pollWarnings:new Set(),setServerConnection(){},liveRole:()=>role,pull:async()=>true,push:async()=>{ctx.cloudDirty=false},pullLiveStatus:async(scheduled=false)=>calls.push(scheduled),stale:()=>false,Date};
+ vm.createContext(ctx);vm.runInContext(client.slice(start,client.indexOf('  async function pull(force){'))+client.slice(probeStart,probeEnd)+';this.probeRevision=probeRevision',ctx);
  assert.equal(await ctx.probeRevision(),expected);
  return calls;
 }

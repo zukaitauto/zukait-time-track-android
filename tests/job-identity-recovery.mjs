@@ -50,3 +50,18 @@ assert.match(cloud,/r\.not_modified===true&&identitySnapshotNeedsRefresh\(\)\)r=
 const spare=fs.readFileSync('app/src/main/assets/v2/features/spare-parts/main_module.js','utf8');
 assert.match(spare,/cloud\?\.dirty\|\|cloud\?\.syncHealth\?\.pendingConflict/);
 assert.match(spare,/Job Card number changed\. Review the refreshed Parts List and retry/);
+
+// Execute the actual identity-aware pull with the actual protocol and snapshot normalizer.
+for(const scenario of ['known-stale','conditional-epoch-change','dirty-during-load','unchanged']){
+ const {box,api}=boot();const calls=[];
+ Object.assign(box,{state:{jobIdentityEpoch:1,jobs:[{no:'OLD'}]},sessionEpoch:0,stale:()=>false,cloudRevision:42,cloudDirty:false,dirtyGeneration:0,pullInFlight:false,initialDone:true,cloudApplying:false,me:{id:'P',role:'Purchaser'},navigator:{onLine:true},sessionToken:()=>true,status(){},clone:v=>JSON.parse(JSON.stringify(v)),ensureShape(){},persistLocal(){},REV_KEY:'revision',scheduleDashboardRender(){},setServerConnection(){}});
+ box.lastSyncedState=box.clone(box.state);api.setSnapshotEpoch(()=>box.state.jobIdentityEpoch);api.accept(meta(1));
+ if(scenario==='known-stale'||scenario==='dirty-during-load')api.accept(meta(2));
+ box.api=async body=>{calls.push(body);if(scenario==='dirty-during-load'){box.cloudDirty=true;box.dirtyGeneration++;box.state.pendingNote='preserve';}const epoch=scenario==='unchanged'?1:2;api.accept(meta(epoch));return body.known_revision===42?{ok:true,revision:42,not_modified:true,job_identity:meta(epoch)}:{ok:true,revision:42,data:{jobs:[{no:'CURRENT'}]},job_identity:meta(epoch)}};
+ vm.runInContext(cloud.slice(cloud.indexOf('  function normalizeRemote('),cloud.indexOf('  function same('))+cloud.slice(cloud.indexOf('  function identitySnapshotNeedsRefresh(){'),cloud.indexOf('  async function probeRevision(){'))+';globalThis.pull=pull',box);
+ const result=await box.pull(true);
+ if(scenario==='dirty-during-load'){assert.equal(result,false);assert.equal(box.state.pendingNote,'preserve');assert.equal(box.state.jobIdentityEpoch,1);assert.equal(box.cloudDirty,true);}
+ else if(scenario==='unchanged'){assert.equal(calls.length,1);assert.equal(calls[0].known_revision,42);assert.equal(box.state.jobIdentityEpoch,1);}
+ else {assert.equal(result,true);assert.equal(box.state.jobIdentityEpoch,2);assert.equal(box.state.jobs[0].no,'CURRENT');assert.equal(api.stale,false);assert.equal(calls.length,scenario==='known-stale'?1:2);assert.equal(calls.at(-1).known_revision,undefined);}
+}
+console.log('PASS actual pull: clean identity recovery, conditional epoch race, pending change preservation and unchanged cache');
