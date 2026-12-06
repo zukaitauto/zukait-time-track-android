@@ -88,3 +88,17 @@ for(const role of ['Employee','Supervisor','Manager','Receptionist','Purchaser',
  assert.equal(storage.get('pending'),preserved);assert.equal(storage.get('denied'),JSON.stringify(denied));
 }
 console.log('PASS shared identity queue fences across seven roles; pending records preserved, no network write or manual bypass');
+
+ // Read-only reports must recover an identity change without releasing dirty state.
+{
+ const {box,api,storage}=boot();const calls=[];
+ Object.assign(box,{state:{jobIdentityEpoch:1,jobs:[{no:'OLD',note:'pending'}]},cloudDirty:true,sessionEpoch:0,stale:()=>false,navigator:{onLine:true},clone:v=>JSON.parse(JSON.stringify(v))});
+ api.setSnapshotEpoch(()=>box.state.jobIdentityEpoch);api.accept(meta(1));storage.set('pending','original');
+ box.api=async body=>{calls.push(body);const epoch=calls.length===1?1:2;api.accept(meta(epoch));return body.known_revision===42?{ok:true,revision:42,not_modified:true,job_identity:meta(epoch)}:{ok:true,revision:42,data:{jobs:[{no:epoch===1?'OLD':'NEW'}]},job_identity:meta(epoch)};};
+ vm.runInContext(cloud.slice(cloud.indexOf('  let readLatestInFlight='),cloud.indexOf('  let monthlyReadInFlight='))+';globalThis.readLatest=readLatest',box);
+ assert.equal((await box.readLatest()).data.jobs[0].no,'OLD');
+ assert.equal((await box.readLatest()).data.jobs[0].no,'NEW');
+ assert.equal(calls.length,3);assert.equal(calls[1].known_revision,42);assert.equal(calls[2].known_revision,undefined);
+ assert.equal(box.state.jobs[0].note,'pending');assert.equal(box.state.jobIdentityEpoch,1);assert.equal(box.cloudDirty,true);assert.equal(storage.get('pending'),'original');assert.equal(api.stale,true);
+}
+console.log('PASS read-only identity refresh with pending local changes');

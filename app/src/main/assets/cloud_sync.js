@@ -1108,15 +1108,24 @@
   };
 
   // Reports read a server snapshot independently of queued edits and polling.
-  let readLatestInFlight=null,confirmedReadState=null,confirmedReadRevision=-1;
+  let readLatestInFlight=null,confirmedReadState=null,confirmedReadRevision=-1,confirmedReadIdentityEpoch=null;
   async function readLatest(){
     if(!navigator.onLine)throw new Error('OFFLINE');
     if(readLatestInFlight)return readLatestInFlight;
     const epoch=sessionEpoch;
     const request=(async()=>{
       // Reuse only a server-confirmed read baseline from this session.
-      const baseline=confirmedReadState&&confirmedReadRevision>=0?{revision:confirmedReadRevision,data:confirmedReadState}:null;
-      const r=await api(baseline?{action:'load',known_revision:baseline.revision}:{action:'load'});
+      const identity=globalThis.window?.zukaitJobIdentity;
+      const baseline=confirmedReadState&&confirmedReadRevision>=0&&(!identity?.required||(!identity.stale&&confirmedReadIdentityEpoch===identity.epoch))?{revision:confirmedReadRevision,data:confirmedReadState,identityEpoch:confirmedReadIdentityEpoch}:null;
+      let r=await api(baseline?{action:'load',known_revision:baseline.revision}:{action:'load'});
+      if(stale(epoch))throw Error('STALE_SESSION');
+      // A report read must not reuse an old number directory, even while a
+      // local save is blocked. Fetch read-only data without touching the queue.
+      if(r.ok&&r.not_modified===true&&identity?.required&&(!baseline||r.job_identity?.epoch!==baseline.identityEpoch||identity.epoch!==baseline.identityEpoch)){
+        r=await api({action:'load'});
+        if(stale(epoch))throw Error('STALE_SESSION');
+        if(r.not_modified===true)throw Error('INVALID_NOT_MODIFIED');
+      }
       if(!r.ok)throw new Error(r.code||'LOAD_FAILED');
       if(stale(epoch))throw Error('STALE_SESSION');
       if(r.not_modified===true){
@@ -1125,7 +1134,8 @@
       }
       if(!r.data||typeof r.data!=='object')throw new Error('INVALID_SERVER_RECORDS');
       const revision=Number(r.revision||0);
-      if(revision>=confirmedReadRevision){confirmedReadState=clone(r.data);confirmedReadRevision=revision;}
+      if(identity?.required&&(r.job_identity?.protocol!==1||r.job_identity.epoch!==identity.epoch))throw Error('STALE_READ_IDENTITY');
+      if(revision>=confirmedReadRevision){confirmedReadState=clone(r.data);confirmedReadRevision=revision;confirmedReadIdentityEpoch=r.job_identity?.epoch??null;}
       // Neither state nor the dirty flag/conflict merge baseline is changed.
       return {revision:confirmedReadRevision,data:clone(confirmedReadState)};
     })();
@@ -1491,7 +1501,7 @@
     cloudRevision=0;dirtyGeneration=0;initialDone=false;lastSyncedState=null;deniedSnapshot=null;
     lastSuccessfulSyncAt=0;lastRevisionProbeAt=0;lastProbedRevision=-1;lastSyncError='';consecutiveSyncErrors=0;
     liveStatusRows=[];liveStatusRevision=0;liveStatusLastFetchedAt=0;liveStatusServerTime=0;
-    readLatestInFlight=null;monthlyReadInFlight=null;confirmedReadState=null;confirmedReadRevision=-1;syncRecovery.clear();
+    readLatestInFlight=null;monthlyReadInFlight=null;confirmedReadState=null;confirmedReadRevision=-1;confirmedReadIdentityEpoch=null;syncRecovery.clear();
     for(const key of [REV_KEY,DIRTY_KEY,PENDING_KEY,DENIED_KEY,KEY])localStorage.removeItem(key);
     state={};users=[];ensureShape();window.zukaitDataIndex?.invalidate?.();publishLiveStatus(false);
   }
