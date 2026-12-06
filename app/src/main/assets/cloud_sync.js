@@ -712,6 +712,11 @@
     return reconcileEmployeeOpenSessions(merged,emp);
   }
 
+  function identitySnapshotNeedsRefresh(){
+    const identity=window.zukaitJobIdentity;
+    return !!(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch));
+  }
+
   async function pull(force){
     const epoch=sessionEpoch;
     if(pullInFlight)return false;
@@ -733,10 +738,14 @@
       // The probe has just authenticated and confirmed this exact revision.
       // Reapply the immutable in-memory baseline for periodic cache repair;
       // no duplicate load request is needed. Cold/changed revisions still load.
-      if(pullBaseline&&confirmedRevision===pullRevision&&lastProbedRevision===pullRevision&&Date.now()-lastRevisionProbeAt<700){
+      const identityRefresh=identitySnapshotNeedsRefresh();
+      if(!identityRefresh&&pullBaseline&&confirmedRevision===pullRevision&&lastProbedRevision===pullRevision&&Date.now()-lastRevisionProbeAt<700){
         r={ok:true,revision:pullRevision,not_modified:true,user:me};
       }else{
-        r=await api(pullBaseline?{action:'load',known_revision:pullRevision}:{action:'load'});
+        r=await api(pullBaseline&&!identityRefresh?{action:'load',known_revision:pullRevision}:{action:'load'});
+        // A new directory may be observed by a conditional load even when the workshop revision is unchanged.
+        // Never attach that new directory epoch to an older cached snapshot.
+        if(r.ok&&r.not_modified===true&&identitySnapshotNeedsRefresh())r=await api({action:'load'});
       }
     }finally{if(!stale(epoch))pullInFlight=false}
     if(!r.ok){
@@ -754,7 +763,7 @@
       if(!pullBaseline||remoteRev!==pullRevision)throw new Error('INVALID_NOT_MODIFIED');
       r.data=pullBaseline;
     }
-    if(force||remoteRev!==cloudRevision){
+    if(force||remoteRev!==cloudRevision||identitySnapshotNeedsRefresh()){
       // A forced refresh may return the same snapshot (for example on focus).
       // Render helpers may adjust the local cache without creating a new server
       // revision. Compare with the last server snapshot, not that mutable cache.
@@ -800,7 +809,7 @@
       setServerConnection('connected');
       const remoteRevision=Number(r.revision||0);
       lastProbedRevision=remoteRevision;
-      if(lastSyncedState&&remoteRevision===cloudRevision&&(cloudDirty||Date.now()-lastSuccessfulSyncAt<30000))return false;
+      if(!identitySnapshotNeedsRefresh()&&lastSyncedState&&remoteRevision===cloudRevision&&(cloudDirty||Date.now()-lastSuccessfulSyncAt<30000))return false;
 
       // Never pull over a local click. Commit it first; the server will rebase
       // it transactionally if another device already advanced the revision.

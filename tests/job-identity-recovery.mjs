@@ -42,3 +42,11 @@ const meta=epoch=>({protocol:1,epoch});
 assert.ok(fs.readFileSync('app/src/main/assets/session_privacy.js','utf8').replaceAll('\r\n','\n').startsWith(protocol));
 assert.match(cloud,/function normalizeRemote\(remoteData,identityMeta\)/);assert.doesNotMatch(cloud,/normalizeRemote\(r\.data\)/);
 console.log('PASS 7 identity recovery cases: original journals, real-runtime retries, authenticated snapshot application, untrusted metadata, out-of-order reads, offline queue retention and packaged entrypoint parity.');
+
+// A new directory must force a full snapshot instead of blessing a cached revision.
+assert.match(cloud,/!identityRefresh&&pullBaseline&&confirmedRevision/);
+assert.match(cloud,/pullBaseline&&!identityRefresh\?\{action:'load',known_revision:pullRevision\}/);
+assert.match(cloud,/r\.not_modified===true&&identitySnapshotNeedsRefresh\(\)\)r=await api\(\{action:'load'\}\)/);
+const spare=fs.readFileSync('app/src/main/assets/v2/features/spare-parts/main_module.js','utf8');
+assert.match(spare,/cloud\?\.dirty\|\|cloud\?\.syncHealth\?\.pendingConflict/);
+assert.match(spare,/Job Card number changed\. Review the refreshed Parts List and retry/);
