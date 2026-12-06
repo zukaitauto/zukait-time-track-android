@@ -21,11 +21,15 @@ function verifySchemaEvidence(rows,source,run=git){
   assert.equal(normalize(actual[2]),normalize(expected),'Function body mismatch: '+name);
  }
 }
-function verifyDownloadedProduction(candidate,previous,before,after,directory,schema,run=git){
+function verifyPublisherSource(candidate,run=git){
  assert.equal(candidate.versionName,'V439');assert.equal(candidate.versionCode,402);
- assert.equal(previous.versionName,'V438');assert.equal(previous.versionCode,401);
  run(['merge-base','--is-ancestor',qa,candidate.sourceCommit]);
  assert.equal(run(['diff','--name-only',qa,candidate.sourceCommit,'--','app','supabase','package.json','package-lock.json']).toString(),'','Candidate application differs from reviewed source');
+ return true;
+}
+function verifyDownloadedProduction(candidate,previous,before,after,directory,schema,run=git){
+ verifyPublisherSource(candidate,run);
+ assert.equal(previous.versionName,'V438');assert.equal(previous.versionCode,401);
  for(const k of ['slug','version','status','verify_jwt','import_map','entrypoint_path','import_map_path','ezbr_sha256'])assert.equal(before[k],after[k]);
  assert.equal(after.slug,'workshop-api');assert.equal(after.status,'ACTIVE');assert.equal(after.verify_jwt,false);assert.equal(after.import_map,true);
  assert.ok(Number.isSafeInteger(after.version)&&after.version>164);
@@ -38,4 +42,4 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  verifySchemaEvidence(schema,candidate.sourceCommit,run);
  return {backendChanged:true,productionVersion:after.version};
 }
-module.exports={verifyDownloadedProduction,verifySchemaEvidence};
+module.exports={verifyDownloadedProduction,verifySchemaEvidence,verifyPublisherSource};
