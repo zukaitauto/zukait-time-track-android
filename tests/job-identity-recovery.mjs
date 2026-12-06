@@ -74,7 +74,13 @@ for(const role of ['Employee','Supervisor','Manager','Receptionist','Purchaser',
  Object.assign(box,{me:{id:'U',role},state:JSON.parse(preserved),deniedSnapshot:denied,cloudDirty:true,cloudPushing:false,managerEditInFlight:false,sessionEpoch:0,navigator:{onLine:true},sessionToken:()=>true,status(){},payloadState:()=>box.state,api:()=>{throw Error('unexpected request')},push:()=>{throw Error('unexpected save')},confirm:()=>{throw Error('unsafe confirmation')},alert:()=>{},DENIED_KEY:'denied',PENDING_KEY:'pending'});
  storage.set('pending',preserved);storage.set('denied',JSON.stringify(denied));
  api.setSnapshotEpoch(()=>box.state.jobIdentityEpoch);api.accept(meta(1));api.accept(meta(2));
- vm.runInContext(cloud.slice(cloud.indexOf('  function isMechanicalConflict('),cloud.indexOf('  let sessionEpoch='))+cloud.slice(cloud.indexOf('  async function push('),cloud.indexOf('  async function push(')+cloud.slice(cloud.indexOf('  async function push(')).indexOf('    if(api.retryAfter')))+' return false;}'+cloud.slice(cloud.indexOf('  async function syncNow(){'),cloud.indexOf('  async function backupNow(){'))+';globalThis.blocked=permissionBlocked;globalThis.sync=syncNow;globalThis.testPush=push',box);
+ const pushStart=cloud.indexOf('  async function push(');
+ const pushEnd=cloud.indexOf('    if(api.retryAfter',pushStart);
+ assert.ok(pushStart>=0&&pushEnd>pushStart);
+ const guard=cloud.slice(cloud.indexOf('  function isMechanicalConflict('),cloud.indexOf('  let sessionEpoch='));
+ const pushPrefix=cloud.slice(pushStart,pushEnd)+' return false;}';
+ const manual=cloud.slice(cloud.indexOf('  async function syncNow(){'),cloud.indexOf('  async function backupNow(){'));
+ vm.runInContext(guard+pushPrefix+manual+';globalThis.blocked=permissionBlocked;globalThis.sync=syncNow;globalThis.testPush=push',box);
  box.state.jobs[0].note='newer edit';
  assert.equal(box.blocked(box.state),true,role+' identity fence survives subsequent edits');
  assert.equal(await box.sync(),false,role+' manual sync cannot clear identity fence');
