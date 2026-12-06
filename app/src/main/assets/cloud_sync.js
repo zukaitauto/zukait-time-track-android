@@ -12,7 +12,7 @@
   function permissionBlocked(snapshot){
     if(!deniedSnapshot)return false;
     // A different account must never silently submit another user's queue.
-    return String(deniedSnapshot.user)!==String(me?.id||'') || isMechanicalConflict(deniedSnapshot.error) || JSON.stringify(deniedSnapshot.data)===JSON.stringify(snapshot);
+    return String(deniedSnapshot.user)!==String(me?.id||'') || deniedSnapshot.error==='job_identity_stale' || isMechanicalConflict(deniedSnapshot.error) || JSON.stringify(deniedSnapshot.data)===JSON.stringify(snapshot);
   }
 
   let sessionEpoch=0;
@@ -1357,6 +1357,10 @@
   async function syncNow(){
     if(cloudDirty&&permissionBlocked(payloadState())){
       if(String(deniedSnapshot.user)!==String(me?.id||'')){alert('Pending changes belong to another account. They are preserved; sign in as their author to review them.');return;}
+      if(deniedSnapshot.error==='job_identity_stale'){
+        status('JOB CARD CHANGED — PENDING CHANGE PRESERVED','warn');
+        return false;
+      }
       if(isMechanicalConflict(deniedSnapshot.error)){
         if(!await recoverMechanicalQueue())return;
       }else{
