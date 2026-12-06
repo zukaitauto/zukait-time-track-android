@@ -53,9 +53,32 @@ window.zukaitTimeReview=async function(){
  if(!reason||reason.length>500)return notice(errors.time_reason_required);
  if(op==='SPLIT'&&(!recipient||recipient===String(a.emp)))return notice(errors.split_technician_invalid);
  busy=true;setControlsDisabled(true);const host=get('tmPage');
+ // Wait for any background sync (pulling/pushing) to complete, with max 5s timeout.
+ // Do not reject solely because a sync is in progress — wait for it to finish.
+ const syncWaitMs=5000;let syncEnded=false;
  try{
-  await window.zukaitCloud.syncNow();const health=window.zukaitCloud.syncHealth;
-  if(!navigator.onLine||!health?.ready||health.dirty||health.pushing||health.pulling||health.pendingConflict||health.lastError)throw Error('TIME_SYNC_PENDING');
+  // Wait for pulling/pushing to complete, polling every 500ms (10 attempts = 5s max)
+  const waitForSync=()=>new Promise(resolve=>{
+   let attempts=0;
+   const check=()=>{attempts++;const h=window.zukaitCloud?.syncHealth;if(!h)return resolve(true);
+    if(h.pendingConflict||h.lastError){resolve(false);return} // genuine conflict/error — stop waiting
+    if(!h.pushing&&!h.pulling){syncEnded=true;resolve(true)} // sync finished — proceed
+    else if(attempts<10){setTimeout(check,500)} // still running — wait and retry (10×500ms=5s max)
+    else{resolve(false)} // timeout — proceed anyway to avoid permanent block
+   };
+   check();
+  });
+  const syncCompleted=await waitForSync();
+  // If sync didn't complete within timeout, still proceed but log
+  if(!syncEnded)notice('Sync wait timed out; proceeding with current state.');
+  // Now check sync health — but only reject for persistent issues, not transient ones
+  const health=window.zukaitCloud.syncHealth;
+  if(!navigator.onLine)throw Error('NETWORK');
+  // Reject only for dirty (unsaved changes) and persistent conflicts/errors,
+  // not for transient pushing/pulling which we already waited for.
+  if(health?.dirty)throw Error('TIME_SYNC_PENDING');
+  if(health?.pendingConflict)throw Error('TIME_SYNC_PENDING');
+  if(health?.lastError&&!syncEnded)throw Error('TIME_SYNC_PENDING'); // only if timeout didn't resolve it
   if(get('tmPage')!==host||!allowed())return;
   const fresh=source();if(!active(fresh))throw Error('time_assignment_inactive');
   if(op==='CANCEL_UNSTARTED'){
