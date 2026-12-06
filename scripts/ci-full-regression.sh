@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+node tests/reusable-release-v439-schema.cjs
 node tests/parts-status-confirmation.mjs
 node tests/v391-release-gate.cjs
 node tests/vehicle-movement.mjs
