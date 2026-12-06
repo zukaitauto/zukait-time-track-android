@@ -1,9 +1,9 @@
 {
-  "versionName": "V438",
-  "versionCode": 401,
+  "versionName": "V439",
+  "versionCode": 402,
   "releaseScope": "standard",
   "approvedForStaff": false,
-  "ownerPublicationRequested": true,
+  "ownerPublicationRequested": false,
   "ownerRequestedImmediateRelease": false,
   "ownerRequestedProceed": true,
   "releaseHeldByOwner": true,
@@ -13,13 +13,13 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Owner-authorized coordinated Job Card identity repair. QA verified; production promotion waits for signed exact-source evidence and a reviewed policy for this backend/schema change. Staged backend candidate remains held by the existing publication gate until its required evidence is complete.",
+  "reason": "V439 emergency identity recovery candidate; held pending authenticated QA, signed acceptance and protected backend verification.",
   "previousPublishedRelease": {
-    "versionName": "V437",
-    "versionCode": 400,
-    "sourceCommit": "fecf8a5937a69ef0eb82616df1a6714b1b40ce55",
-    "releaseTag": "release-V437-architecture-v2",
-    "apkSha256": "96f0811906df45ea5e84d72c2a320c9901a544ce6c7af18cc648e2b671d46f75"
+    "versionName": "V438",
+    "versionCode": 401,
+    "sourceCommit": "c4f7baa7d06bdb469a0a42a69df92a357edefd56",
+    "releaseTag": "release-V438-architecture-v2",
+    "apkSha256": "99a1888469a3a4f7c4706a78087338872edeb902ac9c14b79e677c3b21846d44"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
@@ -27,8 +27,8 @@
   "approvedAt": null,
   "publishNonce": null,
   "releasePreparation": {
-    "status": "V438_QA_VERIFIED_AWAITING_SIGNED_BUILD_AND_BACKEND_POLICY",
-    "change": "Independent internal Job Card identities, reusable display numbers, current-claim resolution and stale/offline request protection",
+    "status": "V439_PENDING_ACCEPTANCE",
+    "change": "Shared write identity and confirmed receipt recovery",
     "manifest": "release-manifest.json"
   },
   "receptionVerificationRun": null,

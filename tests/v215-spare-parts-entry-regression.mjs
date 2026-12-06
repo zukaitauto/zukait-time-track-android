@@ -9,7 +9,7 @@ import { stripTypeScriptTypes } from 'node:module';
 
 const main = fs.readFileSync('app/src/main/assets/v2/features/spare-parts/main_module.js', 'utf8');
 const api = fs.readFileSync('supabase/functions/workshop-api/index.ts', 'utf8');
-const guard = api.slice(api.indexOf('    if (action === "v2_commit_event") {'), api.indexOf('      const { data, error } = await admin.rpc("zukait_v2_commit_event"'));
+const guard = api.slice(api.indexOf('    if (action === "v2_commit_event") {'), api.indexOf('      // V2_EVENT_WRITE_BEGIN'));
 // Execute the actual API authorization and payload rules against UI-generated events.
 const validate = new Function(stripTypeScriptTypes(`async function validate(body,user,admin){const action='v2_commit_event'; const reply=(result,status)=>({...result,status}); ${guard} return {ok:true}; }}`)+';return validate;')();
 const LIST_KEY = 'zukait_v2_spare_parts_lists_v1';

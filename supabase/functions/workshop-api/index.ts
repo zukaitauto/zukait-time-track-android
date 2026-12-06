@@ -1266,7 +1266,10 @@ function jobNumberRequest(codec,request){
  const creates=new Set(['CREATE_JOB','CREATE_EXTERNAL_JOB','CREATE_DIRECT_JOB','CREATE_CHECKLIST_JOB']);
  if(source?.action==='reception'&&creates.has(source.command?.operation))delete source.command.job_card;
  if(source?.action==='mechanical_section'&&source.command?.operation==='CREATE_JOB'&&source.command.command)delete source.command.command.job_card;
+ const jobCreate=source?.action==='v2_commit_event'&&source.event?.type==='JOB_CREATED';
+ if(jobCreate){delete source.event.entityId;if(source.event.payload)delete source.event.payload.jobCard;}
  const translated=codec.toInternal(source);
+ if(jobCreate){translated.event.entityId=request.event.entityId;if(request.event.payload&&Object.hasOwn(request.event.payload,'jobCard'))translated.event.payload.jobCard=request.event.payload.jobCard;}
  if(request?.action==='reception'&&creates.has(request.command?.operation)&&Object.hasOwn(request.command,'job_card')){
   translated.command.job_card=request.command.job_card;
  }
@@ -1278,6 +1281,15 @@ function jobNumberRequest(codec,request){
 }
 
 // Fail closed by default. Only explicit reads may omit a client numbering epoch.
+// These writes target immutable request/checklist IDs, never a displayed Job Card number.
+function jobIdentityIndependent(request){
+ const references=new Set(['job','jobCard','job_card','job_no','jobNo','jobCardNo','job_card_no','jobNumber','job_number','sourceJob','source_job','previousJob','nextJob','expectedSource','expectedTarget','expectedSessions','expectedSession']);
+ function hasReference(value){return !!value&&typeof value==='object'&&Object.entries(value).some(([k,v])=>references.has(k)||hasReference(v));}
+ if(hasReference(request))return false;
+ if(['vehicle_master_customer_role','vehicle_master_direct_job_role'].includes(request?.action))return true;
+ return request?.action==='reception'&&['CREATE','EDIT','MOVE','ACCESS','SAVE_PARTS','LINK_ESTIMATE','RECORD_APPROVAL','REVOKE_APPROVAL','SAVE_ADDITIONAL_REQUEST','LINK_ADDITIONAL_ESTIMATE','APPROVE_ADDITIONAL','CLOSE','SET_CTL','SET_NOT_REPAIRED','RELEASE_CTL','SET_APPROVED'].includes(request.command?.operation);
+}
+
 function jobIdentityRead(request){
  const action=String(request?.action||'load');
  if(['load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
@@ -1344,7 +1356,17 @@ Deno.serve(async (req: Request) => {
       delete body.jobIdentityEpoch;
       if(body.data&&typeof body.data==='object')delete body.data.jobIdentityEpoch;
       if(body.event&&typeof body.event==='object')delete body.event.jobIdentityEpoch;
-      if(!read&&(!Number.isSafeInteger(epoch)||epoch!==Number(identityContext.epoch)))return reply({ok:false,code:'job_identity_stale',message:'Job Card numbers changed. Reload the current job before saving. Saved drafts are preserved.'},409);
+      if(!read&&!jobIdentityIndependent(body)&&(!Number.isSafeInteger(epoch)||epoch!==Number(identityContext.epoch))){
+        // Confirm only an exact, actor-owned receipt. This RPC is read-only: it cannot replay a mutation.
+        if(action==='reception'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(body.command?.request_id||''))||action==='v2_commit_event'&&body.event?.type==='JOB_CREATED'&&body.event?.eventId){
+          const recovered=await databaseAdmin.rpc('zukait_confirm_write_receipt',{p_actor_id:String(user.id),p_action:action,p_request:body});
+          if(!recovered.error&&recovered.data?.confirmed_receipt===true){
+            numberCodec=jobNumberCodec(user._jobNumbers||[],{currentOnly:true});
+            return reply(user.role==='Receptionist'?receptionistProjection(recovered.data):recovered.data);
+          }
+        }
+        return reply({ok:false,code:'job_identity_stale',message:'Job Card numbers changed. Reload the current job before saving. Saved drafts are preserved.'},409);
+      }
       let expected=Number(identityContext.epoch);
       admin=new Proxy(databaseAdmin,{get(target,property){
         if(property==='rpc')return async(name,args={})=>{
@@ -1909,7 +1931,7 @@ Deno.serve(async (req: Request) => {
       const {data,error} = await admin.rpc(procedure,{p_actor_id:String(user.id),p_command:command});
       if (error) {
         const code = String(error.message || "").match(/job_identity_[a-z0-9_]+|job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0];
-        if (code) return reply({ok:false,code}, /forbidden|manager_required/.test(code)?403:/not_found/.test(code)?404:409);
+        if (code) return reply({ok:false,code:code==='job_number_duplicate'?'reception_job_number_exists':code}, /forbidden|manager_required/.test(code)?403:/not_found/.test(code)?404:409);
         console.error("reception_command_failed",error);
         return reply({ok:false,code:"reception_unavailable"},503);
       }
@@ -2412,12 +2434,18 @@ Deno.serve(async (req: Request) => {
       if (eventType==="ID001_PRELIMINARY_LINKED" && !["Manager","Supervisor"].includes(callerRole)) return reply({ok:false,code:"preliminary_link_forbidden"},403);
       if (eventType==="ID001_PRELIMINARY_REVERSED" && callerRole!=="Manager") return reply({ok:false,code:"preliminary_reverse_forbidden"},403);
       if (event.actorId && String(event.actorId) !== String(user.id)) return reply({ok:false,code:"actor_mismatch"},403);
-      const { data, error } = await admin.rpc("zukait_v2_commit_event", {
+      // V2_EVENT_WRITE_BEGIN
+      const jobCreation=eventType==='JOB_CREATED'&&identityContext?.enabled===true;
+      const outcome=jobCreation
+        ? await admin.rpc('zukait_v2_commit_job_identity',{p_actor_id:String(user.id),p_event:event})
+        : await admin.rpc("zukait_v2_commit_event", {
         p_event_id:eventId, p_entity_id:entityId, p_actor_id:String(user.id),
         p_device_id:String(event.deviceId||""), p_event_type:eventType, p_client_time:event.clientTime||null,
         p_revision:event.serverRevision==null?null:Number(event.serverRevision),
         p_payload:event.payload && typeof event.payload==="object" ? event.payload : {}
       });
+      const {error}=outcome;
+      const data=jobCreation?outcome.data?.events:outcome.data;
       if (error) {
         const message=String(error.message||"");
         if (message.includes("insurance_job_requires_approved_reception")) return reply({ok:false,code:"insurance_job_requires_approved_reception"},409);

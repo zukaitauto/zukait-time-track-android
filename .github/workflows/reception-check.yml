@@ -32,6 +32,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -156,6 +158,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Verify owner-approved A4 V308 source and safe release gates
         shell: bash
         env:
@@ -203,6 +207,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Verify exact owner-approved V309 source and required CI
         shell: bash
         env:
@@ -255,6 +261,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Verify pinned V310 source and owner approval
         shell: bash
         env:
@@ -307,6 +315,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Verify pinned V311 source and owner approval
         shell: bash
         env:
@@ -359,6 +369,8 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Verify pinned V312 source and owner approval
         shell: bash
         env:

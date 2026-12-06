@@ -2,11 +2,13 @@
 (function(){
  'use strict';
  if(window.zukaitJobIdentity)return;
- let epoch=null,required=false,stale=false,snapshotEpoch=null;
+ let epoch=null,observedEpoch=null,required=false,stale=false,snapshotEpoch=null;
+ const contextStale=()=>observedEpoch!==null&&observedEpoch!==epoch||stale&&(!snapshotEpoch||snapshotEpoch()!==epoch);
+ const contextReady=()=>epoch!==null&&!contextStale()&&(!snapshotEpoch||snapshotEpoch()===epoch);
  const key='zukait_job_identity_requests_v1',legacy=new Set();
  let journal={};
  try{journal=JSON.parse(localStorage.getItem(key)||'{}');if(!journal||Array.isArray(journal))journal={};}catch(_){}
- const requestId=v=>v?.request_id||v?.requestId||v?.eventId||v?.command?.request_id||v?.command?.requestId||v?.event?.eventId||v?.client_key||v?.clientKey||v?.submissionKey;
+ const requestId=v=>v?.request_id||v?.requestId||v?.action_id||v?.eventId||v?.command?.request_id||v?.command?.requestId||v?.event?.eventId||v?.client_key||v?.clientKey||v?.submissionKey;
  // Existing unbound journals stay available for reconciliation. Never stamp an
  // old journal with today's number interpretation just because it was retried.
  function collect(v,depth=0){
@@ -18,7 +20,7 @@
  const stamp=value=>{
   if(!required)return value;
   if(value&&Object.hasOwn(value,'jobIdentityEpoch'))return value;
-  return {...value,jobIdentityEpoch:epoch??0};
+  return {...value,jobIdentityEpoch:contextReady()?epoch:0};
  };
  function prepare(body){
   if(!required)return body;
@@ -26,7 +28,7 @@
   const id=requestId(body);
   if(bound===undefined&&id&&Object.hasOwn(journal,String(id)))bound=journal[String(id)];
   if(bound===undefined&&id&&legacy.has(String(id)))bound=0;
-  if(bound===undefined)bound=stale||(snapshotEpoch&&snapshotEpoch()!==epoch)?0:epoch??0;
+  if(bound===undefined)bound=contextReady()?epoch:0;
   // Commit the epoch before the network call, so response loss and page reload
   // cannot reinterpret an otherwise identical idempotency key.
   if(id&&!Object.hasOwn(journal,String(id))){
@@ -36,13 +38,27 @@
   return {...body,jobIdentityEpoch:bound};
  }
  function accept(meta,trustedRead=true){
-  if(!meta||meta.protocol!==1||!Number.isSafeInteger(Number(meta.epoch)))return;
+  if(!meta||meta.protocol!==1||!Number.isSafeInteger(meta.epoch)||meta.epoch<0)return;
   required=true;
-  if(epoch===null){if(trustedRead)epoch=Number(meta.epoch);}
-  else if(epoch!==Number(meta.epoch)){
+  const previous=epoch,next=meta.epoch;
+  observedEpoch=Math.max(observedEpoch??next,next);
+  // A rejected write can signal a newer directory, but cannot authorize new targets.
+  if(trustedRead&&(epoch===null||next>=epoch))epoch=next;
+  if(previous!==null&&observedEpoch!==previous){
    stale=true;
    window.dispatchEvent?.(new Event('zukait-job-identity-changed'));
   }
+ }
+ function stampSnapshot(value,meta){
+  if(!required)return value;
+  const valid=meta?.protocol===1&&Number.isSafeInteger(meta.epoch)&&meta.epoch>=0;
+  const bound=valid?meta.epoch:value?.jobIdentityEpoch??0;
+  // Only an actually applied, authenticated server snapshot releases the old page fence.
+  if(valid&&bound===epoch&&observedEpoch===epoch){
+   stale=false;
+   document?.getElementById?.('jobIdentityNotice')?.remove?.();
+  }
+  return {...value,jobIdentityEpoch:bound};
  }
  const fetch=window.fetch?.bind(window);
  if(fetch)window.fetch=async function(input,options={}){
@@ -53,7 +69,7 @@
   try{const data=await response.clone().json();const action=String(body.action||'load'),operation=body.operation||body.command?.operation;const read=['load','revision','accountant_dashboard','job_number_available'].includes(action)||/(dashboard|report|lookup|search|_read|_page|_list|_detail)$/.test(action)||['GET','READ','LIST','MASTER','CAPABILITIES'].includes(operation);accept(data?.job_identity,data?.ok===true&&read);}catch(_){}
   return response;
  };
- window.zukaitJobIdentity={prepare,stamp,accept,setSnapshotEpoch:provider=>{snapshotEpoch=provider},get epoch(){return epoch},get required(){return required},get stale(){return stale}};
+ window.zukaitJobIdentity={prepare,stamp,stampSnapshot,accept,setSnapshotEpoch:provider=>{snapshotEpoch=provider},get epoch(){return epoch},get required(){return required},get stale(){return contextStale()}};
  window.addEventListener?.('zukait-job-identity-changed',()=>{
   if(!document?.body)return;
   let banner=document.getElementById('jobIdentityNotice');
@@ -312,3 +328,4 @@
   window.addEventListener('pageshow',event=>{if(event.persisted){invalidate();location.reload();}});
   window.addEventListener('storage',event=>{if(event.key===null||event.key==='zukait_secure_session_v42'){invalidate();location.reload();}});
 })();
+
