@@ -54,6 +54,7 @@ jobs:
             case "$(jq -er '.candidate.versionName' release-manifest.json)" in
               V435) echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV" ;;
               V438) echo "V438_JOB_IDENTITY_BACKEND=true" >> "$GITHUB_ENV" ;;
+              V439) echo "V439_RECOVERY_BACKEND=true" >> "$GITHUB_ENV" ;;
               *) echo 'Unreviewed backend release' >&2; exit 1 ;;
             esac
           fi
@@ -68,7 +69,7 @@ jobs:
           node --check /tmp/zukait-release-verifier.cjs
 
       - name: Read back the live V435 production function
-        if: env.V435_RECEPTION_BACKEND == 'true' || env.V438_JOB_IDENTITY_BACKEND == 'true'
+        if: env.V435_RECEPTION_BACKEND == 'true' || env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_FUNCTION_READ_TOKEN }}
         shell: bash
@@ -86,7 +87,7 @@ jobs:
           echo "ZUKAIT_PRODUCTION_READBACK=$READBACK" >> "$GITHUB_ENV"
 
       - name: Read V438 production schema and staged identity control
-        if: env.V438_JOB_IDENTITY_BACKEND == 'true'
+        if: env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true'
         env:
           SUPABASE_DB_READ_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_DB_READ_TOKEN }}
         shell: bash
@@ -94,7 +95,9 @@ jobs:
           set -euo pipefail
           test -n "$SUPABASE_DB_READ_TOKEN"
           test -d "$ZUKAIT_PRODUCTION_READBACK"
-          jq -n --rawfile query scripts/reusable-release-v438-schema-readback.sql '{query:$query}' > "$ZUKAIT_PRODUCTION_READBACK/schema-request.json"
+          SCHEMA=scripts/reusable-release-v438-schema-readback.sql
+          if [ "${V439_RECOVERY_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v439-schema-readback.sql; fi
+          jq -n --rawfile query "$SCHEMA" '{query:$query}' > "$ZUKAIT_PRODUCTION_READBACK/schema-request.json"
           curl --fail --silent --show-error --max-time 30 \
             -H "Authorization: Bearer $SUPABASE_DB_READ_TOKEN" \
             -H "Content-Type: application/json" \
