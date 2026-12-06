@@ -34,6 +34,58 @@ const unused=fixture();unused.sessions=[];
 r=transition(unused,manager,command(unused,'REASSIGN',{targetEmployeeId:'EMP2'}),at);assert.equal(r.ok,true);assert.equal(r.data.assign[0].cancelled,true);assert.equal(r.data.assign[1].emp,'EMP2');assert.equal(r.data.assign[1].suggested,240);
 const stale=fixture();req=command(stale,'CANCEL_ASSIGNMENT');stale.sessions.push({id:'S2',assignmentId:'A1',job:'JC1',emp:'EMP1',start:at});assert.equal(transition(stale,manager,req,at).code,'time_sessions_changed');
 req=command(d,'CORRECT_SESSION',{start:at-1800000,end:at});const changed=fixture();changed.assign[0].suggested++;assert.equal(transition(changed,manager,req,at).code,'time_allocation_changed');
+
+// Regression test: CORRECT_SESSION with workStatus CONTINUE
+console.log('Testing CORRECT_SESSION with workStatus CONTINUE...');
+const contReq=command(d,'CORRECT_SESSION',{start:at-1800000,end:null,workStatus:'CONTINUE',reason:'Manager confirmed continue working'});
+const cr=transition(d,manager,contReq,at);
+assert.equal(cr.ok,true,'CORRECT_SESSION with CONTINUE work status succeeds');
+assert.equal(cr.data.sessions[0].start,at-1800000,'Session start equals Manager-entered start time');
+assert.equal(cr.data.sessions[0].end,null,'Session end is null (running)');
+assert.equal(cr.data.sessions[0].id,'S1','Original session ID remains unchanged');
+assert.equal(cr.data.assign[0].id,'A1','Original assignment ID remains unchanged');
+assert.equal(cr.data.sessions.length,1,'Number of sessions remains unchanged');
+assert.equal(cr.data.sessions[0].paused,false,'Session is not paused when CONTINUE');
+assert.equal(cr.data.sessions[0].finished,false,'Session is not finished when CONTINUE');
+assert.equal(cr.audit.command.workStatus,'CONTINUE','Audit records workStatus as CONTINUE');
+
+// Verify idempotency
+assert.equal(transition(cr.data,manager,contReq,at).duplicate,true,'Retry is idempotent');
+
+console.log('CORRECT_SESSION with CONTINUE regression test passed.');
+// Final Continue Working safety checks
+{
+ const f=fixture();
+ f.sessions[0].end=null;
+ const q=command(f,'CORRECT_SESSION',{start:at-1800000,end:null,workStatus:'CONTINUE'});
+ const result=transition(f,manager,q,at);
+ assert.equal(result.ok,true);
+ assert.equal(result.data.sessions[0].id,'S1');
+ assert.equal(result.data.sessions[0].end,null);
+ assert.equal(result.data.sessions.length,1);
+
+ const later=fixture();
+ later.sessions[0].end=at-2400000;
+ later.sessions.push({...later.sessions[0],id:'S2',start:at-1800000,end:at-600000});
+ const lq=command(later,'CORRECT_SESSION',{start:at-300000,end:null,workStatus:'CONTINUE'});
+ assert.equal(transition(later,manager,lq,at).code,'time_later_session');
+
+ const conflict=fixture();
+ conflict.sessions.push({...conflict.sessions[0],id:'S2',assignmentId:'A2',job:'JC2',start:at-7200000,end:null});
+ const cq=command(conflict,'CORRECT_SESSION',{start:at-1800000,end:null,workStatus:'CONTINUE'});
+ assert.equal(transition(conflict,manager,cq,at).ok,false);
+
+ const closed=fixture();
+ closed.assign[0].completed=true;
+ const fq=command(closed,'CORRECT_SESSION',{start:at-1800000,end:null,workStatus:'CONTINUE'});
+ assert.equal(transition(closed,manager,fq,at).code,'time_reopen_required');
+
+ const iq=command(f,'CANCEL_SESSION');
+ assert.equal(transition(f,manager,iq,at).code,'time_session_inactive');
+
+ console.log('Final Continue Working safety checks passed.');
+}
+
 // Exercise the actual server route and stale full-state preservation.
 const api=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8'),block=api.slice(api.indexOf('    if (action === "time_management") {'),api.indexOf('    if (action === "qc_delivery") {'));
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor,endpoint=new AsyncFunction('admin','timeManagementTransition','computeLiveStatus','reply','user','body','action','Deno',(()=>{const stripped=stripTypeScriptTypes('async function fixture(){\n'+api.split('// FINAL_SESSION_STATUS_BEGIN')[1].split('// FINAL_SESSION_STATUS_END')[0]+block+'\n}');return stripped.slice(stripped.indexOf('{')+1,stripped.lastIndexOf('}'));})());
@@ -216,3 +268,56 @@ console.log('V377 Job Card Time Inspection drilldown: Manager/Supervisor, regist
  assert.equal(h.ctx.state.sessions.at(-1).job,'ID001');
 }
 console.log('ID001 Manager Continue: UI, open-ended save, audit, permissions, overlap and JC preservation passed.');
+
+
+// Manager Continue correction: running session and lost confirmation.
+{
+ h=harness();
+ const liveStart=Math.floor(Date.now()/60000)*60000-1800000; h.ctx.state.sessions[0].start=liveStart-60000; h.ctx.state.sessions[0].end=null;
+ await h.ctx.zukaitOpenManagerTimeManagement();
+ h.ctx.zukaitManagerTimeSelect('A1');
+ assert.match(h.ctx.html,/Edit \/ Correct Time/);
+ assert.match(h.ctx.html,/hidden disabled/);
+
+ h.ctx.zukaitManagerTimeAction('CORRECT_SESSION','S1');
+ assert.match(h.ctx.html,/value="CONTINUE"/);
+ h.get('mtWorkStatus').value='CONTINUE';
+ h.ctx.zukaitManagerTimeStatusChanged();
+ assert.equal(h.get('mtEnd').disabled,true);
+ assert.equal(h.get('mtEndLabel').hidden,true);
+
+ h.get('mtStart').value=inputTime(liveStart);
+ h.get('mtReason').value='Correct running start time';
+ h.ctx.zukaitManagerTimeReview();
+ assert.match(h.get('mtReview').innerHTML,/Continue Working/);
+
+ const originalSave=h.ctx.zukaitCloud.timeManagement;
+ let sent;
+ h.ctx.zukaitCloud.timeManagement=async req=>{
+  sent=JSON.stringify(req);
+  await originalSave(req);
+  throw Error('TIMEOUT');
+ };
+
+ await h.ctx.zukaitManagerTimeConfirm();
+ assert.match(h.get('mtNotice').textContent,/timed out/);
+
+ h.ctx.zukaitCloud.timeManagement=async req=>{
+  assert.equal(JSON.stringify(req),sent);
+  return originalSave(req);
+ };
+
+ h.ctx.closeModal();
+ await h.ctx.zukaitOpenManagerTimeManagement();
+ assert.match(h.ctx.html,/Retry same confirmation/);
+ await h.ctx.zukaitManagerTimeConfirm();
+
+ assert.equal(h.ctx.state.sessions.length,1);
+ assert.equal(h.ctx.state.sessions[0].id,'S1');
+ assert.equal(h.ctx.state.sessions[0].start,liveStart);
+ assert.equal(h.ctx.state.sessions[0].end,null);
+ assert.equal(h.ctx.state.additionalActions.length,1);
+ assert.match(h.ctx.html,/Work History/);
+
+ console.log('FINAL: Manager Continue UI and interrupted-save recovery passed.');
+}

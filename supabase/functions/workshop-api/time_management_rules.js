@@ -137,7 +137,7 @@ export function managerTimeTransition(current,actor,request,at=Date.now()){
  if(!/^tm-[a-zA-Z0-9-]{16,100}$/.test(id))return fail('invalid_time_change');
  if(!reason||reason.length>500)return fail('time_reason_required');
  const command={operation:op,assignmentId:String(request.assignmentId||''),sessionId:String(request.sessionId||''),start:request.start??null,end:request.end??null,minutes:request.minutes??null,targetEmployeeId:String(request.targetEmployeeId||''),reason};
- if(request.workStatus!==undefined){if(!['CORRECT_SESSION','ADD_SESSION'].includes(op)||!['PAUSED','FINISHED','CONTINUE'].includes(request.workStatus)||(request.workStatus==='CONTINUE'&&op!=='ADD_SESSION'))return fail('invalid_work_status');command.workStatus=request.workStatus;}
+ if(request.workStatus!==undefined){if(!['CORRECT_SESSION','ADD_SESSION'].includes(op)||!['PAUSED','FINISHED','CONTINUE'].includes(request.workStatus))return fail('invalid_work_status');command.workStatus=request.workStatus;}
  const prior=(current.additionalActions||[]).find(x=>x?.id===id);
  if(prior)return prior.by===actor.id&&sameTimeCommand(prior.command,command)?{ok:true,data:current,audit:prior,duplicate:true}:fail('time_request_reused');
  const a=(current.assign||[]).find(x=>x&&String(x.id)===command.assignmentId);
@@ -156,7 +156,7 @@ export function managerTimeTransition(current,actor,request,at=Date.now()){
  // Paused describes only that interval; later assignment disposition is preserved.
  const historicalPaused=!j.delivered&&!j.archived&&['ADD_SESSION','CORRECT_SESSION'].includes(op)&&command.workStatus==='PAUSED'&&Number.isSafeInteger(command.end)&&command.end<=at&&own.some(x=>!x.cancelled&&x.id!==s?.id&&Number(x.start)>=command.end);
  if(['CORRECT_SESSION','ADD_SESSION','CANCEL_SESSION'].includes(op)){
-  if(op!=='ADD_SESSION'&&(!s||!s.end||s.cancelled))return fail('time_session_inactive');
+  if(op!=='ADD_SESSION'&&(!s||s.cancelled||(!s.end&&!(op==='CORRECT_SESSION'&&command.workStatus==='CONTINUE'))))return fail('time_session_inactive');
   if(command.workStatus){
    if(command.workStatus==='CONTINUE'){
     if(j.delivered||j.archived)return fail('time_job_inactive');
@@ -164,10 +164,11 @@ export function managerTimeTransition(current,actor,request,at=Date.now()){
     const employee=(current.users||[]).find(u=>u&&String(u.id)===String(a.emp)&&u.role==='Employee'&&u.active!==false);
     if(!employee)return fail('time_employee_invalid');
     if(command.end!==null)return fail('invalid_session_time');
+    if(op==='CORRECT_SESSION'&&(current.sessions||[]).some(x=>x&&!x.cancelled&&String(x.emp)===String(a.emp)&&String(x.id)!==String(s.id)&&Number(x.start)>=Number(s.start)))return fail('time_later_session');
     if((current.sessions||[]).some(x=>x&&!x.cancelled&&String(x.emp)===String(a.emp)&&!x.end&&String(x.job).toUpperCase()==='ID001'))return fail('time_id001_conflict');
    }
    const historicalFinish=op==='ADD_SESSION'&&command.workStatus==='FINISHED'&&(j.delivered||j.archived);
-   if(!historicalPaused&&own.some(x=>!x.cancelled&&!x.end))return fail('time_work_running');
+   if(!historicalPaused&&own.some(x=>!x.cancelled&&!x.end&&!(op==='CORRECT_SESSION'&&command.workStatus==='CONTINUE'&&String(x.id)===String(s?.id))))return fail('time_work_running');
    // Historical intervals may be corrected without changing the disposition of later work.
    if(command.workStatus!=='CONTINUE'&&!historicalFinish&&!historicalPaused&&own.some(x=>!x.cancelled&&x.id!==s?.id&&(op==='ADD_SESSION'?Number(x.end)>Number(command.end):(Number(x.end)>Number(s.end)||Number(x.end)>Number(command.end)))))return fail('time_later_session');
    if(command.workStatus==='PAUSED'&&a.completed&&!historicalPaused)return fail('time_reopen_required');
