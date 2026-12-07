@@ -37,6 +37,7 @@ function cloud(before){
     slice(source,'  async function pull(force){','  async function push(')+
     slice(source,'  async function refreshVisibleSharedState(){',"  document.addEventListener('visibilitychange'");
   if(!before)vm.runInContext(slice(source,'  function warnPoll(', '  function ensureServerConnectionUi'),c);
+  if(!before)vm.runInContext(slice(source,'  function identitySnapshotNeedsRefresh(){','  async function pull(force){'),c);
   vm.runInContext(code+';this.probe=probeRevision;this.focus=refreshVisibleSharedState;this.live=pullLiveStatus;',c);
   return {c,meter,tick(ms=1000){clock+=ms},change(){serverRevision++},warnings:()=>warnings};
 }
