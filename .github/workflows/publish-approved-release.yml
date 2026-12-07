@@ -54,7 +54,7 @@ jobs:
             case "$(jq -er '.candidate.versionName' release-manifest.json)" in
               V435) echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV" ;;
               V438) echo "V438_JOB_IDENTITY_BACKEND=true" >> "$GITHUB_ENV" ;;
-              V439) echo "V439_RECOVERY_BACKEND=true" >> "$GITHUB_ENV" ;;
+              V439|V440) echo "V439_RECOVERY_BACKEND=true" >> "$GITHUB_ENV" ;;
               *) echo 'Unreviewed backend release' >&2; exit 1 ;;
             esac
           fi
