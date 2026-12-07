@@ -1,3 +1,4 @@
+import {rowAuthorityPreviewPath,rowAuthorityPreview} from '../supabase/functions/workshop-api/extensions/row_authority_preview.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -33,7 +34,7 @@ const calls=[];
 const actor={user_id:'QA',display_name:'QA',role:'Manager',active:true};
 const admin={from(table){assert.equal(table,'staff_sessions');const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{user_id:'QA',last_seen_at:new Date().toISOString(),staff_credentials:actor,job_numbers:rows}})};return q},async rpc(name,args){calls.push({name,args});return {error:{message:'job_number_duplicate'}}}};
 const source=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8').replace(/^import[^\n]*\n/gm,'');
-vm.runInNewContext(stripTypeScriptTypes(source),{Deno:{env:{get:k=>k==='SUPABASE_PUBLISHABLE_KEY'?'qa-key':''},serve:f=>serve=f},createDatabaseFetch,createClient:()=>admin,crypto:webcrypto,TextEncoder,Response,Date,console});
+vm.runInNewContext(stripTypeScriptTypes(source),{Deno:{env:{get:k=>k==='SUPABASE_PUBLISHABLE_KEY'?'qa-key':''},serve:f=>serve=f},URL,rowAuthorityPreviewPath,rowAuthorityPreview,createDatabaseFetch,createClient:()=>admin,crypto:webcrypto,TextEncoder,Response,Date,console});
 for(const operation of ['CREATE_JOB','CREATE_EXTERNAL_JOB','CREATE_DIRECT_JOB','CREATE_CHECKLIST_JOB']){
  const request={action:'reception',command:{operation,job_card:'12209',request_id:'synthetic-request',reason:'Number claim'}};
  const response=await serve(new Request('https://qa.invalid',{method:'POST',headers:{apikey:'qa-key','x-zukait-session':'qa'},body:JSON.stringify(request)}));
