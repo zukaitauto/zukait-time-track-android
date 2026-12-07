@@ -22,9 +22,9 @@ export async function invoicePriceApplyApi(admin,user,body,{enabled=false,sessio
    if(!inv.data)return bad('invoice_not_found',404);
    if(inv.data.status!=='posted')return bad('invoice_cancelled');
    if(inv.data.revision!==d.invoiceRevision)return bad('invoice_revision_conflict');
-   const current=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
-   if(current.error||!current.data?.data)return bad('workshop_state_unavailable',503);
-   return good({ok:true,review:C.invoicePriceReview(current.data.data,inv.data,user)});
+   const current=await admin.from('workshop_state').select('revision,consumables:data->consumables').eq('id','main').single();
+   if(current.error||!current.data||!Number.isSafeInteger(Number(current.data.revision)))return bad('workshop_state_unavailable',503);
+   return good({ok:true,review:C.invoicePriceReview({consumables:current.data.consumables??{}},inv.data,user)});
   }catch(e){const code=String(e?.message||'');return bad(allowed.has(code)?code.toLowerCase():'invoice_price_review_failed',allowed.has(code)?409:503);}
  }
  if(body?.operation&&body.operation!=='APPLY')return bad('invalid_price_application',400);
