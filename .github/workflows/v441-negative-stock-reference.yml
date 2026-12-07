@@ -1,0 +1,17 @@
+name: V441 negative stock reference
+on:
+  push:
+    branches: ['feature/v441-negative-stock']
+  pull_request:
+    paths: ['supabase/qa/stock-negative/**','tests/v441-negative-stock-reference.mjs','.github/workflows/v441-negative-stock-reference.yml']
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/v441-negative-stock-reference.mjs
