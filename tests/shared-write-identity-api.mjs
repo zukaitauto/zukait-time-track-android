@@ -1,5 +1,4 @@
 import {rowAuthorityPreviewPath,rowAuthorityPreview} from '../supabase/functions/workshop-api/extensions/row_authority_preview.js';
-import {rowAuthorityPreviewPath,rowAuthorityPreview} from '../supabase/functions/workshop-api/extensions/row_authority_preview.js';
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import {stripTypeScriptTypes} from 'node:module';import {webcrypto} from 'node:crypto';
 import {optionalJobAmount} from '../supabase/functions/workshop-api/job_edit_rules.js';
 import {createDatabaseFetch} from '../supabase/functions/workshop-api/database_fetch.js';
@@ -21,7 +20,7 @@ const admin={from(name){assert.equal(name,'staff_sessions');const q={select:()=>
  if(args.p_name==='zukait_vehicle_record_direct_job_role')return {data:{ok:true,customer_role:'CUSTOMER'}};
  throw Error('Unexpected write '+args.p_name);
 }};
-const code=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8').replace(/^import[^\n]*\n/gm,'');vm.runInNewContext(stripTypeScriptTypes(code),{Deno:{env:{get:k=>k==='SUPABASE_PUBLISHABLE_KEY'?'QA':''},serve:f=>serve=f},URL,rowAuthorityPreviewPath,rowAuthorityPreview,URL,rowAuthorityPreviewPath,rowAuthorityPreview,createDatabaseFetch,optionalJobAmount,createClient:()=>admin,crypto:webcrypto,TextEncoder,Response,console});
+const code=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8').replace(/^import[^\n]*\n/gm,'');vm.runInNewContext(stripTypeScriptTypes(code),{Deno:{env:{get:k=>k==='SUPABASE_PUBLISHABLE_KEY'?'QA':''},serve:f=>serve=f},URL,rowAuthorityPreviewPath,rowAuthorityPreview,createDatabaseFetch,optionalJobAmount,createClient:()=>admin,crypto:webcrypto,TextEncoder,Response,console});
 const call=async body=>{const r=await serve(new Request('https://qa.invalid',{method:'POST',headers:{apikey:'QA','x-zukait-session':'QA'},body:JSON.stringify(body)}));return {status:r.status,body:await r.json()};};
 const command={operation:'CREATE_DIRECT_JOB',request_id:'12345678-1234-4234-8234-123456789012',job_card:'12209'};
 assert.equal((await call({action:'reception',jobIdentityEpoch:1,command})).body.code,'job_identity_stale');assert.equal(writes,0);assert.equal(reads,1);
