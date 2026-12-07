@@ -26,72 +26,90 @@
     "apkSha256": "8e6766c9553184771c896f47e4bb41e41b7cbf4920330bc63bb0ade33200e9a9"
   },
   "approval": {
-    "approvedForStaff": false,
-    "ownerPublicationRequested": false,
-    "releaseHeldByOwner": true,
+    "approvedForStaff": true,
+    "ownerPublicationRequested": true,
+    "releaseHeldByOwner": false,
     "releaseScope": "standard",
-    "authorizedBy": null,
-    "approvedAt": null,
-    "publishNonce": null,
+    "authorizedBy": "zukaitauto",
+    "approvedAt": "2026-12-07T07:54:07.996Z",
+    "publishNonce": "V440-f3e22789-16038779151",
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
-    "manualDeferral": null
+    "manualDeferral": {
+      "versionName": "V440",
+      "versionCode": 403,
+      "sourceCommit": "f3e22789f34e27cff133199030c0e30cfa079eb9",
+      "signedAcceptanceRun": 47773667741,
+      "authorizedBy": "zukaitauto",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "reason": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
+      "checks": [
+        "client_https_restart",
+        "physical_android",
+        "physical_safari",
+        "full_data_preservation",
+        "fresh_backup_restored",
+        "pc_site_reconciled",
+        "production_authenticated_acceptance",
+        "production_backend_smoke"
+      ]
+    }
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "PENDING",
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": null,
+      "evidence": "Owner explicitly deferred the remaining manual acceptance checks on 7 December 2026 in the V440 release conversation. These checks were not performed or marked passed. Automated release workflows passed and production API V169 is active; authenticated acceptance, physical device checks and backup restoration remain unverified.",
       "verifiedBy": null,
       "verifiedAt": null
     }
