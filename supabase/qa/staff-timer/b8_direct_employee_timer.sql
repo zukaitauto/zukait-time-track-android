@@ -51,13 +51,14 @@ BEGIN
  SELECT record_position INTO STRICT receipt_revision FROM qa_b1.audit_records WHERE request_id=rid;
  SELECT record INTO assignment FROM qa_b1.assignment_records WHERE id=aid AND record->>'emp'=actor.user_id;
  SELECT record INTO period FROM qa_b1.session_records WHERE id=sid AND record->>'emp'=actor.user_id;
+ SELECT record_position INTO receipt_revision FROM qa_b1.audit_records WHERE record->>'emp'=actor.user_id ORDER BY record_position DESC LIMIT 1;
  SELECT record INTO latest FROM qa_b1.session_records
   WHERE record->>'emp'=actor.user_id AND record->>'cancelled' IS DISTINCT FROM 'true'
-    AND record->>'end' IS NULL ORDER BY (record->>'start')::bigint DESC NULLS LAST,id DESC LIMIT 1;
- IF latest IS NULL AND receipt->>'status'='Paused' THEN latest:=period; END IF;
+  ORDER BY (record->>'end' IS NULL) DESC,(record->>'start')::bigint DESC NULLS LAST,id DESC LIMIT 1;
+ IF latest->>'end' IS NOT NULL AND latest->>'paused' IS DISTINCT FROM 'true' THEN latest:=NULL; END IF;
  live:=jsonb_build_object('employee_id',actor.user_id,'employee_name',actor.display_name,
    'department',actor.department,'status',CASE WHEN latest IS NULL THEN 'Available'
-    WHEN latest->>'job'='ID001' THEN 'ID001' WHEN latest->>'end' IS NULL THEN 'Working' ELSE 'Paused' END,
+    WHEN latest->>'end' IS NOT NULL THEN 'Paused' WHEN latest->>'job'='ID001' THEN 'ID001' ELSE 'Working' END,
    'job_no',coalesce(latest->>'job',''),'assignment_id',coalesce(latest->>'assignmentId',''),
    'session_id',coalesce(latest->>'id',''),'session_start',latest->'start','state_revision',receipt_revision);
  RETURN jsonb_build_object('ok',true,'audit',receipt||jsonb_build_object('id',action_id),
