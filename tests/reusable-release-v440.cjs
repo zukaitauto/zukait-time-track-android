@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {verifyPublisherSource}=require('../scripts/reusable-release-v440-backend.cjs');
+const candidate={versionName:'V440',versionCode:403,sourceCommit:'ca3817d7c892731895c09f93b8ef44203e0dfb0d'};
+assert.equal(verifyPublisherSource(candidate),true);
+assert.throws(()=>verifyPublisherSource({...candidate,versionName:'V439'}));
+assert.throws(()=>verifyPublisherSource({...candidate,sourceCommit:'1a520befba1baa9d205794a5255cdb59728bc11d'}));
+const fake=(args)=>Buffer.from(args[0]==='diff'&&args[4]==='supabase'?'unexpected.sql\n':'');
+assert.throws(()=>verifyPublisherSource(candidate,fake));
+console.log('V440 exact source and backend change inventory checks passed');

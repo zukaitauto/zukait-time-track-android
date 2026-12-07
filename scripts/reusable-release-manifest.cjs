@@ -36,7 +36,7 @@ function validateManifest(m){
  // This initial policy is deliberately limited to client-only releases.
  assert.equal(a.phase2ActivationApproved,false);
  if(a.productionBackendChanges===true){
-  require(c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
+  require(c.versionName==='V440'?'./reusable-release-v440-backend.cjs':c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
   assert.equal(a.backendDeploymentRequired,true);
  }else{
   assert.equal(a.productionBackendChanges,false);

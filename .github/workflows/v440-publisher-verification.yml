@@ -1,0 +1,22 @@
+name: V440 publisher verification
+on:
+  pull_request:
+    paths:
+      - 'scripts/reusable-release-*.cjs'
+      - '.github/workflows/publish-approved-release.yml'
+      - 'tests/reusable-release-v440.cjs'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/reusable-release-v439-schema.cjs
+      - run: node tests/reusable-release-v440.cjs
+      - run: for f in scripts/reusable-release-*.cjs; do node --check "$f"; done

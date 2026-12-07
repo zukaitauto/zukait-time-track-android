@@ -30,12 +30,14 @@ function cloud(before){
   c.Math=Object.create(Math);c.Math.random=()=>0;
   c.Date.parse=Date.parse;
   vm.createContext(c);
-  if(!before)vm.runInContext(slice(source,'  const syncRecovery=new Map();','  async function api(payload){'),c);
-  const code=slice(source,'  async function api(payload){','  async function employeeTimeAction')+
+  const apiBoundary=before?'  async function api(payload){':'  async function api(payload,deadlineMs){';
+  if(!before)vm.runInContext(slice(source,'  const syncRecovery=new Map();',apiBoundary),c);
+  const code=slice(source,apiBoundary,'  async function employeeTimeAction')+
     slice(source,'  async function pullLiveStatus(','  function payloadState')+
     slice(source,'  async function pull(force){','  async function push(')+
     slice(source,'  async function refreshVisibleSharedState(){',"  document.addEventListener('visibilitychange'");
   if(!before)vm.runInContext(slice(source,'  function warnPoll(', '  function ensureServerConnectionUi'),c);
+  if(!before)vm.runInContext(slice(source,'  function identitySnapshotNeedsRefresh(){','  async function pull(force){'),c);
   vm.runInContext(code+';this.probe=probeRevision;this.focus=refreshVisibleSharedState;this.live=pullLiveStatus;',c);
   return {c,meter,tick(ms=1000){clock+=ms},change(){serverRevision++},warnings:()=>warnings};
 }
