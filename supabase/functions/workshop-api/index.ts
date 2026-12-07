@@ -1996,15 +1996,33 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "time_management") {
+      // Keep the deployed transition and normalization rules. Narrow only the transport.
+      const reducedTime = Deno.env.get("ZUKAIT_TIME_MANAGEMENT_SELECTIVE_SAVE_ENABLED") === "true" &&
+        ["ADD","REDUCE","SPLIT","CANCEL_UNSTARTED"].includes(body.operation);
+      const timeKeys = ["jobs","assign","sessions","users","workshopHolidays","additionalActions","suggestedEdits","cancelledAssignments"];
       for (let attempt=0;attempt<8;attempt++) {
-        const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
+        const {data:raw,error:readError}=await admin.from("workshop_state").select(reducedTime
+          ? "revision,jobs:data->jobs,assign:data->assign,sessions:data->sessions,users:data->users,workshopHolidays:data->workshopHolidays,additionalActions:data->additionalActions,suggestedEdits:data->suggestedEdits,cancelledAssignments:data->cancelledAssignments"
+          : "revision,data").eq("id","main").single();
         if(readError)throw readError;
+        const current:any = reducedTime && raw ? {revision:raw.revision,data:Object.fromEntries(
+          timeKeys.map(k=>[k,(raw as any)[k]]))} : raw;
+        if(reducedTime && (!current || !["jobs","assign","sessions","users"].every(k=>Array.isArray(current.data[k])) ||
+          !timeKeys.slice(4).every(k=>current.data[k]==null||Array.isArray(current.data[k]))))
+          return reply({ok:false,code:"time_selective_read_unsupported"},409);
         const result=timeManagementTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},result.code==="time_permission_denied"?403:409);
         if(result.duplicate)return reply({ok:true,audit:result.audit,duplicate:true,server_revision:current.revision});
         result.data=normalizeCompletedSessionStatuses(result.data);
         const next=Number(current.revision||0)+1;
-        const {data:committed,error:commitError}=await admin.rpc(
+        const sections = reducedTime ? sharedWorkshopSections(current.data,result.data) : null;
+        if(reducedTime && (!sections || sections.p_removed.length || Object.keys(sections.p_sections).some(k=>
+          !["assign","sessions","additionalActions","suggestedEdits","cancelledAssignments"].includes(k))))
+          return reply({ok:false,code:"time_selective_write_unsupported"},409);
+        const {data:committed,error:commitError}=reducedTime
+          ? await admin.rpc("zukait_commit_workshop_state_sections",{
+              p_expected_revision:Number(current.revision||0),...sections,p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)})
+          : await admin.rpc(
           Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
           Deno.env.get("ZUKAIT_COMPACT_TIME_MANAGEMENT_ENABLED") !== "false"
             ? "zukait_commit_workshop_time_management" : "zukait_commit_workshop_state_v2",{p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)});
