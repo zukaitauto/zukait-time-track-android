@@ -474,11 +474,20 @@ const statusSaves=new Set();
 async function transitionItem(listNo,itemId,to,reason='',transitionCtx={}){
  const key=String(itemId);if(statusSaves.has(key))return {ok:false,reason:'STATUS_SAVE_IN_PROGRESS'};
  statusSaves.add(key);
- const before=read().find(l=>l.listNo===listNo)?.items?.find(i=>i.id===itemId);
+ const beforeList=read().find(l=>l.listNo===listNo),before=beforeList?.items?.find(i=>i.id===itemId);
  try{
   await hydrateAuthoritativeLists({requireFresh:true,partId:itemId});
+  // The report can observe a newer directory while the workshop snapshot is still old.
+  // Refresh only a clean workshop snapshot; never relabel pending writes.
+  const identity=window.zukaitJobIdentity,cloud=window.zukaitCloud;
+  if(role()==='Purchaser'&&identity?.required&&identity.prepare({action:'v2_commit_event'}).jobIdentityEpoch!==identity.epoch){
+   if(cloud?.dirty||cloud?.syncHealth?.pendingConflict||!cloud?.pull||!await cloud.pull(true))return {ok:false,reason:'Job identity needs refresh. Pending changes are preserved.',detail:'job_identity_stale'};
+   await hydrateAuthoritativeLists({requireFresh:true,partId:itemId});
+   if(identity.stale||identity.prepare({action:'v2_commit_event'}).jobIdentityEpoch!==identity.epoch)return {ok:false,reason:'Job identity changed during refresh. Review and retry.',detail:'job_identity_stale'};
+  }
   const latest=read().find(l=>l.listNo===listNo)?.items?.find(i=>i.id===itemId);
   if(before&&latest&&(before.status!==latest.status||Number(before.receivedQty||0)!==Number(latest.receivedQty||0)||Number(before.qty||0)!==Number(latest.qty||0)))return {ok:false,reason:'This part was changed on another device. Latest Parts data has been refreshed. Review and retry.',detail:'stale_spare_part_status'};
+  if(role()==='Purchaser'&&beforeList&&String(beforeList.jobCard)!==String(read().find(l=>l.listNo===listNo)?.jobCard))return {ok:false,reason:'Job Card number changed. Review the refreshed Parts List and retry.',detail:'job_identity_stale'};
   return await saveStatusTransition(listNo,itemId,to,reason,transitionCtx);
  }
  catch(e){const detail=String(e?.code||e?.message||e);return {ok:false,reason:'Status not saved: '+detail,detail}}

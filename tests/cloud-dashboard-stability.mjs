@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const src=fs.readFileSync('app/src/main/assets/cloud_sync.js','utf8');
 const helperBegin=src.indexOf('  function roleStructuralSnapshot');
-const begin=src.indexOf('  async function pull(force){');
+const begin=src.indexOf('  function identitySnapshotNeedsRefresh(){');
 const end=src.indexOf('  async function probeRevision(){',begin);
 assert.ok(begin>=0&&end>begin);
 const helperEnd=src.indexOf('  function status(',helperBegin);

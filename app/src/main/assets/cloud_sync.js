@@ -12,7 +12,7 @@
   function permissionBlocked(snapshot){
     if(!deniedSnapshot)return false;
     // A different account must never silently submit another user's queue.
-    return String(deniedSnapshot.user)!==String(me?.id||'') || isMechanicalConflict(deniedSnapshot.error) || JSON.stringify(deniedSnapshot.data)===JSON.stringify(snapshot);
+    return String(deniedSnapshot.user)!==String(me?.id||'') || deniedSnapshot.error==='job_identity_stale' || isMechanicalConflict(deniedSnapshot.error) || JSON.stringify(deniedSnapshot.data)===JSON.stringify(snapshot);
   }
 
   let sessionEpoch=0;
@@ -528,6 +528,34 @@
     persistLocal();
   }
 
+  // Recovery planning only: an old full-state save must never be relabelled.
+  // Only exact, already-present leave records can be recognized without a
+  // Job Card directory. A plan is not a receipt and must not clear a queue.
+  function classifyPendingIdentityRecovery(base,pending,remote){
+    if(!base||!pending||!remote||![base,pending,remote].every(x=>typeof x==='object'&&!Array.isArray(x)))return {kind:'review'};
+    if(!Number.isSafeInteger(base.jobIdentityEpoch)||base.jobIdentityEpoch<1||pending.jobIdentityEpoch!==base.jobIdentityEpoch||!Number.isSafeInteger(remote.jobIdentityEpoch)||remote.jobIdentityEpoch<base.jobIdentityEpoch)return {kind:'review'};
+    const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const fields=new Set([...Object.keys(base),...Object.keys(pending)]);
+    const changed=[...fields].filter(k=>!equal(base[k],pending[k]));
+    if(!changed.length||changed.some(k=>!['leaves','leaveAudit'].includes(k)))return {kind:'review'};
+    for(const k of changed){
+      const b=base[k],p=pending[k],r=remote[k];
+      if(![b,p,r].every(Array.isArray))return {kind:'review'};
+      const index=rows=>{
+        const m=new Map();
+        for(const row of rows){if(!row||typeof row.id!=='string'||!row.id||m.has(row.id))return null;m.set(row.id,row);}
+        return m;
+      };
+      const bm=index(b),pm=index(p),rm=index(r);
+      if(!bm||!pm||!rm)return {kind:'review'};
+      // No edits/deletions: only append-only rows with exact server matches.
+      for(const [id,row] of bm)if(!pm.has(id)||!equal(row,pm.get(id)))return {kind:'review'};
+      for(const [id,row] of pm)if(!bm.has(id)&&(!rm.has(id)||!equal(row,rm.get(id))))return {kind:'review'};
+      if(pm.size<=bm.size)return {kind:'review'};
+    }
+    return {kind:'already_present',fields:changed};
+  }
+
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
   function clone(x){return JSON.parse(JSON.stringify(x))}
 
@@ -712,6 +740,11 @@
     return reconcileEmployeeOpenSessions(merged,emp);
   }
 
+  function identitySnapshotNeedsRefresh(){
+    const identity=window.zukaitJobIdentity;
+    return !!(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch));
+  }
+
   async function pull(force){
     const epoch=sessionEpoch;
     if(pullInFlight)return false;
@@ -733,12 +766,17 @@
       // The probe has just authenticated and confirmed this exact revision.
       // Reapply the immutable in-memory baseline for periodic cache repair;
       // no duplicate load request is needed. Cold/changed revisions still load.
-      if(pullBaseline&&confirmedRevision===pullRevision&&lastProbedRevision===pullRevision&&Date.now()-lastRevisionProbeAt<700){
+      const identityRefresh=identitySnapshotNeedsRefresh();
+      if(!identityRefresh&&pullBaseline&&confirmedRevision===pullRevision&&lastProbedRevision===pullRevision&&Date.now()-lastRevisionProbeAt<700){
         r={ok:true,revision:pullRevision,not_modified:true,user:me};
       }else{
-        r=await api(pullBaseline?{action:'load',known_revision:pullRevision}:{action:'load'});
+        r=await api(pullBaseline&&!identityRefresh?{action:'load',known_revision:pullRevision}:{action:'load'});
+        // A new directory may be observed by a conditional load even when the workshop revision is unchanged.
+        // Never attach that new directory epoch to an older cached snapshot.
+        if(r.ok&&r.not_modified===true&&identitySnapshotNeedsRefresh())r=await api({action:'load'});
       }
     }finally{if(!stale(epoch))pullInFlight=false}
+    if(stale(epoch))return false;
     if(!r.ok){
       if(r.code==='invalid_session')status('LOGIN REQUIRED','bad');
       else status('SYNC ERROR','bad');
@@ -754,7 +792,7 @@
       if(!pullBaseline||remoteRev!==pullRevision)throw new Error('INVALID_NOT_MODIFIED');
       r.data=pullBaseline;
     }
-    if(force||remoteRev!==cloudRevision){
+    if(force||remoteRev!==cloudRevision||identitySnapshotNeedsRefresh()){
       // A forced refresh may return the same snapshot (for example on focus).
       // Render helpers may adjust the local cache without creating a new server
       // revision. Compare with the last server snapshot, not that mutable cache.
@@ -800,7 +838,7 @@
       setServerConnection('connected');
       const remoteRevision=Number(r.revision||0);
       lastProbedRevision=remoteRevision;
-      if(lastSyncedState&&remoteRevision===cloudRevision&&(cloudDirty||Date.now()-lastSuccessfulSyncAt<30000))return false;
+      if(!identitySnapshotNeedsRefresh()&&lastSyncedState&&remoteRevision===cloudRevision&&(cloudDirty||Date.now()-lastSuccessfulSyncAt<30000))return false;
 
       // Never pull over a local click. Commit it first; the server will rebase
       // it transactionally if another device already advanced the revision.
@@ -828,11 +866,14 @@
   }
 
   async function push(retry=0){
-    if(globalThis.window?.zukaitJobIdentity?.required&&(window.zukaitJobIdentity.stale||state?.jobIdentityEpoch!==window.zukaitJobIdentity.epoch)){
-      const e=Error('Job Card numbers changed. Saved changes need review before synchronization.');e.code='job_identity_stale';throw e;
-    }
     const epoch=sessionEpoch;
     if(cloudPushing||managerEditInFlight||!cloudDirty)return false;
+    if(globalThis.window?.zukaitJobIdentity?.required&&(window.zukaitJobIdentity.stale||state?.jobIdentityEpoch!==window.zukaitJobIdentity.epoch)){
+      // Old number-based changes cannot be rebound automatically. Preserve the
+      // original queue and stop this attempt without an unhandled rejection.
+      status('JOB CARD CHANGED — PENDING CHANGE PRESERVED','warn');
+      return false;
+    }
     if(api.retryAfter?.('save')>0)return false;
     if(permissionBlocked(payloadState())){
       const mechanicalBlocked=isMechanicalConflict(deniedSnapshot?.error);
@@ -905,6 +946,11 @@
         return true;
       }
 
+      if(r.code==='job_identity_stale'){
+        // A definitive identity rejection is not a transient network failure.
+        // Never replay an old snapshot with a new identity epoch.
+        const e=new Error('job_identity_stale');e.code='job_identity_stale';e.httpStatus=r._status||409;throw e;
+      }
       if(r.code==='conflict'&&r.data){
         const remote=clone(r.data||{});
         const base=lastSyncedState?clone(lastSyncedState):clone(remote);
@@ -1008,8 +1054,11 @@
       lastSyncError=String(e?.code||e?.message||'SAVE_FAILED');consecutiveSyncErrors++;
       const assignmentConflict=e?.code==='id001_already_assigned'&&e?.httpStatus===409;
       const mechanicalConflict=['mechanical_authority_conflict','mechanical_live_authority_conflict','mechanical_delivery_authority_conflict'].includes(e?.code);
-      const permissionDenied=e?.httpStatus===403,blocked=permissionDenied||assignmentConflict;
-      if(mechanicalConflict){
+      const identityBlocked=e?.code==='job_identity_stale';
+      const permissionDenied=e?.httpStatus===403,blocked=permissionDenied||assignmentConflict||identityBlocked;
+      if(identityBlocked){
+        setServerConnection('connected','Job Card identity changed. Pending changes are preserved for review.');
+      }else if(mechanicalConflict){
         setServerConnection('connected','Server reachable. A Mechanical handover changed this work. Pending changes are preserved; use Sync to review.');
       }else if(assignmentConflict){
         setServerConnection('connected','Server reachable. ID001 is already assigned; pending changes are preserved for review.');
@@ -1030,7 +1079,7 @@
         try{localStorage.setItem(DENIED_KEY,JSON.stringify(deniedSnapshot))}catch(_){}
       }
       try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:pendingSnapshot,error:lastSyncError}))}catch(_){}
-      status(mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED',navigator.onLine?'bad':'warn');
+      status(identityBlocked?'JOB CARD CHANGED — PENDING CHANGE PRESERVED':mechanicalConflict?'WORK CHANGED — SYNC REVIEW REQUIRED':assignmentConflict?'ID001 ALREADY ASSIGNED — CHANGE PRESERVED':permissionDenied?'PERMISSION DENIED — CHANGE PRESERVED':navigator.onLine?'SYNC ERROR — RETRYING':'OFFLINE — CHANGE QUEUED',navigator.onLine?'bad':'warn');
       if(!blocked&&navigator.onLine&&sessionToken())setTimeout(()=>{if(cloudDirty&&!cloudPushing)push(0)},Math.max(api.retryAfter?.('save')||0,Math.min(15000,1000*Math.pow(2,Math.min(consecutiveSyncErrors,4)))));
       return false;
     }finally{
@@ -1087,15 +1136,24 @@
   };
 
   // Reports read a server snapshot independently of queued edits and polling.
-  let readLatestInFlight=null,confirmedReadState=null,confirmedReadRevision=-1;
+  let readLatestInFlight=null,confirmedReadState=null,confirmedReadRevision=-1,confirmedReadIdentityEpoch=null;
   async function readLatest(){
     if(!navigator.onLine)throw new Error('OFFLINE');
     if(readLatestInFlight)return readLatestInFlight;
     const epoch=sessionEpoch;
     const request=(async()=>{
       // Reuse only a server-confirmed read baseline from this session.
-      const baseline=confirmedReadState&&confirmedReadRevision>=0?{revision:confirmedReadRevision,data:confirmedReadState}:null;
-      const r=await api(baseline?{action:'load',known_revision:baseline.revision}:{action:'load'});
+      const identity=globalThis.window?.zukaitJobIdentity;
+      const baseline=confirmedReadState&&confirmedReadRevision>=0&&(!identity?.required||(!identity.stale&&confirmedReadIdentityEpoch===identity.epoch))?{revision:confirmedReadRevision,data:confirmedReadState,identityEpoch:confirmedReadIdentityEpoch}:null;
+      let r=await api(baseline?{action:'load',known_revision:baseline.revision}:{action:'load'});
+      if(stale(epoch))throw Error('STALE_SESSION');
+      // A report read must not reuse an old number directory, even while a
+      // local save is blocked. Fetch read-only data without touching the queue.
+      if(r.ok&&r.not_modified===true&&identity?.required&&(!baseline||r.job_identity?.epoch!==baseline.identityEpoch||identity.epoch!==baseline.identityEpoch)){
+        r=await api({action:'load'});
+        if(stale(epoch))throw Error('STALE_SESSION');
+        if(r.not_modified===true)throw Error('INVALID_NOT_MODIFIED');
+      }
       if(!r.ok)throw new Error(r.code||'LOAD_FAILED');
       if(stale(epoch))throw Error('STALE_SESSION');
       if(r.not_modified===true){
@@ -1104,7 +1162,8 @@
       }
       if(!r.data||typeof r.data!=='object')throw new Error('INVALID_SERVER_RECORDS');
       const revision=Number(r.revision||0);
-      if(revision>=confirmedReadRevision){confirmedReadState=clone(r.data);confirmedReadRevision=revision;}
+      if(identity?.required&&(r.job_identity?.protocol!==1||r.job_identity.epoch!==identity.epoch))throw Error('STALE_READ_IDENTITY');
+      if(revision>=confirmedReadRevision){confirmedReadState=clone(r.data);confirmedReadRevision=revision;confirmedReadIdentityEpoch=r.job_identity?.epoch??null;}
       // Neither state nor the dirty flag/conflict merge baseline is changed.
       return {revision:confirmedReadRevision,data:clone(confirmedReadState)};
     })();
@@ -1333,9 +1392,33 @@
     return r;
   }
 
+  // Explicit review reads never mutate a pending save or rebind its epoch.
+  // Keep the result advisory until an actor-owned receipt can prove completion.
+  async function inspectPendingIdentityRecovery(){
+    const epoch=sessionEpoch,author=String(me?.id||''),role=me?.role,token=sessionToken();
+    if(!cloudDirty||!author||!token||!navigator.onLine||cloudPushing||pullInFlight||!lastSyncedState)return {kind:'review'};
+    let pending;
+    try{pending=JSON.parse(localStorage.getItem(PENDING_KEY)||'null')}catch(_){return {kind:'review'}}
+    if(!pending||String(pending.user)!==author||!pending.data)return {kind:'review'};
+    const base=clone(lastSyncedState),local=payloadState(),generation=dirtyGeneration,revision=cloudRevision;
+    if(!same(local,pending.data))return {kind:'review'};
+    const latest=await api({action:'load'});
+    if(stale(epoch)||sessionToken()!==token||String(me?.id||'')!==author||me?.role!==role||dirtyGeneration!==generation||cloudRevision!==revision||!cloudDirty||!same(local,payloadState()))return {kind:'review'};
+    const identity=globalThis.window?.zukaitJobIdentity;
+    if(!latest?.ok||latest.not_modified||latest.user?.id!==me.id||latest.user?.role!==role||!latest.data||latest.job_identity?.protocol!==1||!Number.isSafeInteger(latest.job_identity.epoch)||latest.job_identity.epoch!==identity?.epoch||!Number.isSafeInteger(latest.revision)||latest.revision<revision)return {kind:'review'};
+    return classifyPendingIdentityRecovery(base,local,{...latest.data,jobIdentityEpoch:latest.job_identity.epoch});
+  }
+
   async function syncNow(){
     if(cloudDirty&&permissionBlocked(payloadState())){
       if(String(deniedSnapshot.user)!==String(me?.id||'')){alert('Pending changes belong to another account. They are preserved; sign in as their author to review them.');return;}
+      if(deniedSnapshot.error==='job_identity_stale'){
+        // Review once on explicit Sync; no background load loop or unsafe replay.
+        let result={kind:'review'};
+        try{if(typeof inspectPendingIdentityRecovery==='function')result=await inspectPendingIdentityRecovery()}catch(_){}
+        status(result.kind==='already_present'?'MATCHING SERVER RECORDS FOUND — REVIEW REQUIRED':'JOB CARD CHANGED — PENDING CHANGE PRESERVED','warn');
+        return false;
+      }
       if(isMechanicalConflict(deniedSnapshot.error)){
         if(!await recoverMechanicalQueue())return;
       }else{
@@ -1466,7 +1549,7 @@
     cloudRevision=0;dirtyGeneration=0;initialDone=false;lastSyncedState=null;deniedSnapshot=null;
     lastSuccessfulSyncAt=0;lastRevisionProbeAt=0;lastProbedRevision=-1;lastSyncError='';consecutiveSyncErrors=0;
     liveStatusRows=[];liveStatusRevision=0;liveStatusLastFetchedAt=0;liveStatusServerTime=0;
-    readLatestInFlight=null;monthlyReadInFlight=null;confirmedReadState=null;confirmedReadRevision=-1;syncRecovery.clear();
+    readLatestInFlight=null;monthlyReadInFlight=null;confirmedReadState=null;confirmedReadRevision=-1;confirmedReadIdentityEpoch=null;syncRecovery.clear();
     for(const key of [REV_KEY,DIRTY_KEY,PENDING_KEY,DENIED_KEY,KEY])localStorage.removeItem(key);
     state={};users=[];ensureShape();window.zukaitDataIndex?.invalidate?.();publishLiveStatus(false);
   }

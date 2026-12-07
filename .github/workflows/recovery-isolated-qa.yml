@@ -1,0 +1,51 @@
+name: Recovery isolated QA preparation
+on:
+  push:
+    branches: [hotfix/purchaser-identity-refresh-20261206]
+    paths:
+      - '.github/workflows/recovery-isolated-qa.yml'
+      - 'app/src/main/assets/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/hotfix/purchaser-identity-refresh-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_REF: omqgkqknbdcnotabffek
+      QA_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated browser assets using existing acceptance helper
+        run: |
+          python3 - <<'PY'
+          import importlib.util, os, pathlib
+          spec=importlib.util.spec_from_file_location('acceptance','scripts/prepare-insurance-acceptance.py')
+          module=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'recovery-qa'
+          assert os.environ['QA_REF']=='omqgkqknbdcnotabffek'
+          result=module.prepare(pathlib.Path.cwd(),root,os.environ['QA_REF'],os.environ['QA_KEY'],os.environ['GITHUB_SHA'])
+          assert result['source_sha']==os.environ['GITHUB_SHA']
+          assert result['application_id']=='com.zukait.timetrack.acceptance'
+          assert result['updater_disabled']
+          for p in (root/'web').rglob('*'):
+              if p.is_file() and p.suffix in ('.js','.html','.json','.css'):
+                  assert 'pjknotnjkufadqavcmii.supabase.co' not in p.read_text(),str(p)
+          print('PASS isolated source preparation; authenticated acceptance NOT_RUN')
+          PY
+      - name: QA endpoint denies invalid sessions
+        run: |
+          set -euo pipefail
+          test "$QA_REF" = omqgkqknbdcnotabffek
+          code="$(curl -sS --connect-timeout 10 --max-time 25 -o /dev/null -w '%{http_code}' -H "apikey: $QA_KEY" -H 'Content-Type: application/json' -H 'x-zukait-session: QA_INVALID_RECOVERY_SESSION' --data '{"action":"load"}' "https://$QA_REF.supabase.co/functions/v1/workshop-api")"
+          test "$code" = 401
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RECOVERY_QA_WEB
+          path: |
+            ${{ runner.temp }}/recovery-qa/web/
+            ${{ runner.temp }}/recovery-qa/acceptance-manifest.json
+          retention-days: 7
