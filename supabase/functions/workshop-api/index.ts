@@ -2162,7 +2162,11 @@ Deno.serve(async (req: Request) => {
         if(!result.ok)return reply({ok:false,code:result.code},400);
         if(result.duplicate)return reply({ok:true,entry:result.entry,server_revision:current.revision});
         const next=Number(current.revision||0)+1;
-        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_v2",{p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)});
+        const selectiveSublet=Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")==="https://omqgkqknbdcnotabffek.supabase.co" && Deno.env.get("ZUKAIT_QA_SUBLET_SELECTIVE_SAVE_ENABLED")==="true";
+        const sections=selectiveSublet?sharedWorkshopSections(current.data,result.data):null;
+        if(selectiveSublet&&(!sections||sections.p_removed.length||Object.keys(sections.p_sections).some(k=>!["sublets","subletAudit"].includes(k))))return reply({ok:false,code:"sublet_selective_unsupported"},503);
+        const args={p_expected_revision:Number(current.revision||0),p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)};
+        const {data:committed,error:commitError}=sections?await admin.rpc("zukait_commit_workshop_state_sections",{...args,...sections}):await admin.rpc("zukait_commit_workshop_state_v2",{...args,p_data:result.data});
         if(commitError)throw commitError;
         if(committed?.ok)return reply({ok:true,entry:result.entry,server_revision:committed.revision||next});
         if(committed?.code!=="conflict")return reply({ok:false,code:"sublet_unavailable"},503);
