@@ -33,6 +33,7 @@ export function timeManagementTransition(current,actor,request,at=Date.now()){
  const fail=code=>({ok:false,code});
  if(!actor||!['Manager','Supervisor'].includes(actor.role))return fail('time_permission_denied');
  request=request||{};
+ if(request.operation==='ALLOCATE_NEW')return allocateNewAssignment(current,actor,request,at);
  if(request.operation==='CANCEL_UNSTARTED')return cancelUnstartedAssignment(current,actor,request,at);
  // Preserve the deployed correction contract used by older clients.
  if(request.operation==='CORRECT_SESSION'&&request.expectedSessions===undefined&&'startAt' in request){
@@ -261,5 +262,28 @@ function cancelUnstartedAssignment(current,actor,request,at){
  data.cancelledAssignments=data.cancelledAssignments||[];data.cancelledAssignments.push({id,assignmentId:a.id,job:a.job,from:a.emp,by:actor.id,at,reason});
  const audit={id,type:'Cancel Allotted Work',command,managerTime:true,assignmentId:a.id,job:a.job,emp:a.emp,minutes:0,reason,by:actor.id,at,source:'Time Management',before:a,after:JSON.parse(JSON.stringify(row))};
  data.additionalActions=data.additionalActions||[];data.additionalActions.push(audit);
+ return {ok:true,data,audit,duplicate:false};
+}
+
+ // New allocations only. Existing and completed allocations retain their legacy workflow.
+function allocateNewAssignment(current,actor,request,at){
+ const fail=code=>({ok:false,code});
+ if(actor.role!=='Supervisor')return fail('time_permission_denied');
+ const id=String(request.requestId||''),job=String(request.jobCard||''),emp=String(request.targetEmployeeId||''),minutes=Number(request.minutes);
+ if(!/^tm-[a-zA-Z0-9-]{16,100}$/.test(id)||!job||job.toUpperCase()==='ID001'||!Number.isSafeInteger(minutes)||minutes<1||minutes>60000)return fail('invalid_time_change');
+ const command={operation:'ALLOCATE_NEW',jobCard:job,targetEmployeeId:emp,minutes};
+ const prior=(current.additionalActions||[]).find(x=>x&&x.id===id);
+ if(prior)return prior.by===actor.id&&sameTimeCommand(prior.command,command)?{ok:true,data:current,audit:prior,duplicate:true}:fail('time_request_reused');
+ const jobs=(current.jobs||[]).filter(x=>x&&String(x.no)===job);
+ if(jobs.length!==1||jobs[0].delivered||jobs[0].archived||jobs[0].deleted||jobs[0].cancelled)return fail('time_job_inactive');
+ const employee=(current.users||[]).find(x=>x&&String(x.id)===emp&&x.role==='Employee'&&x.active!==false);
+ if(!employee)return fail('split_technician_invalid');
+ if((current.assign||[]).some(x=>x&&String(x.job)===job&&String(x.emp)===emp))return fail('time_allocation_changed');
+ const assignmentId=id+'-assignment';
+ if((current.assign||[]).some(x=>x&&String(x.id)===assignmentId))return fail('time_request_reused');
+ const data=JSON.parse(JSON.stringify(current));
+ data.assign.push({id:assignmentId,job,emp,suggested:minutes,completed:false,rework:false,assignedBy:actor.id,assignedAt:at,timeManagementRevision:1});
+ const audit={id,command,type:'Initial Allocation',assignmentId,job,emp,minutes:0,changedMinutes:minutes,by:actor.id,at,source:'Time Management'};
+ data.additionalActions=Array.isArray(data.additionalActions)?data.additionalActions:[];data.additionalActions.push(audit);
  return {ok:true,data,audit,duplicate:false};
 }
