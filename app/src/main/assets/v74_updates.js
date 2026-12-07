@@ -4735,7 +4735,27 @@ window.zukaitOpenJobReview360=function(no){return window.zukaitOpenJob360(no)};
      try{if(typeof closeModal==='function')closeModal()}catch(_){}
      try{render()}catch(_){}
      return r;
-   }catch(e){return fail(e,label)}
+   }catch(e){
+     if(String(e?.code||e?.message)==='job_identity_stale'&&command.event_type==='START'){
+       try{
+         const original=localStorage.getItem(key);
+         const evidence=await window.zukaitCloud.inspectObsoleteEmployeeStart?.(command);
+         if(evidence?.kind==='completed_assignment'&&evidence.actor===actor&&evidence.assignmentId===String(command.assignment_id)&&evidence.actionId===String(command.action_id)&&String(me?.id)===actor&&me?.role==='Employee'&&original&&localStorage.getItem(key)===original&&readCommand()?.command.action_id===command.action_id){
+           // Retain the original command separately; do not fabricate a receipt.
+           const archiveKey='zukait_employee_time_resolved_v1:'+actor+':'+command.action_id;
+           const archive=JSON.stringify({original:JSON.parse(original),evidence});
+           localStorage.setItem(archiveKey,archive);
+           if(localStorage.getItem(archiveKey)!==archive)throw Error('archive_write_failed');
+           localStorage.removeItem(key);
+           clearPendingUi();pending=null;
+           try{await window.zukaitCloud.pull(true);await window.zukaitCloud.pullLiveStatus()}catch(_){}
+           if(String(me?.id)===actor){try{render()}catch(_){}return msg('The previous assignment is already finished on the server. Original request retained for audit. Refresh and select your next work.','Work Recovered')}
+           return;
+         }
+       }catch(_){}
+     }
+     return fail(e,label)
+   }
  };
 
  // START and RESUME: no local session is created. The server creates it and
