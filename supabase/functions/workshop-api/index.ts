@@ -2012,7 +2012,10 @@ Deno.serve(async (req: Request) => {
       const reducedManagerTime = user.role === "Manager" &&
         Deno.env.get("ZUKAIT_MANAGER_TIME_SELECTIVE_SAVE_ENABLED") === "true" &&
         ["CORRECT_SESSION","ADD_SESSION","CANCEL_SESSION","CANCEL_ASSIGNMENT","REOPEN","REASSIGN","SET_ALLOCATION"].includes(body.operation);
-      const reducedTime = reducedManagerTime || (Deno.env.get("ZUKAIT_TIME_MANAGEMENT_SELECTIVE_SAVE_ENABLED") === "true" &&
+      const newAllocation = body.operation === "ALLOCATE_NEW";
+      if (newAllocation && (user.role !== "Supervisor" || Deno.env.get("ZUKAIT_SUPERVISOR_NEW_ALLOCATION_ENABLED") !== "true"))
+        return reply({ok:false,code:"time_permission_denied"},403);
+      const reducedTime = newAllocation || reducedManagerTime || (Deno.env.get("ZUKAIT_TIME_MANAGEMENT_SELECTIVE_SAVE_ENABLED") === "true" &&
         ["ADD","REDUCE","SPLIT","CANCEL_UNSTARTED"].includes(body.operation));
       const timeKeys = ["jobs","assign","sessions","users","workshopHolidays","additionalActions","suggestedEdits","cancelledAssignments",
         ...(reducedManagerTime ? ["corrections","reopenLogs","lastActions"] : [])];
