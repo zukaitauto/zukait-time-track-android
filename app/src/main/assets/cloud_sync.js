@@ -368,6 +368,19 @@
     return {kind:'completed_assignment',actor,assignmentId:String(command.assignment_id),actionId:String(command.action_id),revision:r.revision};
   }
 
+  async function paintingConsumablesCommand(command,expectedRevision){
+    if(window.zukaitQaPaintingCommandEnabled!==true)throw Error('painting_command_disabled');
+    if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
+    if(!navigator.onLine||!initialDone||cloudDirty||cloudPushing||pullInFlight||localStorage.getItem(PENDING_KEY))throw Error('TIME_SYNC_PENDING');
+    if(!Number.isSafeInteger(expectedRevision))throw Error('stale_workshop_revision');
+    const epoch=sessionEpoch,actor=String(me.id);
+    const r=await api({action:'painting_consumables_command',command,expected_revision:expectedRevision});
+    if(stale(epoch)||String(me?.id)!==actor)throw Error('SESSION_CHANGED');
+    if(!r?.ok||!r.receipt?.id)throw Error(r?.code||'painting_commit_unconfirmed');
+    try{await syncNow()}catch(_){}
+    return {...r,refreshPending:cloudRevision<Number(r.server_revision||0)};
+  }
+
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
@@ -1641,7 +1654,7 @@
     return api(command);
   }
   window.zukaitCloud={
-    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,paintingConsumablesCommand,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
