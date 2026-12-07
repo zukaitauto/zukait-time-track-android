@@ -1,3 +1,4 @@
+import { paintingConsumablesTransition } from "./extensions/painting_consumables_command.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
@@ -2151,6 +2152,28 @@ Deno.serve(async (req: Request) => {
         if(committed?.code!=="conflict")return reply({ok:false,code:"job_edit_unavailable"},503);
       }
       return reply({ok:false,code:"job_edit_conflict"},409);
+    }
+
+    if (action === "painting_consumables_command") {
+      if(Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")!=="https://omqgkqknbdcnotabffek.supabase.co" || Deno.env.get("ZUKAIT_QA_PAINTING_COMMAND_ENABLED")!=="true")return reply({ok:false,code:"painting_command_disabled"},423);
+      if(!["Manager","Supervisor"].includes(String(user.role)))return reply({ok:false,code:"CONSUMABLES_FORBIDDEN"},403);
+      const keys=["jobs","assign","sessions","users","consumables"];
+      const {data:raw,error:readError}=await admin.from("workshop_state").select("revision,"+keys.map(k=>k+":data->"+k).join(",")).eq("id","main").single();
+      if(readError)throw readError;
+      const current:any=raw;
+      if(!current||!Number.isSafeInteger(Number(current.revision))||!keys.slice(0,4).every(k=>Array.isArray(current[k])))return reply({ok:false,code:"painting_context_unavailable"},503);
+      const data=Object.fromEntries(keys.map(k=>[k,current[k]]));
+      const result=paintingConsumablesTransition(data,user,body.command);
+      if(!result.ok)return reply({ok:false,code:result.code},409);
+      if(result.duplicate)return reply({ok:true,receipt:result.receipt,server_revision:current.revision});
+      if(!Number.isSafeInteger(body.expected_revision)||body.expected_revision!==Number(current.revision))return reply({ok:false,code:"stale_workshop_revision"},409);
+      const sections=sharedWorkshopSections(data,result.data);
+      if(!sections||sections.p_removed.length||Object.keys(sections.p_sections).length!==1||!Object.hasOwn(sections.p_sections,"consumables"))return reply({ok:false,code:"painting_scope_violation"},503);
+      const next=Number(current.revision)+1;
+      const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_sections",{p_expected_revision:Number(current.revision),p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id),...sections});
+      if(commitError)throw commitError;
+      if(committed?.ok)return reply({ok:true,receipt:result.receipt,server_revision:committed.revision||next});
+      return reply({ok:false,code:committed?.code==="conflict"?"stale_workshop_revision":"painting_commit_unconfirmed"},committed?.code==="conflict"?409:503);
     }
 
     if (action === "sublet_add" || action === "sublet_edit") {
