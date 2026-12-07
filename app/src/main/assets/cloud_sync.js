@@ -1392,11 +1392,31 @@
     return r;
   }
 
+  // Explicit review reads never mutate a pending save or rebind its epoch.
+  // Keep the result advisory until an actor-owned receipt can prove completion.
+  async function inspectPendingIdentityRecovery(){
+    const epoch=sessionEpoch,author=String(me?.id||''),role=me?.role,token=sessionToken();
+    if(!cloudDirty||!author||!token||!navigator.onLine||cloudPushing||pullInFlight||!lastSyncedState)return {kind:'review'};
+    let pending;
+    try{pending=JSON.parse(localStorage.getItem(PENDING_KEY)||'null')}catch(_){return {kind:'review'}}
+    if(!pending||String(pending.user)!==author||!pending.data)return {kind:'review'};
+    const base=clone(lastSyncedState),local=payloadState(),generation=dirtyGeneration,revision=cloudRevision;
+    if(!same(local,pending.data))return {kind:'review'};
+    const latest=await api({action:'load'});
+    if(stale(epoch)||sessionToken()!==token||String(me?.id||'')!==author||me?.role!==role||dirtyGeneration!==generation||cloudRevision!==revision||!cloudDirty||!same(local,payloadState()))return {kind:'review'};
+    const identity=globalThis.window?.zukaitJobIdentity;
+    if(!latest?.ok||latest.not_modified||latest.user?.id!==me.id||latest.user?.role!==role||!latest.data||latest.job_identity?.protocol!==1||!Number.isSafeInteger(latest.job_identity.epoch)||latest.job_identity.epoch!==identity?.epoch||!Number.isSafeInteger(latest.revision)||latest.revision<revision)return {kind:'review'};
+    return classifyPendingIdentityRecovery(base,local,{...latest.data,jobIdentityEpoch:latest.job_identity.epoch});
+  }
+
   async function syncNow(){
     if(cloudDirty&&permissionBlocked(payloadState())){
       if(String(deniedSnapshot.user)!==String(me?.id||'')){alert('Pending changes belong to another account. They are preserved; sign in as their author to review them.');return;}
       if(deniedSnapshot.error==='job_identity_stale'){
-        status('JOB CARD CHANGED — PENDING CHANGE PRESERVED','warn');
+        // Review once on explicit Sync; no background load loop or unsafe replay.
+        let result={kind:'review'};
+        try{if(typeof inspectPendingIdentityRecovery==='function')result=await inspectPendingIdentityRecovery()}catch(_){}
+        status(result.kind==='already_present'?'MATCHING SERVER RECORDS FOUND — REVIEW REQUIRED':'JOB CARD CHANGED — PENDING CHANGE PRESERVED','warn');
         return false;
       }
       if(isMechanicalConflict(deniedSnapshot.error)){

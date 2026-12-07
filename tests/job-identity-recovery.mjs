@@ -123,3 +123,15 @@ console.log('PASS read-only identity refresh with pending local changes');
  assert.equal(JSON.stringify([base,pending,remote]),before);
 }
 console.log('PASS conservative pending recovery classification; no automatic write or queue clearing');
+
+// Execute the real pending review against an authenticated read; never clear or replay.
+{
+ const {box,api,storage}=boot();const base={jobIdentityEpoch:1,jobs:[{no:'12219'}],leaves:[]};const row={id:'L',emp:'E'};const local={...base,leaves:[row]};const raw=JSON.stringify({user:'E',data:local});storage.set('pending',raw);let reads=0;
+ Object.assign(box,{sessionEpoch:0,stale:e=>e!==box.sessionEpoch,me:{id:'E',role:'Employee'},sessionToken:()=> 'QA',navigator:{onLine:true},cloudDirty:true,cloudPushing:false,pullInFlight:false,lastSyncedState:base,PENDING_KEY:'pending',payloadState:()=>local,dirtyGeneration:1,cloudRevision:2});api.accept(meta(2));
+ box.api=async body=>{assert.equal(body.action,'load');reads++;return {ok:true,user:{id:'E',role:'Employee'},revision:3,job_identity:meta(2),data:{...base,leaves:[row]}}};
+ vm.runInContext(cloud.slice(cloud.indexOf('  function classifyPendingIdentityRecovery('),cloud.indexOf('  function threeWayMerge('))+cloud.slice(cloud.indexOf('  async function inspectPendingIdentityRecovery(){'),cloud.indexOf('  async function syncNow(){'))+';globalThis.inspect=inspectPendingIdentityRecovery',box);
+ assert.equal((await box.inspect()).kind,'already_present');assert.equal(storage.get('pending'),raw);assert.equal(box.cloudDirty,true);assert.equal(reads,1);
+ box.me.id='OTHER';assert.equal((await box.inspect()).kind,'review');assert.equal(reads,1);box.me.id='E';
+ box.api=async()=>{box.dirtyGeneration++;return {ok:true,user:{id:'E',role:'Employee'},revision:3,job_identity:meta(2),data:{...base,leaves:[row]}}};assert.equal((await box.inspect()).kind,'review');assert.equal(storage.get('pending'),raw);
+}
+console.log('PASS authenticated pending identity review is read-only and rejects owner and generation changes');
