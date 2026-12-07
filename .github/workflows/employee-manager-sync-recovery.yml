@@ -21,3 +21,4 @@ jobs:
       - run: bash scripts/ci-validate-js.sh
       - run: node tests/employee-ocean-timer.mjs
       - run: node tests/job-identity-recovery.mjs
+      - run: node tests/manager-time-management.mjs
