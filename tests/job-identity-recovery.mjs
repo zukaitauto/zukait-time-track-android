@@ -102,3 +102,24 @@ console.log('PASS shared identity queue fences across seven roles; pending recor
  assert.equal(box.state.jobs[0].note,'pending');assert.equal(box.state.jobIdentityEpoch,1);assert.equal(box.cloudDirty,true);assert.equal(storage.get('pending'),'original');assert.equal(api.stale,true);
 }
 console.log('PASS read-only identity refresh with pending local changes');
+
+// Conservative recovery planner: exact append-only leave evidence is not a write receipt.
+{
+ const {box}=boot();
+ vm.runInContext(cloud.slice(cloud.indexOf('  function classifyPendingIdentityRecovery('),cloud.indexOf('  function same('))+';globalThis.plan=classifyPendingIdentityRecovery',box);
+ const base={jobIdentityEpoch:1,jobs:[{no:'12219'}],leaves:[],leaveAudit:[]};
+ const row={id:'leave-1',emp:'E',date:'2026-12-06',period:'FULL'};
+ const pending={...base,leaves:[row]};
+ const remote={...base,jobIdentityEpoch:2,jobs:[{no:'12209'}],leaves:[row]};
+ const before=JSON.stringify([base,pending,remote]);
+ assert.equal(box.plan(base,pending,remote).kind,'already_present');
+ assert.equal(box.plan(base,pending,{...remote,leaves:[]}).kind,'review');
+ assert.equal(box.plan(base,pending,{...remote,leaves:[{...row,period:'AM'}]}).kind,'review');
+ assert.equal(box.plan(base,{...pending,jobs:[{no:'12219',note:'changed'}]},remote).kind,'review');
+ assert.equal(box.plan(base,{...pending,leaves:[row,row]},remote).kind,'review');
+ assert.equal(box.plan(base,pending,{...remote,jobIdentityEpoch:0}).kind,'review');
+ assert.equal(box.plan(null,pending,remote).kind,'review');
+ assert.equal(box.plan({...base,leaves:[row]},{...base,leaves:[]},remote).kind,'review');
+ assert.equal(JSON.stringify([base,pending,remote]),before);
+}
+console.log('PASS conservative pending recovery classification; no automatic write or queue clearing');

@@ -528,6 +528,34 @@
     persistLocal();
   }
 
+  // Recovery planning only: an old full-state save must never be relabelled.
+  // Only exact, already-present leave records can be recognized without a
+  // Job Card directory. A plan is not a receipt and must not clear a queue.
+  function classifyPendingIdentityRecovery(base,pending,remote){
+    if(!base||!pending||!remote||![base,pending,remote].every(x=>typeof x==='object'&&!Array.isArray(x)))return {kind:'review'};
+    if(!Number.isSafeInteger(base.jobIdentityEpoch)||base.jobIdentityEpoch<1||pending.jobIdentityEpoch!==base.jobIdentityEpoch||!Number.isSafeInteger(remote.jobIdentityEpoch)||remote.jobIdentityEpoch<base.jobIdentityEpoch)return {kind:'review'};
+    const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const fields=new Set([...Object.keys(base),...Object.keys(pending)]);
+    const changed=[...fields].filter(k=>!equal(base[k],pending[k]));
+    if(!changed.length||changed.some(k=>!['leaves','leaveAudit'].includes(k)))return {kind:'review'};
+    for(const k of changed){
+      const b=base[k],p=pending[k],r=remote[k];
+      if(![b,p,r].every(Array.isArray))return {kind:'review'};
+      const index=rows=>{
+        const m=new Map();
+        for(const row of rows){if(!row||typeof row.id!=='string'||!row.id||m.has(row.id))return null;m.set(row.id,row);}
+        return m;
+      };
+      const bm=index(b),pm=index(p),rm=index(r);
+      if(!bm||!pm||!rm)return {kind:'review'};
+      // No edits/deletions: only append-only rows with exact server matches.
+      for(const [id,row] of bm)if(!pm.has(id)||!equal(row,pm.get(id)))return {kind:'review'};
+      for(const [id,row] of pm)if(!bm.has(id)&&(!rm.has(id)||!equal(row,rm.get(id))))return {kind:'review'};
+      if(pm.size<=bm.size)return {kind:'review'};
+    }
+    return {kind:'already_present',fields:changed};
+  }
+
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
   function clone(x){return JSON.parse(JSON.stringify(x))}
 
