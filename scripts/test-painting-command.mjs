@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const dir='supabase/functions/workshop-api/extensions/';
+const core='data:text/javascript;base64,'+Buffer.from(fs.readFileSync(dir+'invoice_price_core.js','utf8')).toString('base64');
+const src=fs.readFileSync(dir+'painting_consumables_command.js','utf8').replace('./invoice_price_core.js',core);
+const {paintingConsumablesTransition:t}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const manager={id:'m',role:'Manager'},supervisor={id:'s',role:'Supervisor'};
+let state={jobs:[{no:'123'}],assign:[{id:'a'}],sessions:[{id:'s'}],consumables:{materials:[{id:'mat',name:'Paint',unit:'L',department:'Painting',active:true}],brands:[{id:'brand',active:true}],prices:[{id:'p',materialId:'mat',brandId:'brand',pricePerUnit:2,effectiveFrom:1}]}};
+let seq=0;
+const command=(operation,input)=>({operation,input,requestId:'pc-test-command-'+(++seq)});
+const line=q=>({materialId:'mat',brandId:'brand',quantity:q});
+function apply(op,input,actor=manager){const cmd=command(op,input),before=JSON.stringify(state),r=t(state,actor,cmd);assert.equal(r.ok,true,JSON.stringify(r));assert.equal(JSON.stringify(state),before);for(const k of ['jobs','assign','sessions'])assert.deepEqual(r.data[k],state[k]);state=r.data;const replay=t(state,actor,cmd);assert.equal(replay.duplicate,true);assert.deepEqual(replay.receipt,r.receipt);assert.deepEqual(replay.data,state);assert.equal(t(state,actor,{...cmd,input:{...input,extra:true}}).ok,false);console.log('PASS '+op+' immutable input, isolated changes, replay, conflict');return r.receipt;}
+function deny(op,input,actor){const before=JSON.stringify(state);assert.equal(t(state,actor,command(op,input)).ok,false);assert.equal(JSON.stringify(state),before);}
+const issue=apply('ISSUE',{jobCard:'123',lines:[line(3)]},supervisor);
+deny('ISSUE',{jobCard:'123',lines:[line(3)]},supervisor);
+deny('ISSUE',{jobCard:'ID001',lines:[line(3)]},supervisor);
+deny('ISSUE',{jobCard:'123',lines:[line(3)]},{id:'e',role:'Employee'});
+apply('ADDITIONAL',{jobCard:'123',lines:[line(1)]},supervisor);
+apply('CORRECT_ISSUE',{id:issue.id,patch:{lines:[line(4)]},reason:'test'},supervisor);
+const actual=apply('ACTUAL',{jobCard:'123',lines:[line(2)]},supervisor);assert.equal(actual.totalCost,4);
+deny('ADDITIONAL',{jobCard:'123',lines:[line(1)]},supervisor);
+deny('CORRECT_ACTUAL',{id:actual.id,lines:[line(3)],reason:'test'},supervisor);
+const corrected=apply('CORRECT_ACTUAL',{id:actual.id,lines:[line(3)],reason:'test'});assert.equal(corrected.totalCost,6);
+deny('REOPEN',{id:actual.id,reason:'test'},supervisor);
+apply('REOPEN',{id:actual.id,reason:'test'});
+deny('ACTUAL',{jobCard:'123',lines:[line(1)]},supervisor);
+apply('ACTUAL',{jobCard:'123',lines:[line(1)]});
+deny('VOID',{kind:'actual',id:actual.id,reason:'test'},supervisor);
+apply('VOID',{kind:'actual',id:actual.id,reason:'test'});
+assert.ok(state.consumables.audit.length>=8);
+console.log('PASS costing, permissions, locked records, audit history');
