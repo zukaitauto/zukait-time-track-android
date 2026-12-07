@@ -1351,7 +1351,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
     // Reject disabled preview requests rather than falling through to legacy writes.
-    if (rowAuthorityPreviewPath(String(req.url ?? "").replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/, 1)[0])) {
+    if (String(req.url ?? "").replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/, 1)[0].split("/").includes("workshop-api-b8-preview")) {
       if (Deno.env.get("ZUKAIT_ROW_AUTHORITY_PREVIEW_ENABLED") !== "true" ||
           Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") !== "https://omqgkqknbdcnotabffek.supabase.co") {
         return reply({ok:false,code:"b8_preview_forbidden"},403);
