@@ -521,11 +521,32 @@ async function consServerCommand(operation,input){
   localStorage.removeItem(key);
   if(r.refreshPending)alert('Materials saved. Dashboard refresh pending.');
   return r.receipt;
+ }catch(e){
+  // A server revision rejection is definitive: replay lookup ran before the revision check.
+  // Never silently rebase financial commands. Keep the original input for explicit review.
+  if(e.code==='stale_workshop_revision'){
+   pending.needsReview=true;
+   localStorage.setItem(key,JSON.stringify(pending));
+   try{await window.zukaitCloud.syncNow()}catch(_){}
+   throw Error('Workshop changed. Original material entry retained. Recover pending save to review before resubmitting.');
+  }
+  throw e;
  }finally{consCommandBusy=false;}
 }
 window.consRecoverPendingCommand=async function(){
  if(window.zukaitQaPaintingCommandEnabled!==true||!me?.id)return;
- try{const p=JSON.parse(localStorage.getItem('zukait-painting-pending:'+String(me.id))||'null');if(!p)return alert('No pending material save.');await consServerCommand(p.command.operation,p.command.input);alert('Material save confirmed.');openPaintingConsumables();}catch(e){alert(e.message);}
+ try{const p=JSON.parse(localStorage.getItem('zukait-painting-pending:'+String(me.id))||'null');if(!p)return alert('No pending material save.');
+ if(p.needsReview){
+  const detail=JSON.stringify(p.command.input,null,2);
+  if(!confirm('The previous request was rejected because workshop records changed. Original entry:\n'+detail+'\n\nCopy the original entry for manual review? No new transaction will be submitted.'))return;
+  const copied=await navigator.clipboard.writeText(detail).then(()=>true,()=>false);
+  if(!copied)return alert('Copy failed. Pending entry retained.');
+  if(confirm('Original entry copied. Clear the rejected request and reopen the form to review current quantities and prices?')){
+   localStorage.removeItem('zukait-painting-pending:'+String(me.id));openPaintingConsumables();
+  }
+  return;
+ }
+ await consServerCommand(p.command.operation,p.command.input);alert('Material save confirmed.');openPaintingConsumables();}catch(e){alert(e.message);}
 };
 function jcData(no){
  const n=String(no||'').trim().toUpperCase(),j=(state.jobs||[]).find(x=>String(x.no||'').toUpperCase()===n);
