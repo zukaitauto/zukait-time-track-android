@@ -2058,7 +2058,8 @@ Deno.serve(async (req: Request) => {
       const numberChange=jobNumberChange(body);
       if(numberChange&&!numberChange.ok)return reply({ok:false,code:numberChange.code},400);
       const compactManagerEdit =
-        Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
+        (Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" ||
+        (!numberChange && Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://omqgkqknbdcnotabffek.supabase.co" && Deno.env.get("ZUKAIT_QA_COMPACT_FULL_JOB_EDIT_ENABLED") === "true")) &&
         Deno.env.get("ZUKAIT_COMPACT_MANAGER_EDIT_ENABLED") !== "false";
       const requestKey = compactManagerEdit
         ? await sha256Hex(JSON.stringify(body, (_key, value) => {
@@ -2126,7 +2127,7 @@ Deno.serve(async (req: Request) => {
         const result=jobEditTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},/forbidden|manager_required/.test(result.code)?403:409);
         if(body.operation==="PRE_DELIVERY_FULL_EDIT"){
-          const compact=Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")==="https://pjknotnjkufadqavcmii.supabase.co"&&Deno.env.get("ZUKAIT_COMPACT_MANAGER_EDIT_ENABLED")!=="false";
+          const compact=(Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")==="https://pjknotnjkufadqavcmii.supabase.co"||(Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")==="https://omqgkqknbdcnotabffek.supabase.co"&&Deno.env.get("ZUKAIT_QA_COMPACT_FULL_JOB_EDIT_ENABLED")==="true"))&&Deno.env.get("ZUKAIT_COMPACT_MANAGER_EDIT_ENABLED")!=="false";
           const {data:saved,error:staffError}=await admin.rpc(compact?"zukait_staff_full_job_edit_compact":"zukait_staff_full_job_edit",{
             p_expected_revision:Number(current.revision||0),p_data:result.data,p_actor_id:user.id,p_job_card:body.jobCard,p_reason:body.reason,
             p_live:computeLiveStatus(result.data,Number(current.revision||0)+1,user.id)});
