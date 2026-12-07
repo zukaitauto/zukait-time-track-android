@@ -15,3 +15,4 @@ jobs:
       - run: node --check app/src/main/assets/consumables_ui.js
       - run: node --check app/src/main/assets/cloud_sync.js
       - run: node --input-type=module --check < supabase/functions/workshop-api/extensions/painting_consumables_command.js
+      - run: node scripts/test-painting-command.mjs
