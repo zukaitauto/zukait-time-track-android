@@ -376,7 +376,7 @@
     const epoch=sessionEpoch,actor=String(me.id);
     const r=await api({action:'painting_consumables_command',command,expected_revision:expectedRevision});
     if(stale(epoch)||String(me?.id)!==actor)throw Error('SESSION_CHANGED');
-    if(!r?.ok||!r.receipt?.id)throw Error(r?.code||'painting_commit_unconfirmed');
+    if(!r?.ok||!r.receipt?.id){const e=new Error(r?.code||'painting_commit_unconfirmed');e.code=r?.code||'painting_commit_unconfirmed';throw e;}
     try{await syncNow()}catch(_){}
     return {...r,refreshPending:cloudRevision<Number(r.server_revision||0)};
   }
