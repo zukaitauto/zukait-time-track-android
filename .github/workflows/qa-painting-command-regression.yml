@@ -1,0 +1,17 @@
+name: QA painting command syntax
+on:
+  push:
+    branches:
+      - optimisation/qc-selective-save-20261207
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app/src/main/assets/consumables_ui.js
+      - run: node --check app/src/main/assets/cloud_sync.js
+      - run: node --input-type=module --check < supabase/functions/workshop-api/extensions/painting_consumables_command.js
