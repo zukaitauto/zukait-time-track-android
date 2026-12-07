@@ -568,6 +568,34 @@ window.consRecoverPendingCommand=async function(){
    alert('Original quantities restored. Review current job details, quantities and prices before saving.');
    return;
   }
+  if(['CORRECT_ISSUE','CORRECT_ACTUAL'].includes(op)){
+   if(!confirm('Restore the proposed correction against the latest saved record? Review all quantities and the correction reason before saving.'))return;
+   await window.zukaitCloud.syncNow();
+   const c=C().ensureState(state),actual=op==='CORRECT_ACTUAL';
+   const row=(actual?c.actuals:c.issues).find(x=>x.id===input.id&&!x.voided);
+   const lines=actual?input.lines:input.patch?.lines;
+   if(!row||!Array.isArray(lines)||lines.length!==row.lines?.length||!lines.every((l,i)=>l.materialId===row.lines[i].materialId&&l.brandId===row.lines[i].brandId&&Number.isFinite(l.quantity)&&l.quantity>=(actual?0:Number.MIN_VALUE)))throw Error('Material record structure changed. Original correction retained for manual review.');
+   if(actual){
+    if(role()!=='Manager'||!row.locked)throw Error('Actual correction no longer available.');
+    consManagerEditFinalActual(input.id);
+   }else{
+    if(row.type!==C().TYPES.ISSUED)throw Error('Use Edit History for this additional material correction. Original retained.');
+    await consManagerEditSuggested(input.id);
+   }
+   const fields=[...document.querySelectorAll(actual?'.cons-correct-actual-qty':'.cons-sug-qty')];
+   const reason=document.getElementById(actual?'consActualCorrectionReason':'consSuggestedCorrectionReason');
+   if(fields.length!==lines.length||!reason)throw Error('Correction form unavailable. Original retained.');
+   const comparison=lines.map((l,i)=>String(actual?row.lines[i].actualQuantity:row.lines[i].quantity)+' → '+l.quantity).join(', ');
+   if(!confirm('Current quantity → proposed quantity: '+comparison+'\nRestore these proposed values for review?'))return;
+   fields.forEach((el,i)=>{el.value=String(lines[i].quantity)});
+   reason.value=input.reason||'';
+   const colour=document.getElementById('consSugColour');if(!actual&&colour)colour.value=input.patch?.colourCode??row.colourCode??'';
+   const key='zukait-painting-pending:'+String(me.id);
+   localStorage.setItem(key+':review-backup',JSON.stringify(p));
+   localStorage.removeItem(key);
+   alert('Correction restored. Review and use SAVE CORRECTION to submit a new request.');
+   return;
+  }
   const detail=JSON.stringify(p.command.input,null,2);
   if(!confirm('The previous request was rejected because workshop records changed. Original entry:\n'+detail+'\n\nCopy the original entry for manual review? No new transaction will be submitted.'))return;
   const copied=await navigator.clipboard.writeText(detail).then(()=>true,()=>false);
