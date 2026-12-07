@@ -2127,9 +2127,18 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "qc_delivery") {
+      // Reuse the shared revision-checked section writer; only these QC operations mutate jobs alone.
+      const reducedQc = Deno.env.get("ZUKAIT_QC_SELECTIVE_SAVE_ENABLED") === "true" &&
+        ["PAINTING_QC","FINAL_QC"].includes(body.operation);
       for (let attempt=0;attempt<8;attempt++) {
-        const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
+        const {data:raw,error:readError}=await admin.from("workshop_state").select(reducedQc
+          ? "revision,jobs:data->jobs,assign:data->assign,sessions:data->sessions,users:data->users"
+          : "revision,data").eq("id","main").single();
         if(readError)throw readError;
+        const current:any = reducedQc && raw ? {revision:raw.revision,data:Object.fromEntries(
+          ["jobs","assign","sessions","users"].map(k=>[k,(raw as any)[k]]))} : raw;
+        if(reducedQc && (!current || !["jobs","assign","sessions","users"].every(k=>Array.isArray(current.data[k]))))
+          return reply({ok:false,code:"qc_selective_read_unsupported"},409);
         const result=qcTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},result.code==="qc_permission_denied"?403:409);
         const next=Number(current.revision||0)+1;
@@ -2138,7 +2147,12 @@ Deno.serve(async (req: Request) => {
           p_changed_by: user.id,
           p_live: computeLiveStatus(result.data, next, user.id)
         };
-        const {data:committed,error:commitError} = body.operation === "FINAL_INVOICE_ENTRY" && Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co"
+        const sections = reducedQc ? sharedWorkshopSections(current.data,result.data) : null;
+        if(reducedQc && (!sections || sections.p_removed.length || Object.keys(sections.p_sections).some(k=>k!=="jobs")))
+          return reply({ok:false,code:"qc_selective_write_unsupported"},409);
+        const {data:committed,error:commitError} = reducedQc
+          ? await admin.rpc("zukait_commit_workshop_state_sections",{...commitArgs,...sections})
+          : body.operation === "FINAL_INVOICE_ENTRY" && Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co"
           ? await admin.rpc("zukait_commit_workshop_final_invoice", {
               ...commitArgs,
               p_job_index: result.data.jobs.indexOf(result.job),
