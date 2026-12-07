@@ -2018,7 +2018,7 @@ Deno.serve(async (req: Request) => {
       const reducedTime = newAllocation || reducedManagerTime || (Deno.env.get("ZUKAIT_TIME_MANAGEMENT_SELECTIVE_SAVE_ENABLED") === "true" &&
         ["ADD","REDUCE","SPLIT","CANCEL_UNSTARTED"].includes(body.operation));
       const timeKeys = ["jobs","assign","sessions","users","workshopHolidays","additionalActions","suggestedEdits","cancelledAssignments",
-        ...(reducedManagerTime ? ["corrections","reopenLogs","lastActions"] : [])];
+        ...(reducedManagerTime ? ["corrections","reopenLogs","lastActions"] : newAllocation ? ["lastActions"] : [])];
       for (let attempt=0;attempt<8;attempt++) {
         const {data:raw,error:readError}=await admin.from("workshop_state").select(reducedTime
           ? ["revision",...timeKeys.map(k=>`${k}:data->${k}`)].join(",")
@@ -2036,7 +2036,7 @@ Deno.serve(async (req: Request) => {
         const next=Number(current.revision||0)+1;
         const sections = reducedTime ? sharedWorkshopSections(current.data,result.data) : null;
         if(reducedTime && (!sections || sections.p_removed.length || Object.keys(sections.p_sections).some(k=>
-          !["assign","sessions","additionalActions","suggestedEdits","cancelledAssignments",...(reducedManagerTime ? ["jobs","corrections","reopenLogs","lastActions"] : [])].includes(k))))
+          !["assign","sessions","additionalActions","suggestedEdits","cancelledAssignments",...(reducedManagerTime ? ["jobs","corrections","reopenLogs","lastActions"] : newAllocation ? ["lastActions"] : [])].includes(k))))
           return reply({ok:false,code:"time_selective_write_unsupported"},409);
         const {data:committed,error:commitError}=reducedTime
           ? await admin.rpc("zukait_commit_workshop_state_sections",{
