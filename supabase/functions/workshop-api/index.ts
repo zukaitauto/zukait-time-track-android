@@ -1813,7 +1813,11 @@ Deno.serve(async (req: Request) => {
         const next=Number(current.revision||0)+1;
         const live=computeLiveStatus(result.data,next,user.id);
         if(!live.length)return reply({ok:false,code:'insurance_live_status_unavailable'},503);
-        const {data:committed,error:commitError}=await admin.rpc('zukait_commit_workshop_state_v2',{p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:live});
+        const selectiveLpo = Deno.env.get('SUPABASE_URL')?.replace(/\/$/,'')==='https://omqgkqknbdcnotabffek.supabase.co' && Deno.env.get('ZUKAIT_QA_INSURANCE_LPO_SELECTIVE_SAVE_ENABLED')==='true';
+        const sections = selectiveLpo ? sharedWorkshopSections(current.data,result.data) : null;
+        if(selectiveLpo && (!sections || sections.p_removed.length || Object.keys(sections.p_sections).some(k=>k!=='jobs'))) return reply({ok:false,code:'insurance_lpo_selective_unsupported'},503);
+        const args={p_expected_revision:Number(current.revision||0),p_changed_by:user.id,p_live:live};
+        const {data:committed,error:commitError}=sections ? await admin.rpc('zukait_commit_workshop_state_sections',{...args,...sections}) : await admin.rpc('zukait_commit_workshop_state_v2',{...args,p_data:result.data});
         if(commitError)throw commitError;
         if(committed?.ok)return reply({ok:true,job:result.job,server_revision:committed.revision||next});
         if(committed?.code!=='conflict')return reply({ok:false,code:'insurance_lpo_commit_failed'},409);
