@@ -1,115 +1,97 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V439",
-    "versionCode": 402,
-    "sourceCommit": "1a520befba1baa9d205794a5255cdb59728bc11d",
-    "signedAcceptanceRun": 47619185885,
-    "signedArtifactId": 15974822771,
-    "signedArtifactDigest": "sha256:50ff6e9ee926fa75e2574ac04f4525bf353908eca1d8a068d0829a2b658d6496",
+    "versionName": "V440",
+    "versionCode": 403,
+    "sourceCommit": "f3e22789f34e27cff133199030c0e30cfa079eb9",
+    "signedAcceptanceRun": 47773667741,
+    "signedArtifactId": 16038779151,
+    "signedArtifactDigest": "sha256:be5cc39ab8533f30b495fa29f1ada96292f8cd3b3e118845c7894f85cbbbf447",
     "workflowRuns": {
-      "build-apk.yml": 47619185867,
-      "accountant-qa.yml": 47619185940,
-      "architecture-v2-android.yml": 47619185856,
-      "stock-live-data-safety.yml": 47619185881,
-      "connection-outage-safety.yml": 47619185831,
-      "mechanical-accounting-contracts.yml": 47619185950,
-      "build-signed-acceptance.yml": 47619185885,
-      "reception-check.yml": 47619185862
+      "build-apk.yml": 47773667735,
+      "accountant-qa.yml": 47773667708,
+      "architecture-v2-android.yml": 47773667652,
+      "stock-live-data-safety.yml": 47773667777,
+      "connection-outage-safety.yml": 47773667657,
+      "mechanical-accounting-contracts.yml": 47773667782,
+      "build-signed-acceptance.yml": 47773667741,
+      "reception-check.yml": 47773667663
     }
   },
   "previous": {
-    "versionName": "V438",
-    "versionCode": 401,
-    "sourceCommit": "c4f7baa7d06bdb469a0a42a69df92a357edefd56",
-    "releaseTag": "release-V438-architecture-v2",
-    "apkSha256": "99a1888469a3a4f7c4706a78087338872edeb902ac9c14b79e677c3b21846d44"
+    "versionName": "V439",
+    "versionCode": 402,
+    "sourceCommit": "1a520befba1baa9d205794a5255cdb59728bc11d",
+    "releaseTag": "release-V439-architecture-v2",
+    "apkSha256": "8e6766c9553184771c896f47e4bb41e41b7cbf4920330bc63bb0ade33200e9a9"
   },
   "approval": {
-    "approvedForStaff": true,
-    "ownerPublicationRequested": true,
-    "releaseHeldByOwner": false,
+    "approvedForStaff": false,
+    "ownerPublicationRequested": false,
+    "releaseHeldByOwner": true,
     "releaseScope": "standard",
-    "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-06T06:45:00Z",
-    "publishNonce": "V439-1a520befba1b-15974822771",
+    "authorizedBy": null,
+    "approvedAt": null,
+    "publishNonce": null,
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
-    "manualDeferral": {
-      "versionName": "V439",
-      "versionCode": 402,
-      "sourceCommit": "1a520befba1baa9d205794a5255cdb59728bc11d",
-      "signedAcceptanceRun": 47619185885,
-      "authorizedBy": "zukaitauto",
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
-      "checks": [
-        "client_https_restart",
-        "physical_android",
-        "physical_safari",
-        "full_data_preservation",
-        "fresh_backup_restored",
-        "pc_site_reconciled",
-        "production_authenticated_acceptance",
-        "production_backend_smoke"
-      ]
-    }
+    "manualDeferral": null
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly deferred fresh backup, authenticated QA recovery and all remaining manual acceptance checks on 6 December 2026 and requested immediate publication. Production v168 is active with 62/62 QA files matching and two recovery functions installed; functional production smoke and physical acceptance were not performed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     }
