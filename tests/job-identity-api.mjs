@@ -1,3 +1,4 @@
+import {rowAuthorityPreviewPath,rowAuthorityPreview} from '../supabase/functions/workshop-api/extensions/row_authority_preview.js';
 import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {stripTypeScriptTypes} from 'node:module';import {webcrypto} from 'node:crypto';
 import {createDatabaseFetch} from '../supabase/functions/workshop-api/database_fetch.js';
 import {jobNumberCodec} from '../supabase/functions/workshop-api/job_number_rules.js';
@@ -13,7 +14,7 @@ const admin={from(table){assert.equal(table,'staff_sessions');const q={select:()
  return {data:{ok:true,job_card:'JNEW',number_rows:reused,identity_epoch:epoch+1}};
 }};
 const source=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8').replace(/^import[^\n]*\n/gm,'');
-vm.runInNewContext(stripTypeScriptTypes(source),{Deno:{env:{get:k=>k==='SUPABASE_PUBLISHABLE_KEY'?'qa-key':''},serve:f=>serve=f},createDatabaseFetch,createClient:()=>admin,crypto:webcrypto,TextEncoder,Response,Date,console:{error:()=>{}}});
+vm.runInNewContext(stripTypeScriptTypes(source),{Deno:{env:{get:k=>k==='SUPABASE_PUBLISHABLE_KEY'?'qa-key':''},serve:f=>serve=f},URL,rowAuthorityPreviewPath,rowAuthorityPreview,createDatabaseFetch,createClient:()=>admin,crypto:webcrypto,TextEncoder,Response,Date,console:{error:()=>{}}});
 const call=async body=>{const r=await serve(new Request('https://qa.invalid',{method:'POST',headers:{apikey:'qa-key','x-zukait-session':'qa'},body:JSON.stringify(body)}));return {status:r.status,body:await r.json()}};
 const create={action:'reception',command:{operation:'CREATE_DIRECT_JOB',job_card:'12219'}};
 for(const value of [undefined,0,2]){const r=await call({...create,jobIdentityEpoch:value});assert.equal(r.status,409);assert.equal(r.body.code,'job_identity_stale');}
