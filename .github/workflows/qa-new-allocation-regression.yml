@@ -1,0 +1,17 @@
+name: QA new allocation regression
+on:
+  push:
+    branches: [optimisation/qc-selective-save-20261207]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test-supervisor-new-allocation.mjs
+      - run: node --check app/src/main/assets/supervisor_stable.js
