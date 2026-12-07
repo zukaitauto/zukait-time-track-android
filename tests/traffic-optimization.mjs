@@ -30,8 +30,8 @@ function cloud(before){
   c.Math=Object.create(Math);c.Math.random=()=>0;
   c.Date.parse=Date.parse;
   vm.createContext(c);
-  if(!before)vm.runInContext(slice(source,'  const syncRecovery=new Map();','  async function api(payload){'),c);
-  const code=slice(source,'  async function api(payload){','  async function employeeTimeAction')+
+  if(!before)vm.runInContext(slice(source,'  const syncRecovery=new Map();','  async function api(payload,deadlineMs){'),c);
+  const code=slice(source,'  async function api(payload,deadlineMs){','  async function employeeTimeAction')+
     slice(source,'  async function pullLiveStatus(','  function payloadState')+
     slice(source,'  async function pull(force){','  async function push(')+
     slice(source,'  async function refreshVisibleSharedState(){',"  document.addEventListener('visibilitychange'");
