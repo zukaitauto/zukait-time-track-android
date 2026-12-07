@@ -48,9 +48,11 @@ export async function stockMasterApi(admin,user,body,{enabled=false,sessionHash=
  const operation=body.operation;
  if(!['MASTER_LIST','MASTER_REVIEW','MASTER_SAVE'].includes(operation))return bad('master_invalid_input');
  try{
-  const q=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
-  if(q.error||!q.data?.data||!Number.isSafeInteger(Number(q.data.revision)))return bad('workshop_state_unavailable',503);
-  const data=q.data.data,revision=Number(q.data.revision),c=data.consumables||{};
+  // List and review do not compute live status or commit; only save requires the full context.
+  const reducedRead=operation!=='MASTER_SAVE';
+  const q=await admin.from('workshop_state').select(reducedRead?'revision,consumables:data->consumables':'revision,data').eq('id','main').single();
+  if(q.error||!q.data||!Number.isSafeInteger(Number(q.data.revision))||(!reducedRead&&!q.data.data))return bad('workshop_state_unavailable',503);
+  const data=reducedRead?{consumables:q.data.consumables??{}}:q.data.data,revision=Number(q.data.revision),c=data.consumables||{};
   if(operation==='MASTER_LIST'){
    const page=body.page??0,query=String(body.query||'').trim().toLowerCase();
    if(!Number.isInteger(page)||page<0||page>100||query.length>120)return bad('master_invalid_input');
