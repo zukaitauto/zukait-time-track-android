@@ -1,3 +1,4 @@
+import { rowAuthorityPreview, rowAuthorityPreviewPath } from "./extensions/row_authority_preview.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
@@ -1349,6 +1350,17 @@ Deno.serve(async (req: Request) => {
       user = await sessionUser(token);
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
+    if (rowAuthorityPreviewPath(new URL(req.url).pathname)) {
+      if (Deno.env.get("ZUKAIT_ROW_AUTHORITY_PREVIEW_ENABLED") !== "true" ||
+          Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") !== "https://omqgkqknbdcnotabffek.supabase.co") {
+        return reply({ok:false,code:"b8_preview_forbidden"},403);
+      }
+      const result=await rowAuthorityPreview({
+        project:Deno.env.get("SUPABASE_URL"),user,action,command:body,
+        sessionHash:await sha256Hex(token),rpc:(name:string,args:any)=>databaseAdmin.rpc(name,args)
+      });
+      return reply(result.body,result.status);
+    }
     identityContext=user._jobIdentity;
     if(identityContext?.enabled){
       const read=jobIdentityRead(body);
