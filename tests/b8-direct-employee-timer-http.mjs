@@ -77,6 +77,15 @@ try{
   const finished=await w.zukaitCloud.employeeTimeAction(action('FINISH','b8-direct-http-finish',resumed.session.id));
   assert.equal(finished.assignment.completed,true);
   assert.equal(finished.status,'Available');
+  for (const old of [start,action('PAUSE','b8-direct-http-pause',first.session.id),action('FINISH','b8-direct-http-finish',resumed.session.id)]) {
+    const replay=await call({action:'employee_time_action',...old});
+    assert.equal(replay.status,200);
+    assert.equal(replay.data.duplicate,true);
+    assert.equal(replay.data.audit.id,old.action_id);
+    assert.equal(replay.data.status,'Available');
+    assert.equal(replay.data.server_revision,finished.server_revision);
+    assert.equal(replay.data.live_row.state_revision,finished.server_revision);
+  }
   const loaded=await call({action:'load'});
   assert.equal(loaded.status,200);
   assert.equal(loaded.data.data.sessions.length,2);
