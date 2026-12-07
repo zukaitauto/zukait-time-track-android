@@ -1,0 +1,24 @@
+name: Employee Manager sync recovery regression
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/assets/cloud_sync.js'
+      - 'app/src/main/assets/v74_updates.js'
+      - 'app/src/main/assets/time_management.js'
+      - 'tests/employee-manager-sync-recovery.mjs'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - run: node tests/employee-manager-sync-recovery.mjs
+      - run: bash scripts/ci-validate-js.sh
+      - run: node tests/employee-ocean-timer.mjs
+      - run: node tests/job-identity-recovery.mjs
+      - run: node tests/manager-time-management.mjs

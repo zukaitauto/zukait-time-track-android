@@ -193,7 +193,7 @@
   let syncRequestSequence=0;
   const syncRecoveryKey=action=>action==='save'?'save':['revision','load','live_status','monthly_followup'].includes(action)?'read':null;
   const retryDelay=()=>Math.max(0,...[...syncRecovery.values()].map(x=>x.until-Date.now()));
-  async function api(payload){
+  async function api(payload,deadlineMs){
     const epoch=sessionEpoch;
     const token=sessionToken();
     const checkSession=()=>{if(stale(epoch)||token!==sessionToken())throw Error('STALE_SESSION');};
@@ -208,7 +208,7 @@
     const controller=new AbortController();requestControllers.add(controller);
     // A save may authenticate, read/rebase and commit sequentially. Its deadline
     // must exceed the database transport's 10s per-operation guard.
-    const timeoutMs=payload.action==='revision'?15000:45000;
+    const timeoutMs=Math.min(payload.action==='revision'?15000:45000,Number.isFinite(deadlineMs)?Math.max(1,deadlineMs):45000);
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let res;
     function failed(code,httpStatus,retryAfter=0){
@@ -268,7 +268,7 @@
     while(Date.now()-started<30000){
       if(stale(epoch))throw Error('STALE_SESSION');
       try{
-        const r=await api(payload);
+        const r=await api(payload,30000-(Date.now()-started));
         if(!r.ok){
           const e=new Error(r.code||'EMPLOYEE_TIME_ACTION_FAILED');e.code=r.code||'EMPLOYEE_TIME_ACTION_FAILED';throw e;
         }
@@ -353,6 +353,21 @@
     return r;
   }
 
+  // Read-only terminal START reconciliation; never replay a stale job number.
+  async function inspectObsoleteEmployeeStart(command){
+    const epoch=sessionEpoch,actor=String(me?.id||''),token=sessionToken();
+    if(me?.role!=='Employee'||!actor||!token||command?.event_type!=='START'||!command.assignment_id||!command.action_id||command.job==='ID001')return null;
+    const r=await api({action:'load'},15000);
+    if(stale(epoch)||sessionToken()!==token||String(me?.id)!==actor||me?.role!=='Employee')return null;
+    if(!r?.ok||r.not_modified||!Number.isSafeInteger(r.revision)||r.revision<cloudRevision||!Array.isArray(r.data?.assign)||!Array.isArray(r.data?.sessions))return null;
+    const identity=window.zukaitJobIdentity;
+    if(identity?.required&&(r.job_identity?.protocol!==1||r.job_identity.epoch!==identity.epoch))return null;
+    const matches=r.data.assign.filter(a=>String(a?.id)===String(command.assignment_id));
+    if(matches.length!==1||String(matches[0].emp)!==actor||matches[0].completed!==true||matches[0].cancelled)return null;
+    if(r.data.sessions.some(s=>String(s?.emp)===actor&&String(s.assignmentId)===String(command.assignment_id)&&!s.end&&!s.cancelled))return null;
+    return {kind:'completed_assignment',actor,assignmentId:String(command.assignment_id),actionId:String(command.action_id),revision:r.revision};
+  }
+
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
@@ -360,6 +375,11 @@
     if(cloudDirty||cloudPushing||pullInFlight||!initialDone||localStorage.getItem(PENDING_KEY))throw new Error('TIME_SYNC_PENDING');
     const r=await api({...command,action:'time_management'});
     if(!r.ok){const e=new Error(r.code||'TIME_CHANGE_FAILED');e.code=r.code||'TIME_CHANGE_FAILED';throw e;}
+    // An authenticated, matching audit is a confirmed save even if a later read fails.
+    if(r.audit?.id===command.requestId&&String(r.audit?.by)===String(me?.id)){
+      try{await syncNow()}catch(_){}
+      return {...r,refreshPending:!!(cloudDirty||pullInFlight||cloudRevision<Number(r.server_revision||0))};
+    }
     await syncNow();
     if(cloudDirty||pullInFlight||cloudRevision<Number(r.server_revision||0))throw new Error('TIME_SYNC_PENDING');
     return r;
@@ -1621,7 +1641,7 @@
     return api(command);
   }
   window.zukaitCloud={
-    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
