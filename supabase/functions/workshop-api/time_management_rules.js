@@ -285,5 +285,6 @@ function allocateNewAssignment(current,actor,request,at){
  data.assign.push({id:assignmentId,job,emp,suggested:minutes,completed:false,rework:false,assignedBy:actor.id,assignedAt:at,timeManagementRevision:1});
  const audit={id,command,type:'Initial Allocation',assignmentId,job,emp,minutes:0,changedMinutes:minutes,by:actor.id,at,source:'Time Management'};
  data.additionalActions=Array.isArray(data.additionalActions)?data.additionalActions:[];data.additionalActions.push(audit);
+ data.lastActions=data.lastActions||{};data.lastActions[actor.id]={text:'Assigned '+job+' to '+(employee.name||emp),at};
  return {ok:true,data,audit,duplicate:false};
 }
