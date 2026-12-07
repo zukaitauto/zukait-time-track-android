@@ -1,3 +1,6 @@
+-- Deterministic Oman duty-hour clock; restore the original function by rollback.
+BEGIN;
+CREATE OR REPLACE FUNCTION qa_b1.clock_ms() RETURNS bigint LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$ SELECT (extract(epoch FROM timestamptz '2026-12-07 09:00:00+04')*1000)::bigint $$;
 -- Run as QA owner. Each scenario rolls back its synthetic account and timer rows.
 DO $test$
 DECLARE
@@ -36,7 +39,7 @@ BEGIN
    END IF;
    IF scenario IN ('resume_from_id001','stale_wait','late_failure','overlap') THEN
     waiting:=jsonb_build_object('id','qa-b1-session-wait','job','ID001','emp',emp,
-      'assignmentId','qa-b1-assignment-wait','start',3000,'end',null,'reason','parts');
+      'assignmentId','qa-b1-assignment-wait','start',qa_b1.clock_ms()-60000,'end',null,'reason','parts');
     IF scenario='overlap' THEN waiting:=waiting||jsonb_build_object('job',job,'assignmentId',aid);
     ELSE
      holds:=jsonb_build_array(jsonb_build_object('id',waiting->>'assignmentId','job','ID001','emp',emp));
@@ -94,3 +97,5 @@ BEGIN
   END;
  END LOOP;
 END $test$;
+
+ROLLBACK;
