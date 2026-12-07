@@ -2103,7 +2103,9 @@ Deno.serve(async (req: Request) => {
     if (action === "job_card_edit") {
       if (!["Manager","Supervisor","Receptionist"].includes(String(user.role))) return reply({ok:false,code:"job_edit_forbidden"},403);
       if (!["GET","EDIT","PRE_DELIVERY_FULL_EDIT"].includes(body.operation) || JSON.stringify(body).length>(body.fieldEdit===true?64000:16000)) return reply({ok:false,code:"job_edit_invalid_fields"},400);
-      if (Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
+      const jobNotesProject = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
+      if ((jobNotesProject === "https://pjknotnjkufadqavcmii.supabase.co" ||
+          (jobNotesProject === "https://omqgkqknbdcnotabffek.supabase.co" && Deno.env.get("ZUKAIT_QA_COMPACT_JOB_NOTES_ENABLED") === "true")) &&
           Deno.env.get("ZUKAIT_COMPACT_JOB_NOTES_ENABLED") !== "false") {
         const saved = await saveWorkshopJobNotes({admin,user,body,transition:jobEditTransition});
         if (saved?.ok) return reply({ok:true,job:jobEditProjection(saved.job),server_revision:saved.revision});
