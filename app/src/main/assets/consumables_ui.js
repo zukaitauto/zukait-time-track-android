@@ -537,6 +537,37 @@ window.consRecoverPendingCommand=async function(){
  if(window.zukaitQaPaintingCommandEnabled!==true||!me?.id)return;
  try{const p=JSON.parse(localStorage.getItem('zukait-painting-pending:'+String(me.id))||'null');if(!p)return alert('No pending material save.');
  if(p.needsReview){
+  const input=p.command.input,op=p.command.operation;
+  if(['ISSUE','ADDITIONAL','ACTUAL'].includes(op)){
+   if(!confirm('Restore original material quantities for review? Current prices and job status will be checked. Nothing will be saved automatically.'))return;
+   await window.zukaitCloud.syncNow();
+   const c=C().ensureState(state);
+   if(!jcData(input.jobCard)||!Array.isArray(input.lines)||!input.lines.length)throw Error('Original job or materials unavailable. Pending entry retained.');
+   if(input.lines.some(l=>!c.materials.some(m=>m.id===l.materialId&&m.active!==false&&m.department!=='Mechanical')||!c.brands.some(b=>b.id===l.brandId&&b.active!==false)||!Number.isFinite(l.quantity)||l.quantity<(op==='ACTUAL'?0:Number.MIN_VALUE)))throw Error('Original materials need manual review. Pending entry retained.');
+   if(op==='ACTUAL'){
+    openConsumablesActual();consSelectActualJC(input.jobCard);
+    if(!draft.lines.length||document.getElementById('consFinishActualBtn')?.disabled)throw Error('Actual entry is no longer available. Pending entry retained.');
+    const original=new Map(input.lines.map(l=>[JSON.stringify([l.materialId,l.brandId]),l]));
+    draft.lines=draft.lines.map(l=>({...l,quantity:original.get(JSON.stringify([l.materialId,l.brandId]))?.quantity??0}));
+    for(const l of input.lines)if(!draft.lines.some(x=>x.materialId===l.materialId&&x.brandId===l.brandId))draft.lines.push({...l,actualOnly:true});
+    consRenderActualRows();
+   }else{
+    openConsumablesEntry(op==='ISSUE'?'issued':'additional');consSelectJC(input.jobCard);
+    if(!draft.jc||(op==='ADDITIONAL'&&!draft.additionalBase))throw Error('Original issue form is no longer available. Pending entry retained.');
+    if(op==='ISSUE'&&consBaseIssued(input.jobCard))throw Error('An original issue already exists. Pending entry retained.');
+    const colour=document.getElementById('consColour'),painter=document.getElementById('consPainter');
+    if(colour)colour.value=input.colourCode||'';
+    if(painter&&[...painter.options].some(x=>x.value===input.mainPainterId))painter.value=input.mainPainterId;
+    draft.lines=input.lines.map(l=>({...l}));consRenderRows();
+    if(!consRefreshIssueFinishState())throw Error('Issue is currently locked. Pending entry retained.');
+   }
+   // Keep the rejected input as a recovery backup until a fresh command is confirmed.
+   const key='zukait-painting-pending:'+String(me.id);
+   localStorage.setItem(key+':review-backup',JSON.stringify(p));
+   localStorage.removeItem(key);
+   alert('Original quantities restored. Review current job details, quantities and prices before saving.');
+   return;
+  }
   const detail=JSON.stringify(p.command.input,null,2);
   if(!confirm('The previous request was rejected because workshop records changed. Original entry:\n'+detail+'\n\nCopy the original entry for manual review? No new transaction will be submitted.'))return;
   const copied=await navigator.clipboard.writeText(detail).then(()=>true,()=>false);
