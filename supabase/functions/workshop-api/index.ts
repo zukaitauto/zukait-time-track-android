@@ -1833,17 +1833,29 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "reception_promise_date") {
       if (!["Manager","Supervisor"].includes(String(user.role))) return reply({ok:false,code:"reception_promise_forbidden"},403);
+      // Promise receipts live in jobs; retain all jobs for global request-id checks.
+      const reducedPromise = Deno.env.get("ZUKAIT_RECEPTION_PROMISE_SELECTIVE_SAVE_ENABLED") === "true";
       for(let attempt=0;attempt<8;attempt++){
-        const {data:current,error:readError}=await admin.from("workshop_state")
-          .select("revision,data").eq("id","main").single();
+        const {data:raw,error:readError}=await admin.from("workshop_state")
+          .select(reducedPromise ? "revision,jobs:data->jobs,assign:data->assign,sessions:data->sessions,users:data->users" : "revision,data").eq("id","main").single();
         if(readError)throw readError;
+        const current:any = reducedPromise && raw ? {revision:raw.revision,data:Object.fromEntries(
+          ["jobs","assign","sessions","users"].map(k=>[k,(raw as any)[k]]))} : raw;
+        if(reducedPromise && (!current || !["jobs","assign","sessions","users"].every(k=>Array.isArray(current.data[k]))))
+          return reply({ok:false,code:"reception_promise_selective_read_unsupported"},409);
         const result=receptionPromiseTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},/forbidden/.test(result.code)?403:409);
         if(result.duplicate)return reply({ok:true,duplicate:true,job_card:result.job_card,promise_date:result.promise_date,server_revision:current.revision});
         const nextRevision=Number(current.revision||0)+1;
         const live=computeLiveStatus(result.data,nextRevision,String(user.id));
         if(!live.length)return reply({ok:false,code:"reception_live_status_unavailable"},503);
-        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_v2",{
+        const sections = reducedPromise ? sharedWorkshopSections(current.data,result.data) : null;
+        if(reducedPromise && (!sections || sections.p_removed.length || Object.keys(sections.p_sections).some(k=>k!=="jobs")))
+          return reply({ok:false,code:"reception_promise_selective_write_unsupported"},409);
+        const {data:committed,error:commitError}=reducedPromise
+          ? await admin.rpc("zukait_commit_workshop_state_sections",{
+              p_expected_revision:Number(current.revision||0),...sections,p_changed_by:String(user.id),p_live:live})
+          : await admin.rpc("zukait_commit_workshop_state_v2",{
           p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:String(user.id),p_live:live});
         if(commitError)throw commitError;
         if(committed?.ok)return reply({ok:true,job_card:result.job_card,promise_date:result.promise_date,server_revision:committed.revision||nextRevision});
