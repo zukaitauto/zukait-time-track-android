@@ -1350,7 +1350,7 @@ Deno.serve(async (req: Request) => {
       user = await sessionUser(token);
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
-    if (rowAuthorityPreviewPath(new URL(req.url).pathname)) {
+    if (Deno.env.get("ZUKAIT_ROW_AUTHORITY_PREVIEW_ENABLED") === "true" && rowAuthorityPreviewPath(new URL(req.url).pathname)) {
       if (Deno.env.get("ZUKAIT_ROW_AUTHORITY_PREVIEW_ENABLED") !== "true" ||
           Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") !== "https://omqgkqknbdcnotabffek.supabase.co") {
         return reply({ok:false,code:"b8_preview_forbidden"},403);
