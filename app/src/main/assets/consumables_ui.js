@@ -484,7 +484,8 @@ window.openPaintingConsumables=function(){
  let mgr=role()==='Manager'?action('Search Material','Find and correct material pricing','openConsumablesManager(\'material\')','manager')+
  action('Reports','Actual material cost and consumption reports','openConsumablesManager(\'reports\')','manager')+
  action('Edit History','Manager audit trail','openConsumablesManager(\'history\')','manager'):'';
- modal('🎨 Painting Consumables',consDepartmentMenuStyle+'<div class="cons-actions cons-department-menu">'+base+mgr+'</div>');
+ const recovery=window.zukaitQaPaintingCommandEnabled===true&&me?.id&&localStorage.getItem('zukait-painting-pending:'+String(me.id))?action('Recover pending material save','Check the original request without creating a duplicate','consRecoverPendingCommand()','additional'):'';
+ modal('🎨 Painting Consumables',consDepartmentMenuStyle+'<div class="cons-actions cons-department-menu">'+recovery+base+mgr+'</div>');
 };
 window.openTotalConsumables=function(){
  if(!['Supervisor','Manager'].includes(role()))return;modal('Total Consumables','<div class="cons-entry-shell"><div class="cons-jc-access"><label>Job Card Search<div class="cons-searchbar"><input id="consTotalJc" placeholder="Enter Job Card / Registration" autocomplete="off" oninput="consFindTotalJC()"><button class="blue" type="button" onclick="consFindTotalJC(true)">SEARCH</button></div></label><div id="consTotalJcResults" class="cons-jc-results hidden"></div></div><div id="consTotalDetails" class="notice">Search and select a Job Card to view total consumables.</div><div class="cons-entry-actions"><button class="secondary" onclick="openPaintingConsumables()">← BACK</button></div></div>');
