@@ -698,7 +698,9 @@ window.consRenderRows=function(){
  out.innerHTML=draft.lines.length?'<div class="cons-entry-line-cards">'+rows+'</div><div class="notice cons-issue-cost" role="status" aria-live="polite"><b>'+ (missing?'Priced subtotal':'Estimated issue total')+': OMR '+(totalMills/1000).toFixed(3)+'</b>'+(missing?'<p>'+missing+' material line(s) have no applicable price. Total cost is pending.</p>':'')+'<small>Cost preview at current material prices. Final consumption expense follows recorded actual usage. Adding or removing a line updates this estimate.</small></div>':'<div class="notice">No materials added yet.</div>';
  consRefreshIssueFinishState();
 };
-window.consFinishIssue=function(){
+let materialEntryBusy=false;
+window.consFinishIssue=async function(){
+ if(materialEntryBusy)return;
  if(!draft.jc||!draft.lines.length)return alert('Load Job Card and add at least one material.');
  const base=draft.type==='additional'?(draft.additionalBase||consBaseIssued(draft.jc?.job?.no)):null;
  const painter=base?.mainPainterId||document.getElementById('consPainter')?.value||draft.jc?.painters?.[0]?.id;if(!painter&&draft.type==='additional')return alert('Suggested / Issued material record is required before adding Additional Materials.');
@@ -706,11 +708,12 @@ window.consFinishIssue=function(){
  const issueType=draft.type==='additional'?C().TYPES.ADDITIONAL:C().TYPES.ISSUED,dup=consRecentDuplicate(issueType,draft.jc.job.no,draft.lines);
  if(dup&&!confirm('Possible duplicate entry: the same materials and quantities were saved for this Job Card within the last 15 minutes. Continue anyway?'))return;
  if(!confirm('Finish and lock this material issue?'))return;
+ const activeDraft=draft,actor=String(me?.id||'');materialEntryBusy=true;
  try{
   draft.clientRequestId=draft.clientRequestId||('ui-'+Date.now()+'-'+Math.random().toString(36).slice(2,10));
-  const x=C().issue(state,{clientRequestId:draft.clientRequestId,jobCard:draft.jc.job.no,vehicle:draft.jc.vehicle||'',colourCode:base?.colourCode||document.getElementById('consColour')?.value||'',mainPainterId:painter,allottedSupervisorId:base?.allottedSupervisorId||draft.jc.supervisorId||me?.id||'',lines:draft.lines},{id:me?.id||'',name:me?.name||me?.id||'',role:role()},issueType);
-  if(typeof save==='function')save(); alert((draft.type==='additional'?'Additional':'Suggested / Issued')+' Materials saved and locked.'); openPaintingConsumables();
- }catch(e){alert(String(e?.message||e))}
+  const x=await window.zukaitCloud.materialEntry(issueType===C().TYPES.ADDITIONAL?'ADDITIONAL':'ISSUED',{clientRequestId:draft.clientRequestId,jobCard:draft.jc.job.no,vehicle:draft.jc.vehicle||'',colourCode:base?.colourCode||document.getElementById('consColour')?.value||'',mainPainterId:painter,allottedSupervisorId:base?.allottedSupervisorId||draft.jc.supervisorId||me?.id||'',lines:draft.lines});
+  if(draft!==activeDraft||String(me?.id||'')!==actor)return; alert((draft.type==='additional'?'Additional':'Suggested / Issued')+' Materials saved and locked.'); openPaintingConsumables();
+ }catch(e){alert(String(e?.message||e))}finally{materialEntryBusy=false}
 };
 window.openConsumablesActual=async function(){
  if(!['Supervisor','Manager'].includes(role()))return;
@@ -775,13 +778,15 @@ window.consBackActualReview=function(){
  const p=draft.pendingActual;if(!p)return openConsumablesActual();
  openConsumablesActual();const el=document.getElementById('consActualJc');if(el)el.value=p.jobCard;consLoadActual();draft.lines=p.lines.map(x=>({...x}));draft.actualAt=p.actualAt;consRenderActualRows();
 };
-window.consConfirmFinishActual=function(){
+window.consConfirmFinishActual=async function(){
+ if(materialEntryBusy)return;
  const p=draft.pendingActual;if(!p||!p.lines?.length)return alert('Actual Materials review expired. Reopen the Job Card and try again.');
+ const activeDraft=draft,actor=String(me?.id||'');materialEntryBusy=true;
  try{
   draft.clientRequestId=draft.clientRequestId||('ui-'+Date.now()+'-'+Math.random().toString(36).slice(2,10));
-  const x=C().finishActual(state,{clientRequestId:draft.clientRequestId,jobCard:p.jobCard,lines:p.lines,actualAt:p.actualAt},{id:me?.id||'',name:me?.name||me?.id||'',role:role()});
-  if(typeof save==='function')save();alert('Actual Materials finished and locked. Total material cost: OMR '+Number(x.totalCost||0).toFixed(3));openPaintingConsumables();
- }catch(e){alert(String(e?.message||e))}
+  const x=await window.zukaitCloud.materialEntry('ACTUAL',{clientRequestId:draft.clientRequestId,jobCard:p.jobCard,lines:p.lines,actualAt:p.actualAt,expectedTotal:p.total});
+  if(draft!==activeDraft||String(me?.id||'')!==actor)return;alert('Actual Materials finished and locked. Total material cost: OMR '+Number(x.totalCost||0).toFixed(3));openPaintingConsumables();
+ }catch(e){alert(String(e?.message||e))}finally{materialEntryBusy=false}
 };
 let consPrintPriceMode='with',consSearchView='issued';
 function consSearchListStyle(){
