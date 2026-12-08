@@ -10,6 +10,8 @@ on:
       - 'supabase/qa/staff-timer/b8_identity_backfill.sql'
       - 'tests/b8-row-write-rehearsal.mjs'
       - 'tests/b8-snapshot-compatibility.mjs'
+      - 'supabase/qa/staff-timer/batch_c_native_rollback.sh'
+      - 'supabase/qa/staff-timer/b8_snapshot_write_fence.sql'
 permissions:
   contents: read
 jobs:
@@ -27,3 +29,8 @@ jobs:
         run: |
           node tests/b8-row-write-rehearsal.mjs
           node tests/b8-snapshot-compatibility.mjs
+      - name: Native PostgreSQL 17 backup and reverse cutover
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-17
+          /usr/bin/time -v bash supabase/qa/staff-timer/batch_c_native_rollback.sh
