@@ -1,0 +1,66 @@
+name: B8 consolidated final acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimisation/permanent-sync-20261207]
+    paths:
+      - '.github/workflows/b8-final-acceptance.yml'
+      - 'app/src/main/**'
+      - 'tests/**'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [timer-recovery, erp-regression, android-build]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Timer, synchronization, permissions and recovery
+        if: matrix.suite == 'timer-recovery'
+        run: |
+          set -e
+          bash scripts/ci-validate-js.sh
+          for test in employee-manager-sync-recovery employee-ocean-timer job-identity-recovery manager-time-management continue-working time-correction-disposition connection-outage-safety sync-request-deadlines cloud-sync-recovery secure-session-restore account-session-isolation employee-finish-server-authority id001-server-stop employee-pause-journal-recovery supervisor-stable-ui monthly-employee-performance monthly-employee-performance-dom finished-assignment-performance workshop-save-pressure workshop-history-preservation; do
+            node "tests/$test.mjs"
+          done
+          node --test tests/v2-monthly-incentive-actual-achieved.mjs
+          node tests/shared-incentive-window.mjs
+      - name: Cross-module ERP regression
+        if: matrix.suite == 'erp-regression'
+        run: |
+          bash scripts/ci-full-regression.sh
+          npm run test:reception
+          npm run test:management
+          npm run test:mechanical:inspection
+          npm run test:consumables:stock
+          npm run test:traffic
+          npm run test:reception:concurrency
+      - uses: actions/setup-java@v4
+        if: matrix.suite == 'android-build'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.suite == 'android-build'
+        with:
+          gradle-version: '8.9'
+      - name: Build isolated debug APK (not publish)
+        if: matrix.suite == 'android-build'
+        run: gradle --no-daemon clean assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: matrix.suite == 'android-build'
+        with:
+          name: b8-final-acceptance-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
