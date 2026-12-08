@@ -45,6 +45,8 @@ assert.equal(forbidden.status,403);
 const dom=new JSDOM('<!doctype html><body></body>',{url:'https://b8-timer.invalid',runScripts:'outside-only'});
 const w=dom.window;
 const lostReplies=new Set(['START','PAUSE','FINISH']);
+let failBeforeSend=true;
+let preSendFailures=0;
 w.me={id:employee,role:'Employee'};
 w.state=initial.data.data;
 w.users=w.state.users;
@@ -55,6 +57,10 @@ w.fetch=async (url,options)=>{
   assert.match(url,/\/functions\/v1\/workshop-api$/);
   assert.equal(options.headers['x-zukait-session'],session);
   const command=JSON.parse(options.body);
+  if(command.action==='employee_time_action' && failBeforeSend){
+    failBeforeSend=false;preSendFailures++;
+    throw new Error('Injected connection loss before transmission');
+  }
   const {status,data}=await call(command);
   if (command.action==='employee_time_action' && status===200 && lostReplies.has(command.event_type)) {
     lostReplies.delete(command.event_type);
@@ -66,7 +72,12 @@ w.eval(readFileSync('app/src/main/assets/cloud_sync.js','utf8'));
 const start={event_type:'START',job,assignment_id:assignment,action_id:'b8-direct-http-start-'+suffix,
   new_session_id:'direct-http-start-'+suffix,client_time:Date.now(),device_id:'QA'};
 try{
-  const first=await w.zukaitCloud.employeeTimeAction(start);
+  let first;
+  try { first=await w.zukaitCloud.employeeTimeAction(start); } catch(error) {
+    assert.equal(preSendFailures,1);
+    first=await w.zukaitCloud.employeeTimeAction(start);
+  }
+  assert.equal(preSendFailures,1);
   assert.equal(first.duplicate,true);
   assert.equal(first.audit.id,start.action_id);
   assert.equal(first.status,'Working');
