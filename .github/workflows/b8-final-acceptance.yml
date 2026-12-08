@@ -69,6 +69,7 @@ jobs:
           done
           node --test tests/v2-monthly-incentive-actual-achieved.mjs
           node tests/shared-incentive-window.mjs
+          node tests/supervisor-independent-allocation.mjs
       - name: Cross-module ERP regression
         if: matrix.suite == 'erp-regression'
         run: |
