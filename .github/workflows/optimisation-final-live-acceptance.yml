@@ -1,0 +1,137 @@
+name: Final deployed QA authenticated timer acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimisation/permanent-sync-20261207]
+    paths:
+      - '.github/workflows/optimisation-final-live-acceptance.yml'
+permissions:
+  contents: read
+concurrency:
+  group: optimisation-final-live-acceptance
+  cancel-in-progress: false
+jobs:
+  timer:
+    if: github.ref == 'refs/heads/optimisation/permanent-sync-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ZUKAIT_B8_TEST_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Create temporary QA sessions, test and revoke
+        shell: bash
+        env:
+          QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          set +x
+          export ZUKAIT_B8_RUN_SUFFIX="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # Validate the connection target before connecting.
+          node --input-type=module -e '
+            const u=new URL(process.env.QA_DATABASE_URL);
+            const ref="omqgkqknbdcnotabffek";
+            if (!["postgres:","postgresql:"].includes(u.protocol) ||
+                !((u.hostname==="db."+ref+".supabase.co" && u.username==="postgres") ||
+                  (u.hostname.endsWith(".pooler.supabase.com") && u.username==="postgres."+ref)) ||
+                u.pathname!=="/postgres" || u.searchParams.get("sslmode")!=="require")
+              throw Error("Expected QA-only PostgreSQL URL with sslmode=require");
+          '
+          export ZUKAIT_B8_TEST_EMPLOYEE="$(openssl rand -hex 32)"
+          export ZUKAIT_B8_TEST_OTHER_EMPLOYEE="$(openssl rand -hex 32)"
+          export ZUKAIT_B8_TEST_DEVICE_SESSION="$(openssl rand -hex 32)"
+          echo "::add-mask::$ZUKAIT_B8_TEST_DEVICE_SESSION"
+          echo "::add-mask::$ZUKAIT_B8_TEST_EMPLOYEE"
+          echo "::add-mask::$ZUKAIT_B8_TEST_OTHER_EMPLOYEE"
+          emp="qa-b1-emp-b8-direct-http-$ZUKAIT_B8_RUN_SUFFIX"
+          other="qa-b1-emp-b8-direct-http-other-$ZUKAIT_B8_RUN_SUFFIX"
+          aid="qa-b1-assignment-b8-direct-http-$ZUKAIT_B8_RUN_SUFFIX"
+          job="qa-b1-job-b8-direct-http-$ZUKAIT_B8_RUN_SUFFIX"
+          h1="$(printf %s "$ZUKAIT_B8_TEST_EMPLOYEE" | sha256sum | cut -d' ' -f1)"
+          h2="$(printf %s "$ZUKAIT_B8_TEST_OTHER_EMPLOYEE" | sha256sum | cut -d' ' -f1)"
+          h3="$(printf %s "$ZUKAIT_B8_TEST_DEVICE_SESSION" | sha256sum | cut -d' ' -f1)"
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if ! psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v h1="$h1" -v h2="$h2" -v h3="$h3" -v emp="$emp" -v other="$other" <<'SQL'
+          BEGIN;
+          UPDATE public.staff_sessions SET revoked_at=now() WHERE token_hash IN (:'h1',:'h2',:'h3') AND user_id IN (:'emp',:'other');
+          UPDATE public.staff_credentials SET active=false WHERE user_id IN (:'emp',:'other') AND EXISTS (SELECT 1 FROM public.staff_sessions s WHERE s.user_id=staff_credentials.user_id AND s.token_hash IN (:'h1',:'h2',:'h3'));
+          SELECT 1 / CASE WHEN EXISTS (SELECT 1 FROM public.staff_sessions WHERE token_hash IN (:'h1',:'h2',:'h3') AND revoked_at IS NULL) THEN 0 ELSE 1 END;
+          COMMIT;
+          SQL
+            then
+              echo "::error::QA session revocation failed"
+              rc=1
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v emp="$emp" -v other="$other" -v aid="$aid" -v job="$job" -v h1="$h1" -v h2="$h2" -v h3="$h3" <<'SQL'
+          BEGIN;
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change)
+          SELECT id,'B8 isolated HTTP QA','Employee','Mechanical',gen_random_uuid()::text,gen_random_uuid()::text,true,false FROM (VALUES (:'emp'),(:'other')) AS v(id);
+          INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'emp',:'h1'),(:'other',:'h2'),(:'emp',:'h3');
+          -- QA fixtures and management use one assignment position sequence.
+          LOCK TABLE qa_b1.assignment_records IN SHARE ROW EXCLUSIVE MODE;
+          SELECT setval('qa_b1.management_assignment_pos',greatest((SELECT last_value FROM qa_b1.management_assignment_pos),coalesce((SELECT max(record_position) FROM qa_b1.assignment_records),0),1),true);
+          INSERT INTO qa_b1.assignment_records(id,record,source_revision,record_position)
+          VALUES (:'aid',jsonb_build_object('id',:'aid','emp',:'emp','job',:'job','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')) ,
+          ('qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          ('qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          (:'aid' || '-next',jsonb_build_object('id',:'aid' || '-next','emp',:'emp','job',:'job' || '-next','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          (:'aid' || '-race',jsonb_build_object('id',:'aid' || '-race','emp',:'emp','job',:'job' || '-race','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          (:'aid' || '-other',jsonb_build_object('id',:'aid' || '-other','emp',:'other','job',:'job' || '-other','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos'));
+          COMMIT;
+          SQL
+          # Redirect the existing authenticated test harness to the deployed candidate only.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tests/b8-direct-employee-timer-http.mjs')
+          s=p.read_text()
+          old='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-b8-preview'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-optimisation-final-qa'))
+          PY
+          env -u QA_DATABASE_URL node tests/b8-direct-employee-timer-http.mjs
+          node tests/employee-manager-sync-recovery.mjs
+          node tests/employee-pause-journal-recovery.mjs
+          # Owner-downloaded public QA trust anchor; verify pinned fingerprint.
+          ca="$GITHUB_WORKSPACE/supabase/qa/staff-timer/prod-ca-2021.crt"
+          test "$(openssl x509 -in "$ca" -noout -fingerprint -sha256 | cut -d= -f2)" = '80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA'
+          openssl x509 -in "$ca" -noout -subject -checkend 0
+          export NODE_EXTRA_CA_CERTS="$ca"
+          node supabase/qa/staff-timer/b4_management_test.mjs
+          node --test tests/v2-monthly-incentive-actual-achieved.mjs
+          node tests/shared-incentive-window.mjs
+          # Read-only integrity and resource evidence, scoped to this run.
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v emp="$emp" -v other="$other" <<'SQL'
+          BEGIN READ ONLY;
+          SET LOCAL statement_timeout='15s';
+          WITH periods AS (
+            SELECT id,record->>'emp' emp,(record->>'start')::bigint started,(record->>'end')::bigint ended,
+              record->>'assignmentId' aid,record->>'job' job
+            FROM qa_b1.session_records WHERE record->>'emp' IN (:'emp',:'other')
+            AND record->>'cancelled' IS DISTINCT FROM 'true'
+          ), checks AS (
+            SELECT count(*)=9 AND count(DISTINCT id)=9
+              AND bool_and(ended>=started AND ended IS NOT NULL)
+              AND NOT EXISTS(SELECT FROM periods a JOIN periods b ON a.emp=b.emp AND a.id<b.id AND a.started<b.ended AND b.started<a.ended)
+              AND NOT EXISTS(SELECT FROM periods p LEFT JOIN qa_b1.assignment_records a ON a.id=p.aid AND a.record->>'emp'=p.emp AND a.record->>'job'=p.job WHERE a.id IS NULL) AS ok
+            FROM periods
+          ) SELECT 1 / CASE WHEN ok THEN 1 ELSE 0 END AS scoped_integrity_pass FROM checks;
+          SELECT count(*) AS receipt_count,count(DISTINCT request_id) AS distinct_receipts
+            FROM qa_b1.audit_records WHERE record->>'emp' IN (:'emp',:'other');
+          SELECT numbackends,blks_read,blks_hit,temp_bytes,deadlocks FROM pg_stat_database WHERE datname=current_database();
+          EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT record FROM qa_b1.session_records WHERE record->>'emp'=:'emp';
+          EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT data FROM public.workshop_state WHERE id='main';
+          SELECT octet_length(data::text) AS full_snapshot_json_bytes FROM public.workshop_state WHERE id='main';
+          SELECT octet_length(coalesce(jsonb_agg(record),'[]')::text) AS scoped_session_json_bytes
+            FROM qa_b1.session_records WHERE record->>'emp'=:'emp';
+          ROLLBACK;
+          SQL
+
