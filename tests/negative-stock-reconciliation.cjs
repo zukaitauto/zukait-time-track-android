@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {reconcile}=require('../scripts/negative-stock-reconciliation.cjs');
+const m=(id,physicalDelta,recordedAt='2026-12-01T00:00:00+04:00',action='ISSUE')=>({id,materialId:'M',brandId:'B',physicalDelta,recordedAt,action});
+const rows=[m(1,-5),m(2,6,undefined,'PURCHASE'),m(3,-3),m(4,10,undefined,'PURCHASE')];
+[-5,1,-2,8].forEach((expected,i)=>assert.equal(reconcile(rows.slice(0,i+1))[0].physical,expected));
+assert.deepEqual(reconcile([m(5,99,'2026-11-30T23:59:59+04:00')]),[]);
+assert.equal(reconcile([rows[0],rows[0]])[0].physical,-5);
+assert.throws(()=>reconcile([rows[0],m(1,-6)]),/MOVEMENT_ID_CONFLICT/);
+assert.equal(reconcile([m(6,0.1),m(7,0.2)])[0].physical,0.3);
+assert.equal(reconcile([m(8,50,undefined,'OPENING'),rows[0]])[0].physical,-5);
+assert.throws(()=>reconcile([m(9,'bad')]),/INVALID_QUANTITY/);
+console.log('10 cutoff reference assertions passed');
