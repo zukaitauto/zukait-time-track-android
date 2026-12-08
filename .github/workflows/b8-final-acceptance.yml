@@ -7,6 +7,8 @@ on:
       - '.github/workflows/b8-final-acceptance.yml'
       - 'app/src/main/**'
       - 'tests/**'
+      - 'supabase/qa/staff-timer/**'
+      - 'supabase/functions/workshop-api/**'
 permissions:
   contents: read
 jobs:
@@ -16,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [timer-recovery, erp-regression, android-build]
+        suite: [timer-recovery, erp-regression, android-build, clean-backend]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +28,37 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --include=dev
+      - name: Clean backend installation and Job Card/QC regression
+        if: matrix.suite == 'clean-backend'
+        run: |
+          node supabase/qa/staff-timer/b6_job_cards_test.mjs
+          node supabase/qa/staff-timer/b7_qc_test.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {PGlite} from '@electric-sql/pglite';
+          const db = new PGlite();
+          try {
+            await db.exec(`create role anon; create role authenticated; create role service_role;
+              create schema private;
+              create table private.qa_timer_assignment_records(id text primary key,source_revision bigint,record jsonb,record_position bigint,record_revision bigint default 1);
+              create table private.qa_timer_session_records(like private.qa_timer_assignment_records including all);
+              create table private.qa_timer_audit_records(request_id text primary key,source_revision bigint,record jsonb,record_position bigint,record_revision bigint default 1);
+              create table public.staff_credentials(user_id text primary key,display_name text,role text,department text,active boolean,must_change boolean);
+              create table public.staff_sessions(user_id text,token_hash text primary key,revoked_at timestamptz);
+              create table public.workshop_state(id text primary key,data jsonb,revision bigint);
+              insert into public.workshop_state values('main','{}',1);`);
+            for(const phase of ['b1_start_resume','b2_pause_finish','b3_duty','b4_management','b5_reporting','b6_job_cards','b7_qc','b8_live_preview','b8_direct_employee_timer','b8_direct_staff']) {
+              await db.exec(readFileSync('supabase/qa/staff-timer/'+phase+'.sql','utf8'));
+              console.log('Installed '+phase);
+            }
+            for(const signature of ['public.zukait_qa_b8_live_status(text)','public.zukait_qa_b8_employee_time(text,jsonb)','public.zukait_qa_b8_employee_read(text,text)','public.zukait_qa_b8_staff(text,text,jsonb)']){
+              for(const role of ['anon','authenticated']) assert.equal((await db.query('select has_function_privilege($1,$2,\'EXECUTE\') as allowed',[role,signature])).rows[0].allowed,false);
+              assert.equal((await db.query('select has_function_privilege($1,$2,\'EXECUTE\') as allowed',['service_role',signature])).rows[0].allowed,true);
+            }
+            console.log('PASS clean backend installation and private RPC privileges');
+          } finally {await db.close();}
+          JS
       - name: Timer, synchronization, permissions and recovery
         if: matrix.suite == 'timer-recovery'
         run: |
