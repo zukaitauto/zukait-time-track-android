@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      ZUKAIT_B8_TEST_KEY: ${{ secrets.ZUKAIT_B8_TEST_KEY }}
+      ZUKAIT_B8_TEST_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
       ZUKAIT_B8_TEST_EMPLOYEE: ${{ secrets.ZUKAIT_B8_TEST_EMPLOYEE }}
       ZUKAIT_B8_TEST_OTHER_EMPLOYEE: ${{ secrets.ZUKAIT_B8_TEST_OTHER_EMPLOYEE }}
     steps:
