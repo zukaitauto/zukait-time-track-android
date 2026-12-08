@@ -113,6 +113,24 @@ try{
   assert.equal(afterWait.data.data.sessions.length,3);
   assert.ok(afterWait.data.data.sessions.every(s=>s.end!=null));
   assert.equal((await call({action:'live_status'})).data.rows[0].status,'Available');
+  const wait2={...waiting,assignment_id:'qa-b1-assignment-b8-wait2-'+suffix,action_id:'b8-wait2-start-'+suffix,new_session_id:'wait2-'+suffix,client_time:Date.now()};
+  const activeWait=await call({action:'employee_time_action',...wait2});
+  assert.equal(activeWait.status,200,JSON.stringify({code:activeWait.data.code}));
+  assert.equal(activeWait.data.status,'ID001');
+  const nextJob={...start,job:job+'-next',assignment_id:assignment+'-next',action_id:'b8-next-start-'+suffix,new_session_id:'next-'+suffix,client_time:Date.now()};
+  const transition=await call({action:'employee_time_action',...nextJob});
+  assert.equal(transition.status,200,JSON.stringify({code:transition.data.code}));
+  assert.equal(transition.data.status,'Working');
+  const closed=transition.data.closed_sessions.find(s=>s.id===activeWait.data.session.id);
+  assert.ok(closed);
+  assert.equal(closed.end,transition.data.session.start);
+  assert.ok(transition.data.closed_assignments.some(a=>a.id===wait2.assignment_id&&a.completed===true));
+  const readTransition=await call({action:'load'});
+  assert.equal(readTransition.status,200);
+  assert.equal(readTransition.data.data.sessions.filter(s=>s.end==null).length,1);
+  const nextFinish=await call({action:'employee_time_action',...nextJob,event_type:'FINISH',action_id:'b8-next-finish-'+suffix,session_id:transition.data.session.id});
+  assert.equal(nextFinish.status,200);
+  assert.equal(nextFinish.data.status,'Available');
   console.log(JSON.stringify(observations));
   console.log('Hosted direct Employee timer passed Start, lost reply replay, Pause, Resume, Finish, owner isolation and scoped readback.');
 } finally {
