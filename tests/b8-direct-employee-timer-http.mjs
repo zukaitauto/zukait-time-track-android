@@ -196,6 +196,67 @@ try{
   const [fa,fb]=await Promise.all([send(finishRace(parallelA,aa.data.session.id)),send(finishRace(parallelB,bb.data.session.id),enemy)]);
   assert.equal(fa.status,200);assert.equal(fb.status,200);
   assert.equal(fa.data.status,'Available');assert.equal(fb.data.status,'Available');
+  // Exercise the actual employee journal handler across fresh browser contexts.
+  const source=readFileSync('app/src/main/assets/v74_updates.js','utf8');
+  const begin=source.indexOf('/* V300 SERVER-AUTHORITATIVE EMPLOYEE TIME CONTROLS');
+  const end=source.indexOf('/* EMPLOYEE OCEAN TIMER',begin);
+  assert.ok(begin>=0&&end>begin);
+  const journalKey='zukait_employee_time_pending_v1:'+employee;
+  const journal=new Map();
+  const commands=[];
+  let browser;
+  function reopen(actor=employee,transport=async()=>{throw Error('NETWORK')},data={assign:[],sessions:[]}){
+    browser?.window.close();
+    browser=new JSDOM('<!doctype html><body><div id="employeeView"></div></body>',{url:'https://b8-reopen.invalid',runScripts:'outside-only'});
+    const win=browser.window;
+    Object.defineProperty(win,'localStorage',{value:{getItem:k=>journal.get(k)??null,setItem:(k,v)=>journal.set(k,String(v)),removeItem:k=>journal.delete(k)}});
+    win.me={id:actor,role:'Employee'};
+    win.state=data;
+    win.activeSession=emp=>data.sessions.find(x=>x.emp===emp&&x.end==null)||null;
+    win.render=()=>{};
+    win.closeModal=()=>{};
+    win.v74Msg=(message,title)=>({message,title});
+    win.zukaitCloud={employeeTimeAction:async command=>{commands.push(JSON.parse(JSON.stringify(command)));return transport(command)},pull:async()=>true,pullLiveStatus:async()=>true};
+    win.eval(source.slice(begin,end));
+    return win;
+  }
+  try{
+    // Use the actual Start control to create a durable command before transmission.
+    let win=reopen(employee,async()=>{throw Error('NETWORK')},{assign:[{id:assignment,emp:employee,job,completed:false}],sessions:[]});
+    await win.start(job);
+    const original=JSON.parse(journal.get(journalKey)).command;
+    assert.equal(original.event_type,'START');
+    assert.ok(original.action_id&&original.client_time);
+    const before=commands.length;
+    win=reopen(employee+'-foreign');
+    await win.zukaitEmployeeTimeAuthority.recoverPending();
+    assert.equal(commands.length,before,'account switch must not replay original journal');
+    assert.ok(journal.has(journalKey));
+    win=reopen();
+    await win.zukaitEmployeeTimeAuthority.recoverPending();
+    assert.deepEqual(commands.at(-1),original);
+    assert.deepEqual(JSON.parse(journal.get(journalKey)).command,original);
+    win=reopen(employee,async c=>({ok:true,audit:{confirmed:true,id:c.action_id,emp:employee,type:c.event_type}}));
+    await win.zukaitEmployeeTimeAuthority.recoverPending();
+    assert.deepEqual(commands.at(-1),original);
+    assert.equal(journal.has(journalKey),false);
+    const count=commands.length;
+    win=reopen();
+    await win.zukaitEmployeeTimeAuthority.recoverPending();
+    assert.equal(commands.length,count);
+    for(const [type,control] of [['PAUSE','v74Pause'],['FINISH','v74Finish']]){
+      const active={id:'browser-session',emp:employee,job,assignmentId:assignment,end:null};
+      win=reopen(employee,async()=>{throw Error('NETWORK')},{assign:[],sessions:[active]});
+      await win[control]();
+      const pending=JSON.parse(journal.get(journalKey)).command;
+      assert.equal(pending.event_type,type);
+      win=reopen(employee,async c=>({ok:true,audit:{confirmed:true,id:c.action_id,emp:employee,type:c.event_type}}));
+      await win.zukaitEmployeeTimeAuthority.recoverPending();
+      assert.deepEqual(commands.at(-1),pending);
+      assert.equal(journal.has(journalKey),false);
+    }
+    console.log('PASS simulated browser reopening: actual employee controls and journal handler, original command, account isolation, repeated reopening');
+  }finally{browser?.window.close();}
   console.log(JSON.stringify(observations));
   console.log('Hosted direct Employee timer passed Start, lost reply replay, Pause, Resume, Finish, owner isolation and scoped readback.');
 } finally {
