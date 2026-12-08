@@ -284,6 +284,29 @@ try{
       assert.equal(journal.has(journalKey),false);
     }
     console.log('PASS actual journal recovery against hosted QA duplicate receipts after simulated reopening');
+    // An obsolete, never-committed START must be archived only on authoritative completion evidence.
+    const obsolete={...start,action_id:'b8-obsolete-'+suffix,new_session_id:'obsolete-'+suffix};
+    const actualLoad=await call({action:'load'});
+    assert.equal(actualLoad.status,200);
+    assert.ok(actualLoad.data.data.assign.some(a=>a.id===assignment&&a.completed===true));
+    journal.set(journalKey,JSON.stringify({actor:employee,command:obsolete,label:'Starting '+job}));
+    win=reopen(employee,async()=>{const e=Error('job_identity_stale');e.code='job_identity_stale';throw e});
+    const cloudSource=readFileSync('app/src/main/assets/cloud_sync.js','utf8');
+    const inspectStart=cloudSource.indexOf('  async function inspectObsoleteEmployeeStart(');
+    const inspectEnd=cloudSource.indexOf('  async function timeManagement(',inspectStart);
+    assert.ok(inspectStart>=0&&inspectEnd>inspectStart);
+    win.sessionEpoch=1;win.sessionToken=()=>session;win.stale=()=>false;
+    win.cloudRevision=actualLoad.data.revision;
+    win.api=async payload=>{assert.equal(payload.action,'load');return (await call(payload)).data};
+    win.zukaitCloud.inspectObsoleteEmployeeStart=win.eval('('+cloudSource.slice(inspectStart,inspectEnd).trim()+')');
+    await win.zukaitEmployeeTimeAuthority.recoverPending();
+    assert.equal(journal.has(journalKey),false);
+    const archived=JSON.parse(journal.get('zukait_employee_time_resolved_v1:'+employee+':'+obsolete.action_id));
+    assert.deepEqual(archived.original.command,obsolete);
+    assert.equal(archived.evidence.kind,'completed_assignment');
+    const afterObsolete=await call({action:'load'});
+    assert.equal(afterObsolete.data.revision,actualLoad.data.revision);
+    console.log('PASS obsolete START archived using actual QA assignment readback and existing recovery handler');
     console.log('PASS simulated browser reopening: actual employee controls and journal handler, original command, account isolation, repeated reopening');
   }finally{browser?.window.close();}
   console.log(JSON.stringify(observations));
