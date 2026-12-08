@@ -258,19 +258,19 @@ begin
         set returned_qty=returned_qty+v_qty,return_credit=return_credit+v_cost
         where id=v_resid returning * into v_res;
       update public.zukait_stock_balances
-        set physical=physical+v_qty,stock_value=stock_value+v_cost,updated_at=now()
+        set physical=physical+v_qty,stock_value=stock_value+case when v_signed and physical<0 then v_cost*greatest(0,physical+v_qty)/v_qty else v_cost end,updated_at=now()
         where material_id=v_material and brand_id=v_brand returning * into v_item;
       v_pdelta:=v_qty; v_cdelta:=v_cost;
     elsif v_op='ADJUST' then
       if v_note='' then raise exception 'REASON_REQUIRED' using errcode='22023'; end if;
       v_qty:=nullif(p_data->>'countedQuantity','')::numeric;
-      if v_qty is null or v_qty<v_item.reserved
+      if v_qty is null or v_qty<0 or (not v_signed and v_qty<v_item.reserved)
         then raise exception 'COUNT_BELOW_RESERVED' using errcode='22023'; end if;
       v_delta:=v_qty-v_item.physical;
       v_price:=case when v_signed then public.zukait_stock_effective_price(v_material,v_brand,now()) when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end;
       v_total:=v_delta*v_price;
       update public.zukait_stock_balances
-        set physical=v_qty, stock_value=case when v_qty=0 then 0 else stock_value+v_total end,
+        set physical=v_qty, stock_value=case when v_qty=0 then 0 when v_signed and physical<=0 then v_qty*v_price when v_signed and v_qty<physical then stock_value*v_qty/physical else stock_value+v_total end,
             updated_at=now()
         where material_id=v_material and brand_id=v_brand returning * into v_item;
       v_pdelta:=v_delta; v_cdelta:=v_total;
