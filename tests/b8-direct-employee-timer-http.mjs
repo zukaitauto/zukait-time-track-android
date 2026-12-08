@@ -18,6 +18,7 @@ const employee='qa-b1-emp-b8-direct-http-'+suffix;
 const assignment='qa-b1-assignment-b8-direct-http-'+suffix;
 const job='qa-b1-job-b8-direct-http-'+suffix;
 const observations=[];
+const inDuty=process.env.ZUKAIT_QA_IN_DUTY!=='f';
 
 async function call(command,token=session) {
   const input=JSON.stringify(command);
@@ -110,6 +111,17 @@ try{
   assert.equal((await call({action:'live_status'})).data.rows[0].status,'Available');
   const waiting={...start,job:'ID001',assignment_id:'qa-b1-assignment-b8-wait-'+suffix,action_id:'b8-wait-start-'+suffix,new_session_id:'wait-'+suffix,client_time:Date.now()};
   const wait=await call({action:'employee_time_action',...waiting});
+  if(!inDuty){
+    assert.equal(wait.status,409);
+    assert.equal(wait.data.code,'id001_outside_duty');
+    const read=await call({action:'load'});
+    assert.equal(read.status,200);
+    assert.equal(read.data.data.sessions.length,2);
+    assert.equal(read.data.revision,loaded.data.revision);
+    console.log('PASS outside-duty ID001 rejection without a write; positive ID001 cases require an in-duty run');
+  }
+  let activeWait,wait2;
+  if(inDuty){
   assert.equal(wait.status,200,JSON.stringify({code:wait.data.code}));
   assert.equal(wait.data.status,'ID001');
   assert.equal((await call({action:'live_status'})).data.rows[0].status,'ID001');
@@ -128,18 +140,21 @@ try{
   assert.equal(afterWait.data.data.sessions.length,3);
   assert.ok(afterWait.data.data.sessions.every(s=>s.end!=null));
   assert.equal((await call({action:'live_status'})).data.rows[0].status,'Available');
-  const wait2={...waiting,assignment_id:'qa-b1-assignment-b8-wait2-'+suffix,action_id:'b8-wait2-start-'+suffix,new_session_id:'wait2-'+suffix,client_time:Date.now()};
-  const activeWait=await call({action:'employee_time_action',...wait2});
+  wait2={...waiting,assignment_id:'qa-b1-assignment-b8-wait2-'+suffix,action_id:'b8-wait2-start-'+suffix,new_session_id:'wait2-'+suffix,client_time:Date.now()};
+  activeWait=await call({action:'employee_time_action',...wait2});
   assert.equal(activeWait.status,200,JSON.stringify({code:activeWait.data.code}));
   assert.equal(activeWait.data.status,'ID001');
+  }
   const nextJob={...start,job:job+'-next',assignment_id:assignment+'-next',action_id:'b8-next-start-'+suffix,new_session_id:'next-'+suffix,client_time:Date.now()};
   const transition=await call({action:'employee_time_action',...nextJob});
   assert.equal(transition.status,200,JSON.stringify({code:transition.data.code}));
   assert.equal(transition.data.status,'Working');
+  if(inDuty){
   const closed=transition.data.closed_sessions.find(s=>s.id===activeWait.data.session.id);
   assert.ok(closed);
   assert.equal(closed.end,transition.data.session.start);
   assert.ok(transition.data.closed_assignments.some(a=>a.id===wait2.assignment_id&&a.completed===true));
+  }
   const readTransition=await call({action:'load'});
   assert.equal(readTransition.status,200);
   assert.equal(readTransition.data.data.sessions.filter(s=>s.end==null).length,1);
@@ -310,7 +325,7 @@ try{
     console.log('PASS simulated browser reopening: actual employee controls and journal handler, original command, account isolation, repeated reopening');
   }finally{browser?.window.close();}
   // Check complete isolated employee histories, including ID001 handoff periods.
-  for(const [token,owner,expected] of [[session,employee,7],[device,employee,7],[enemy,'qa-b1-emp-b8-direct-http-other-'+suffix,2]]){
+  for(const [token,owner,expected] of [[session,employee,inDuty?7:5],[device,employee,inDuty?7:5],[enemy,'qa-b1-emp-b8-direct-http-other-'+suffix,2]]){
     const read=await call({action:'load'},token);
     assert.equal(read.status,200);
     const rows=read.data.data.sessions;
