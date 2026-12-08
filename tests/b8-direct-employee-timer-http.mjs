@@ -167,7 +167,15 @@ try{
   assert.equal(pa.status,200);assert.equal(pb.status,200);
   assert.equal(pa.data.status,'Paused');assert.equal(pb.data.status,'Paused');
   const resumeRace=c=>({...c,action_id:c.action_id+'-resume',new_session_id:c.new_session_id+'-resume',client_time:Date.now()});
-  const [aa,bb]=await Promise.all([send(resumeRace(parallelA)),send(resumeRace(parallelB),enemy)]);
+  const resumeA=resumeRace(parallelA);
+  const rival={...resumeA,action_id:resumeA.action_id+'-device',new_session_id:resumeA.new_session_id+'-device',device_id:'QA-device-2'};
+  const [one,two,bb]=await Promise.all([send(resumeA),send(rival,device),send(resumeRace(parallelB),enemy)]);
+  assert.deepEqual([one.status,two.status].sort(),[200,409]);
+  const aa=one.status===200?one:two;
+  const deviceRead=await call({action:'load'},device);
+  assert.equal(deviceRead.status,200);
+  assert.equal(deviceRead.data.data.sessions.filter(s=>s.end==null).length,1);
+  assert.ok(deviceRead.data.data.sessions.some(s=>s.id===aa.data.session.id&&s.end==null));
   assert.equal(aa.status,200);assert.equal(bb.status,200);
   assert.equal(aa.data.status,'Working');assert.equal(bb.data.status,'Working');
   assert.notEqual(aa.data.session.id,a.data.session.id);assert.notEqual(bb.data.session.id,b.data.session.id);
