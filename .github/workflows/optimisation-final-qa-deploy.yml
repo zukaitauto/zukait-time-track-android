@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 56d06e2eef3afb8a2202d671fbcf99a78e33fe74
+          ref: 64ccf639744536ba45db2a28c1fdf113dee87346
       - uses: supabase/setup-cli@v1
         with:
           version: latest
@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           test "$QA_REF" = omqgkqknbdcnotabffek
           test "$QA_FUNCTION" = workshop-api-optimisation-final-qa
-          test "$(git rev-parse HEAD)" = 56d06e2eef3afb8a2202d671fbcf99a78e33fe74
+          test "$(git rev-parse HEAD)" = 64ccf639744536ba45db2a28c1fdf113dee87346
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
             echo "::error::Missing deployment token. Set ZUKAIT_QA_SUPABASE_ACCESS_TOKEN as a GitHub Actions secret."
             exit 1
