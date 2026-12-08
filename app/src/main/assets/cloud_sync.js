@@ -1654,6 +1654,25 @@
     status(cloudDirty?'OFFLINE — CHANGE QUEUED':'OFFLINE — LOCAL CACHE','warn');
     publishLiveStatus(false);
   });
+  async function materialEntry(operation,input){
+    if(!me?.id||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
+    if(!navigator.onLine)throw Error('NETWORK');
+    const epoch=sessionEpoch,actor=String(me.id);
+    if(cloudDirty||cloudPushing||localStorage.getItem(PENDING_KEY)){
+      const local=payloadState();
+      if(!lastSyncedState||permissionBlocked(local)||['consumables','jobs','users'].some(k=>!same(local[k],lastSyncedState[k])))throw Error('MATERIAL_SYNC_PENDING');
+    }
+    const r=await api({action:'consumables_material_entry',operation,input});
+    if(stale(epoch)||String(me?.id)!==actor)throw Error('STALE_SESSION');
+    if(!r?.ok)throw Error(r?.code||'MATERIAL_ENTRY_FAILED');
+    if(r.row?.clientRequestId!==input.clientRequestId||String(r.row?.jobCard)!==String(input.jobCard).trim().toUpperCase()||r.row?.locked!==true||!Number.isSafeInteger(Number(r.server_revision)))throw Error('MATERIAL_ENTRY_UNCONFIRMED');
+    // Preserve the original merge baseline and all unrelated pending edits.
+    if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY)){
+      try{await pull(true)}catch(e){console.warn('Material saved; refresh pending',e)}
+    }
+    if(stale(epoch))throw Error('STALE_SESSION');
+    return r.row;
+  }
   async function stockRequest(command){
     if(!command||typeof command!=='object')throw Error('INVALID_STOCK_COMMAND');
     const mechanicalCatalog=me?.role==='Mechanical Supervisor'&&command.operation==='CATALOG';
@@ -1691,7 +1710,7 @@
     return api(command);
   }
   window.zukaitCloud={
-    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,checkIndependentQc,refreshIndependentQc,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    resetForSession,init,pull,push,vehicleIndexRequest,materialEntry,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,checkIndependentQc,refreshIndependentQc,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
