@@ -93,6 +93,26 @@ try{
   assert.equal(loaded.data.data.sessions.length,2);
   assert.equal(loaded.data.revision,finished.server_revision);
   assert.equal((await call({action:'live_status'})).data.rows[0].status,'Available');
+  const waiting={...start,job:'ID001',assignment_id:'qa-b1-assignment-b8-wait-'+suffix,action_id:'b8-wait-start-'+suffix,new_session_id:'wait-'+suffix,client_time:Date.now()};
+  const wait=await call({action:'employee_time_action',...waiting});
+  assert.equal(wait.status,200,JSON.stringify({code:wait.data.code}));
+  assert.equal(wait.data.status,'ID001');
+  assert.equal((await call({action:'live_status'})).data.rows[0].status,'ID001');
+  const retry=await call({action:'employee_time_action',...waiting});
+  assert.equal(retry.status,200);
+  assert.equal(retry.data.duplicate,true);
+  const stop={...waiting,event_type:'STOP_ID001',action_id:'b8-wait-stop-'+suffix,session_id:wait.data.session.id};
+  const stopped=await call({action:'employee_time_action',...stop});
+  assert.equal(stopped.status,200,JSON.stringify({code:stopped.data.code}));
+  assert.equal(stopped.data.status,'Available');
+  const stopRetry=await call({action:'employee_time_action',...stop});
+  assert.equal(stopRetry.status,200);
+  assert.equal(stopRetry.data.duplicate,true);
+  const afterWait=await call({action:'load'});
+  assert.equal(afterWait.status,200);
+  assert.equal(afterWait.data.data.sessions.length,3);
+  assert.ok(afterWait.data.data.sessions.every(s=>s.end!=null));
+  assert.equal((await call({action:'live_status'})).data.rows[0].status,'Available');
   console.log(JSON.stringify(observations));
   console.log('Hosted direct Employee timer passed Start, lost reply replay, Pause, Resume, Finish, owner isolation and scoped readback.');
 } finally {
