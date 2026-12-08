@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/b8-isolated-qa-http.yml'
       - 'tests/b8-direct-employee-timer-http.mjs'
+      - 'supabase/qa/staff-timer/b4_management_test.mjs'
+      - 'tests/v2-monthly-incentive-actual-achieved.mjs'
+      - 'tests/shared-incentive-window.mjs'
 permissions:
   contents: read
 concurrency:
@@ -95,4 +98,6 @@ jobs:
           openssl x509 -in "$ca" -noout -subject -checkend 0
           export NODE_EXTRA_CA_CERTS="$ca"
           node supabase/qa/staff-timer/b4_management_test.mjs
+          node --test tests/v2-monthly-incentive-actual-achieved.mjs
+          node tests/shared-incentive-window.mjs
 
