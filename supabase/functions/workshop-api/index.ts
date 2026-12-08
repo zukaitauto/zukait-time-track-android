@@ -7,6 +7,7 @@ import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
 import { invoicePriceApplyApi } from "./extensions/invoice_price_apply_api.js";
 import { consumablesStockApi } from "./extensions/consumables_stock_api.js";
+import { materialEntryApi } from "./extensions/consumables_material_api.js";
 import { stockMasterApi } from "./extensions/stock_master_api.js";
 import { vehicleIndexApprovalApi } from "./extensions/vehicle_index_approval_api.js";
 import { vehicleIndexReadApi } from "./extensions/vehicle_index_read_api.js";
@@ -1424,6 +1425,11 @@ Deno.serve(async (req: Request) => {
           Deno.env.get('ZUKAIT_INVOICE_PRICE_RECONCILE_ENABLED')==='true',
         sessionHash:await sha256Hex(token),computeLiveStatus
       });
+      return reply(result.body,result.status);
+    }
+
+    if(action==='consumables_material_entry') {
+      const result=await materialEntryApi(admin,user,body,computeLiveStatus);
       return reply(result.body,result.status);
     }
 
