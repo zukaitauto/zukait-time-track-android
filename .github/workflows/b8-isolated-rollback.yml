@@ -17,7 +17,7 @@ permissions:
 jobs:
   rollback:
     if: github.ref == 'refs/heads/optimisation/permanent-sync-20261207'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +31,11 @@ jobs:
           node tests/b8-snapshot-compatibility.mjs
       - name: Native PostgreSQL 17 backup and reverse cutover
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y postgresql-17
+          if ! test -x /usr/lib/postgresql/17/bin/initdb; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y postgresql-17
+          fi
+          /usr/lib/postgresql/17/bin/postgres --version
           /usr/bin/time -v bash supabase/qa/staff-timer/batch_c_native_rollback.sh
