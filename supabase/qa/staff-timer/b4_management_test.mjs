@@ -105,6 +105,31 @@ export async function testB4(query, race) {
       await race({query,manageTime,token:tokens[who],command:c,employeeToken:tokens[employee],employee,assignment,job,run});
     }
     assert.equal(await status(),'Open');
+    // Scope duty-end conflict to a new isolated employee and session, not the global worker.
+    const dutyEmp=e+'-duty', dutyAid='qa-b1-assignment-'+run+'-duty', dutySid='qa-b1-session-'+run+'-duty';
+    const dutyToken=randomUUID(), dutyRequest='qa-b1-request-'+run+'-duty-manual';
+    await query("insert into public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change) values($1,'Duty fixture','Employee','Denter',gen_random_uuid()::text,gen_random_uuid()::text,true,false)",[dutyEmp]);
+    tokens[dutyEmp]=dutyToken;
+    try{
+      await query("insert into public.staff_sessions(user_id,token_hash) values($1,$2)",[dutyEmp,dutyToken]);
+      await query("insert into qa_b1.assignment_records(id,record,source_revision,record_position) values($1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'completed',false),1,nextval('qa_b1.candidate_session_pos'))",[dutyAid,dutyEmp,job]);
+      await query("insert into qa_b1.session_records(id,record,source_revision,record_position) values($1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'assignmentId',$4::text,'start',$5::bigint,'end',null),1,nextval('qa_b1.candidate_session_pos'))",[dutySid,dutyEmp,job,dutyAid,base+4.5*3600000]);
+      const originalSession=await query("select record as result from qa_b1.session_records where id=$1",[dutySid]);
+      const originalAssignment=await query("select record as result from qa_b1.assignment_records where id=$1",[dutyAid]);
+      const cutoff=base+5*3600000;
+      assert.equal(await query("select qa_b1.close_due($1,$2,$3,'[]'::jsonb) as result",[dutyEmp,dutySid,cutoff]),true);
+      await assert.rejects(query("select qa_b1.stop_period($1,$2,$3,$4,$5,'PAUSE',$6,$7,'manual',0,'QA') as result",[dutyToken,job,dutyAid,dutySid,dutyRequest,originalSession,originalAssignment]),/stale_records/);
+      assert.equal(await query("select qa_b1.close_due($1,$2,$3,'[]'::jsonb) as result",[dutyEmp,dutySid,cutoff]),false);
+      const closed=await query("select record as result from qa_b1.session_records where id=$1",[dutySid]);
+      assert.equal(closed.end,cutoff);assert.equal(closed.paused,true);
+      assert.equal(await query("select count(*)::int as result from qa_b1.audit_records where request_id=$1",['duty-end:'+dutySid]),1);
+      assert.equal(await query("select count(*)::int as result from qa_b1.audit_records where request_id=$1",[dutyRequest]),0);
+      console.log('PASS isolated duty-end cutoff, stale manual action rejection and duplicate tick protection');
+    }finally{
+      await query("update public.staff_sessions set revoked_at=now() where user_id=$1",[dutyEmp]);
+      await query("delete from qa_b1.session_records where id=$1 and record->>'emp'=$2",[dutySid,dutyEmp]);
+      await query("delete from qa_b1.assignment_records where id=$1 and record->>'emp'=$2",[dutyAid,dutyEmp]);
+    }
     return 'B4 permissions, allocation, correction, accounting inputs, transfer, replay, rollback and both timer races passed';
   } finally {
     await query('delete from qa_b1.audit_records where record->>\'job\'=$1',[job]);
