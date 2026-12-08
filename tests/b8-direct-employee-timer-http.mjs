@@ -131,6 +131,26 @@ try{
   const nextFinish=await call({action:'employee_time_action',...nextJob,event_type:'FINISH',action_id:'b8-next-finish-'+suffix,session_id:transition.data.session.id});
   assert.equal(nextFinish.status,200);
   assert.equal(nextFinish.data.status,'Available');
+  const otherJob=job+'-other', otherAssignment=assignment+'-other';
+  const parallelA={...start,job:job+'-race',assignment_id:assignment+'-race',action_id:'b8-race-a-'+suffix,new_session_id:'race-a-'+suffix,client_time:Date.now()};
+  const parallelB={...parallelA,job:otherJob,assignment_id:otherAssignment,action_id:'b8-race-b-'+suffix,new_session_id:'race-b-'+suffix};
+  const send=(c,t=session)=>call({action:'employee_time_action',...c},t);
+  const [a,b]=await Promise.all([send(parallelA),send(parallelB,enemy)]);
+  assert.equal(a.status,200);assert.equal(b.status,200);
+  const [ra,rb]=await Promise.all([send(parallelA),send(parallelA)]);
+  for(const replay of [ra,rb]) {assert.equal(replay.status,200);assert.equal(replay.data.duplicate,true);assert.equal(replay.data.session.id,a.data.session.id);}
+  const conflicting={...parallelA,action_id:'b8-race-conflict-'+suffix,new_session_id:'race-conflict-'+suffix};
+  assert.equal((await send(conflicting)).status,409);
+  const [la,lb]=await Promise.all([call({action:'load'}),call({action:'load'},enemy)]);
+  assert.equal(la.status,200);assert.equal(lb.status,200);
+  assert.equal(la.data.data.sessions.filter(s=>s.end==null).length,1);
+  assert.equal(lb.data.data.sessions.filter(s=>s.end==null).length,1);
+  assert.ok(la.data.data.sessions.every(s=>s.emp===employee));
+  assert.ok(lb.data.data.sessions.every(s=>s.emp===('qa-b1-emp-b8-direct-http-other-'+suffix)));
+  const finishRace=(c,id)=>({...c,event_type:'FINISH',action_id:c.action_id+'-finish',session_id:id});
+  const [fa,fb]=await Promise.all([send(finishRace(parallelA,a.data.session.id)),send(finishRace(parallelB,b.data.session.id),enemy)]);
+  assert.equal(fa.status,200);assert.equal(fb.status,200);
+  assert.equal(fa.data.status,'Available');assert.equal(fb.data.status,'Available');
   console.log(JSON.stringify(observations));
   console.log('Hosted direct Employee timer passed Start, lost reply replay, Pause, Resume, Finish, owner isolation and scoped readback.');
 } finally {
