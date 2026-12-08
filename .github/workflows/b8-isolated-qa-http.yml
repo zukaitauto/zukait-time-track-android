@@ -5,6 +5,7 @@ on:
     branches: [optimisation/permanent-sync-20261207]
     paths:
       - '.github/workflows/b8-isolated-qa-http.yml'
+      - 'tests/b8-direct-employee-timer-http.mjs'
 permissions:
   contents: read
 concurrency:
