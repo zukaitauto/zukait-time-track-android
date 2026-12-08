@@ -255,6 +255,35 @@ try{
       assert.deepEqual(commands.at(-1),pending);
       assert.equal(journal.has(journalKey),false);
     }
+    // Reopen against real QA receipts for the already committed isolated commands.
+    for(const [command,expectedSession] of [
+      [start,first.session.id],
+      [action('PAUSE','b8-direct-http-pause-'+suffix,first.session.id),first.session.id],
+      [action('FINISH','b8-direct-http-finish-'+suffix,resumed.session.id),resumed.session.id]
+    ]){
+      journal.set(journalKey,JSON.stringify({actor:employee,command,label:'Recover '+command.event_type}));
+      win=reopen(employee,async c=>{
+        const result=await send(c);
+        assert.equal(result.status,200);
+        assert.equal(result.data.duplicate,true);
+        assert.equal(result.data.audit.id,command.action_id);
+        assert.equal(result.data.session.id,expectedSession);
+        throw Error('NETWORK');
+      });
+      await win.zukaitEmployeeTimeAuthority.recoverPending();
+      assert.deepEqual(JSON.parse(journal.get(journalKey)).command,command);
+      win=reopen(employee,async c=>{
+        const result=await send(c);
+        assert.equal(result.status,200);
+        assert.equal(result.data.duplicate,true);
+        assert.equal(result.data.audit.id,command.action_id);
+        return result.data;
+      });
+      await win.zukaitEmployeeTimeAuthority.recoverPending();
+      assert.deepEqual(commands.at(-1),command);
+      assert.equal(journal.has(journalKey),false);
+    }
+    console.log('PASS actual journal recovery against hosted QA duplicate receipts after simulated reopening');
     console.log('PASS simulated browser reopening: actual employee controls and journal handler, original command, account isolation, repeated reopening');
   }finally{browser?.window.close();}
   console.log(JSON.stringify(observations));
