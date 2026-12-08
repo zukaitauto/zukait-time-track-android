@@ -1,6 +1,14 @@
 // QA-only integration test. query(text, parameters) returns the "result" column.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const incentiveSource=fs.readFileSync(new URL('../../../app/src/main/assets/v74_updates.js',import.meta.url),'utf8');
+const incentiveStart=incentiveSource.indexOf('/* V107 INCENTIVE FINAL AUTHORITY');
+const incentiveEnd=incentiveSource.indexOf('/* V108 retired',incentiveStart);
+assert.ok(incentiveStart>=0&&incentiveEnd>incentiveStart);
+function incentiveRead(data,emp,at){const ctx={state:data,window:{},Date,Math,console};vm.runInNewContext(incentiveSource.slice(incentiveStart,incentiveEnd),ctx);return ctx.window.incentiveFor(emp,at);}
+
 import { allocationToken, employeeTimeToken } from '../../functions/workshop-api/time_management_rules.js';
 import { completedRanking } from '../../../app/src/main/assets/workshop_performance.js';
 import { manageTime } from './b4_management.mjs';
@@ -59,6 +67,8 @@ export async function testB4(query, race, launch) {
     const request=await change('ADD_SESSION',work,{start:base,end:base+2*half,workStatus:'PAUSED'});
     const added=await act(manager,request), period=added.changes.sessions[0].after;
     assert.deepEqual(await act(manager,request),added);
+    const incentiveBefore=incentiveRead(await query("select qa_b1.reporting_snapshot($1,'employee',$2) as result",[tokens[manager],e]),e,base+4*half);
+    assert.equal(incentiveBefore.achieved,60);
     await assert.rejects(act(manager,await change('ADD_SESSION',work,{start:base+half,end:base+2*half,workStatus:'PAUSED'})),/overlap/);
     await assert.rejects(act(supervisor,await change('REALLOCATE',work,{targetEmployeeId:other})),/already_started/);
     const corrected=await act(manager,await change('CORRECT_SESSION',work,{sessionId:period.id,start:base,end:base+half,workStatus:'FINISHED'}));
@@ -71,6 +81,12 @@ export async function testB4(query, race, launch) {
     assert.equal(ranking[0].efficiency,200);
     assert.equal(ranking[0].suggested,60);
     assert.equal(ranking[0].actual,30);
+    const incentiveAfter=incentiveRead(report,e,base+4*half);
+    assert.equal(incentiveAfter.achieved,30);
+    assert.equal(incentiveAfter.target,incentiveBefore.target);
+    assert.equal(incentiveAfter.repeat,0);
+    assert.equal(incentiveAfter.incentive,Math.max(0,incentiveAfter.achieved-incentiveAfter.target-incentiveAfter.repeat));
+    console.log('PASS actual incentive authority reads corrected QA time, target unchanged, achieved reduced by 30 minutes');
     const jobReport=await query("select qa_b1.reporting_snapshot($1,'job',$2) as result",[tokens[manager],job]);
     assert.equal(jobReport.progress.completed,1);
     assert.equal(jobReport.completion.status,'Completed');
@@ -90,6 +106,11 @@ export async function testB4(query, race, launch) {
     const reversal=await act(manager,reverse);assert.deepEqual(reversal.changes.sessions[0].before,linkedRow);
     assert.equal(reversal.changes.sessions[0].after.preliminaryReversalEventId,reverse.requestId);
     assert.equal(reversal.changes.sessions[0].after.job,'ID001');
+    const idleReport=await query("select qa_b1.reporting_snapshot($1,'employee',$2) as result",[tokens[manager],e]);
+    const idleIncentive=incentiveRead(idleReport,e,base+4*half);
+    assert.equal(idleIncentive.achieved,60,'ID001 duty time included exactly once after transfer reversal');
+    assert.equal(idleIncentive.target,incentiveAfter.target);
+    console.log('PASS actual incentive authority includes ID001 exactly once after management transfer reversal');
     const before=await view(), failure=await change('ADD_SESSION',work,{start:base+3*half,end:base+4*half,workStatus:'FINISHED'});
     const constraint='b4_test_'+run.replaceAll('-','');
     // Generate only a transient QA check bound to this one synthetic request.
