@@ -10,9 +10,11 @@ const session=process.env.ZUKAIT_B8_TEST_EMPLOYEE;
 const enemy=process.env.ZUKAIT_B8_TEST_OTHER_EMPLOYEE;
 assert.ok(key && session && enemy,'QA employee fixture credentials are required');
 const scope='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-b8-preview';
-const employee='qa-b1-emp-b8-direct-http';
-const assignment='qa-b1-assignment-b8-direct-http';
-const job='qa-b1-job-b8-direct-http';
+const suffix=process.env.ZUKAIT_B8_RUN_SUFFIX;
+assert.match(suffix ?? '', /^[0-9]+-[0-9]+$/);
+const employee='qa-b1-emp-b8-direct-http-'+suffix;
+const assignment='qa-b1-assignment-b8-direct-http-'+suffix;
+const job='qa-b1-job-b8-direct-http-'+suffix;
 const observations=[];
 
 async function call(command,token=session) {
@@ -59,8 +61,8 @@ w.fetch=async (url,options)=>{
   return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 };
 w.eval(readFileSync('app/src/main/assets/cloud_sync.js','utf8'));
-const start={event_type:'START',job,assignment_id:assignment,action_id:'b8-direct-http-start',
-  new_session_id:'direct-http-start',client_time:Date.now(),device_id:'QA'};
+const start={event_type:'START',job,assignment_id:assignment,action_id:'b8-direct-http-start-'+suffix,
+  new_session_id:'direct-http-start-'+suffix,client_time:Date.now(),device_id:'QA'};
 try{
   const first=await w.zukaitCloud.employeeTimeAction(start);
   assert.equal(first.duplicate,true);
@@ -68,16 +70,16 @@ try{
   assert.equal(first.status,'Working');
   assert.ok(w.state.sessions.some(s=>s.id===first.session.id && s.start===first.session.start));
   const action=(type,id,sessionId)=>({...start,event_type:type,action_id:id,session_id:sessionId});
-  const deny=await call({action:'employee_time_action',...action('PAUSE','b8-direct-http-foreign',first.session.id)},enemy);
+  const deny=await call({action:'employee_time_action',...action('PAUSE','b8-direct-http-foreign-'+suffix,first.session.id)},enemy);
   assert.equal(deny.status,409);
-  const paused=await w.zukaitCloud.employeeTimeAction(action('PAUSE','b8-direct-http-pause',first.session.id));
+  const paused=await w.zukaitCloud.employeeTimeAction(action('PAUSE','b8-direct-http-pause-'+suffix,first.session.id));
   assert.equal(paused.status,'Paused');
-  const resumed=await w.zukaitCloud.employeeTimeAction({...start,action_id:'b8-direct-http-resume',new_session_id:'direct-http-resume'});
+  const resumed=await w.zukaitCloud.employeeTimeAction({...start,action_id:'b8-direct-http-resume-'+suffix,new_session_id:'direct-http-resume-'+suffix});
   assert.notEqual(resumed.session.id,first.session.id);
-  const finished=await w.zukaitCloud.employeeTimeAction(action('FINISH','b8-direct-http-finish',resumed.session.id));
+  const finished=await w.zukaitCloud.employeeTimeAction(action('FINISH','b8-direct-http-finish-'+suffix,resumed.session.id));
   assert.equal(finished.assignment.completed,true);
   assert.equal(finished.status,'Available');
-  for (const old of [start,action('PAUSE','b8-direct-http-pause',first.session.id),action('FINISH','b8-direct-http-finish',resumed.session.id)]) {
+  for (const old of [start,action('PAUSE','b8-direct-http-pause-'+suffix,first.session.id),action('FINISH','b8-direct-http-finish-'+suffix,resumed.session.id)]) {
     const replay=await call({action:'employee_time_action',...old});
     assert.equal(replay.status,200);
     assert.equal(replay.data.duplicate,true);
