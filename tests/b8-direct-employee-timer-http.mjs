@@ -147,8 +147,17 @@ try{
   assert.equal(lb.data.data.sessions.filter(s=>s.end==null).length,1);
   assert.ok(la.data.data.sessions.every(s=>s.emp===employee));
   assert.ok(lb.data.data.sessions.every(s=>s.emp===('qa-b1-emp-b8-direct-http-other-'+suffix)));
+  const pauseRace=(c,id)=>({...c,event_type:'PAUSE',action_id:c.action_id+'-pause',session_id:id});
+  const [pa,pb]=await Promise.all([send(pauseRace(parallelA,a.data.session.id)),send(pauseRace(parallelB,b.data.session.id),enemy)]);
+  assert.equal(pa.status,200);assert.equal(pb.status,200);
+  assert.equal(pa.data.status,'Paused');assert.equal(pb.data.status,'Paused');
+  const resumeRace=c=>({...c,action_id:c.action_id+'-resume',new_session_id:c.new_session_id+'-resume',client_time:Date.now()});
+  const [aa,bb]=await Promise.all([send(resumeRace(parallelA)),send(resumeRace(parallelB),enemy)]);
+  assert.equal(aa.status,200);assert.equal(bb.status,200);
+  assert.equal(aa.data.status,'Working');assert.equal(bb.data.status,'Working');
+  assert.notEqual(aa.data.session.id,a.data.session.id);assert.notEqual(bb.data.session.id,b.data.session.id);
   const finishRace=(c,id)=>({...c,event_type:'FINISH',action_id:c.action_id+'-finish',session_id:id});
-  const [fa,fb]=await Promise.all([send(finishRace(parallelA,a.data.session.id)),send(finishRace(parallelB,b.data.session.id),enemy)]);
+  const [fa,fb]=await Promise.all([send(finishRace(parallelA,aa.data.session.id)),send(finishRace(parallelB,bb.data.session.id),enemy)]);
   assert.equal(fa.status,200);assert.equal(fb.status,200);
   assert.equal(fa.data.status,'Available');assert.equal(fb.data.status,'Available');
   console.log(JSON.stringify(observations));
