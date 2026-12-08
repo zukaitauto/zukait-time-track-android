@@ -1352,7 +1352,13 @@ Deno.serve(async (req: Request) => {
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
     // Reject disabled preview requests rather than falling through to legacy writes.
-    if (String(req.url ?? "").replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/, 1)[0].split("/").includes("workshop-api-b8-preview")) {
+    const authorityPath = String(req.url ?? "").replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/, 1)[0].split("/");
+    // Final QA candidate may exercise isolated row authority only for authenticated synthetic fixtures.
+    // Normal workshop users and all production URLs retain the existing authority until cutover is verified.
+    const finalQaFixture = authorityPath.includes("workshop-api-optimisation-final-qa") &&
+      ((user.role === "Employee" && /^qa-b1-emp-b8-/.test(String(user.id))) ||
+       (["Manager","Supervisor"].includes(user.role) && /^qa-b4-b8-(manager|supervisor)-/.test(String(user.id))));
+    if (authorityPath.includes("workshop-api-b8-preview") || finalQaFixture) {
       if (Deno.env.get("ZUKAIT_ROW_AUTHORITY_PREVIEW_ENABLED") !== "true" ||
           Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") !== "https://omqgkqknbdcnotabffek.supabase.co") {
         return reply({ok:false,code:"b8_preview_forbidden"},403);
