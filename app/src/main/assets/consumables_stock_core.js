@@ -17,7 +17,7 @@
   const clone = x => JSON.parse(JSON.stringify(x));
   const key = (m, b) => String(m) + '|' + String(b);
   const empty = () => ({ items: [], reservations: [], movements: [], requests: [] });
-  const available = item => item ? Math.max(0, item.physical - item.reserved) : 0;
+  const available = item => item ? item.physical - item.reserved : 0;
   const avgCost = item => item && item.physical > EPS ? item.value / item.physical : 0;
   const stockLine = item => ({
     materialId: item.materialId, brandId: item.brandId, unit: item.unit,
@@ -41,6 +41,8 @@
       return { state, result: clone(prior.result), replay: true };
     }
     const item = state.items.find(x => x.materialId === input.materialId && x.brandId === input.brandId);
+    const signed = Date.now() >= Date.parse('2026-12-01T00:00:00+04:00');
+    const issueCost = row => { if (!signed || row.physical > EPS) return avgCost(row); if (input.effectiveUnitCost == null) throw Error('STOCK_EFFECTIVE_PRICE_REQUIRED'); return validNumber(input.effectiveUnitCost, 'COST'); };
     let result;
     function log(type, itemRow, qty, detail) {
       const event = { id: nextId(state, 'mov'), type, materialId: itemRow.materialId,
@@ -79,7 +81,7 @@
       if (!['total','unit'].includes(method)) throw Error('PRICE_METHOD_REQUIRED');
       const p = validNumber(input.price, 'PRICE', true);
       const total = method === 'total' ? p : q * p;
-      row.value += total;
+      row.value += signed && row.physical < 0 ? total * Math.max(0, row.physical + q) / q : total;
       row.physical += q;
       log('PURCHASE', row, q, { unitCost: total/q, totalPurchase: total, averageAfter: avgCost(row) });
       result = stockLine(row);
@@ -88,8 +90,8 @@
       const q = validNumber(input.quantity, 'QUANTITY', true);
       const jc = String(input.jobCard || '').trim().toUpperCase();
       if (!jc) throw Error('JOB_CARD_REQUIRED');
-      if (q > available(row) + EPS) throw Error('INSUFFICIENT_STOCK');
-      const cost = avgCost(row);
+      if (!signed && q > available(row) + EPS) throw Error('INSUFFICIENT_STOCK');
+      const cost = issueCost(row);
       const r = { id: nextId(state, 'res'), materialId: row.materialId, brandId: row.brandId,
         jobCard: jc, status: 'reserved', lots: [{ quantity: q, unitCost: cost }],
         finalisedLots: [], returnedLots: [], reservedQty: q, actualQty: 0, finalCost: 0, returnCredit: 0, netCost: 0 };
@@ -102,8 +104,8 @@
       const row = state.items.find(x => x.materialId === r.materialId && x.brandId === r.brandId);
       const target = validNumber(input.quantity, 'QUANTITY');
       const delta = target - r.reservedQty;
-      if (delta > available(row) + EPS) throw Error('INSUFFICIENT_STOCK');
-      if (delta > EPS) r.lots.push({ quantity: delta, unitCost: avgCost(row) });
+      if (!signed && delta > available(row) + EPS) throw Error('INSUFFICIENT_STOCK');
+      if (delta > EPS) r.lots.push({ quantity: delta, unitCost: issueCost(row) });
       if (delta < -EPS) {
         let toRelease = -delta;
         for (let i = r.lots.length - 1; i >= 0 && toRelease > EPS; i--) {
@@ -141,10 +143,11 @@
         }
       }
       if (left > EPS) throw Error('LOT_SUM_MISMATCH');
+      const before = row.physical;
       row.physical -= q;
       row.reserved -= r.reservedQty;
-      row.value -= cost;
-      if (row.physical < EPS) { row.physical = 0; row.value = 0; }
+      row.value = signed ? (before > EPS ? row.value * Math.max(0, row.physical) / before : 0) : row.value - cost;
+      if (!signed && row.physical < EPS) { row.physical = 0; row.value = 0; }
       if (row.value < -EPS) throw Error('NEGATIVE_STOCK_VALUE');
       r.status = 'finalised'; r.actualQty = q; r.finalCost = cost; r.netCost = cost;
       const released = r.reservedQty - q;
@@ -174,7 +177,7 @@
         }
       }
       if (left>EPS) throw Error('RETURN_LOT_MISMATCH');
-      row.physical += q; row.value += credit;
+      row.value += signed && row.physical < 0 ? credit * Math.max(0, row.physical + q) / q : credit; row.physical += q;
       r.returnCredit = (r.returnCredit || 0) + credit;
       r.netCost = r.finalCost - r.returnCredit;
       log('RETURNED', row, q, { reservationId:r.id, jobCard:r.jobCard, credit });
@@ -185,9 +188,9 @@
       const why = String(input.reason || '').trim();
       if (!why) throw Error('REASON_REQUIRED');
       const q = validNumber(input.countedQuantity, 'QUANTITY');
-      if (q + EPS < row.reserved) throw Error('COUNT_BELOW_RESERVED');
+      if (!signed && q + EPS < row.reserved) throw Error('COUNT_BELOW_RESERVED');
       const diff = q - row.physical;
-      row.value += diff * avgCost(row); row.physical = q;
+      row.value = signed && row.physical <= 0 ? (q > EPS ? q * issueCost(row) : 0) : row.value + diff * avgCost(row); row.physical = q;
       if (q < EPS) row.value = 0;
       log('ADJUSTED', row, diff, { reason:why, countedQuantity:q });
       result = stockLine(row);
