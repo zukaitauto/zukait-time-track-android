@@ -8,6 +8,8 @@ const run=promisify(execFile);
 const key=process.env.ZUKAIT_B8_TEST_KEY;
 const session=process.env.ZUKAIT_B8_TEST_EMPLOYEE;
 const enemy=process.env.ZUKAIT_B8_TEST_OTHER_EMPLOYEE;
+const device=process.env.ZUKAIT_B8_TEST_DEVICE_SESSION;
+assert.ok(device && device!==session,'Independent device token required');
 assert.ok(key && session && enemy,'QA employee fixture credentials are required');
 const scope='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-b8-preview';
 const suffix=process.env.ZUKAIT_B8_RUN_SUFFIX;
@@ -42,7 +44,7 @@ assert.equal(forbidden.status,403);
 
 const dom=new JSDOM('<!doctype html><body></body>',{url:'https://b8-timer.invalid',runScripts:'outside-only'});
 const w=dom.window;
-let loseStartReply=true;
+const lostReplies=new Set(['START','PAUSE','FINISH']);
 w.me={id:employee,role:'Employee'};
 w.state=initial.data.data;
 w.users=w.state.users;
@@ -54,8 +56,8 @@ w.fetch=async (url,options)=>{
   assert.equal(options.headers['x-zukait-session'],session);
   const command=JSON.parse(options.body);
   const {status,data}=await call(command);
-  if (command.action==='employee_time_action' && command.event_type==='START' && status===200 && loseStartReply) {
-    loseStartReply=false;
+  if (command.action==='employee_time_action' && status===200 && lostReplies.has(command.event_type)) {
+    lostReplies.delete(command.event_type);
     throw new Error('Injected lost response after commit');
   }
   return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
@@ -74,9 +76,11 @@ try{
   assert.equal(deny.status,409);
   const paused=await w.zukaitCloud.employeeTimeAction(action('PAUSE','b8-direct-http-pause-'+suffix,first.session.id));
   assert.equal(paused.status,'Paused');
+  assert.equal(paused.duplicate,true);
   const resumed=await w.zukaitCloud.employeeTimeAction({...start,action_id:'b8-direct-http-resume-'+suffix,new_session_id:'direct-http-resume-'+suffix});
   assert.notEqual(resumed.session.id,first.session.id);
   const finished=await w.zukaitCloud.employeeTimeAction(action('FINISH','b8-direct-http-finish-'+suffix,resumed.session.id));
+  assert.equal(finished.duplicate,true);
   assert.equal(finished.assignment.completed,true);
   assert.equal(finished.status,'Available');
   for (const old of [start,action('PAUSE','b8-direct-http-pause-'+suffix,first.session.id),action('FINISH','b8-direct-http-finish-'+suffix,resumed.session.id)]) {
@@ -137,10 +141,10 @@ try{
   const send=(c,t=session)=>call({action:'employee_time_action',...c},t);
   const [a,b]=await Promise.all([send(parallelA),send(parallelB,enemy)]);
   assert.equal(a.status,200);assert.equal(b.status,200);
-  const [ra,rb]=await Promise.all([send(parallelA),send(parallelA)]);
+  const [ra,rb]=await Promise.all([send(parallelA),send(parallelA,device)]);
   for(const replay of [ra,rb]) {assert.equal(replay.status,200);assert.equal(replay.data.duplicate,true);assert.equal(replay.data.session.id,a.data.session.id);}
   const conflicting={...parallelA,action_id:'b8-race-conflict-'+suffix,new_session_id:'race-conflict-'+suffix};
-  assert.equal((await send(conflicting)).status,409);
+  assert.equal((await send(conflicting,device)).status,409);
   const [la,lb]=await Promise.all([call({action:'load'}),call({action:'load'},enemy)]);
   assert.equal(la.status,200);assert.equal(lb.status,200);
   assert.equal(la.data.data.sessions.filter(s=>s.end==null).length,1);
