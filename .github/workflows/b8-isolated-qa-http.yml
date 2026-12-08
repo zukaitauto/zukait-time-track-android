@@ -44,6 +44,8 @@ jobs:
           '
           export ZUKAIT_B8_TEST_EMPLOYEE="$(openssl rand -hex 32)"
           export ZUKAIT_B8_TEST_OTHER_EMPLOYEE="$(openssl rand -hex 32)"
+          export ZUKAIT_B8_TEST_DEVICE_SESSION="$(openssl rand -hex 32)"
+          echo "::add-mask::$ZUKAIT_B8_TEST_DEVICE_SESSION"
           echo "::add-mask::$ZUKAIT_B8_TEST_EMPLOYEE"
           echo "::add-mask::$ZUKAIT_B8_TEST_OTHER_EMPLOYEE"
           emp="qa-b1-emp-b8-direct-http-$ZUKAIT_B8_RUN_SUFFIX"
@@ -52,14 +54,15 @@ jobs:
           job="qa-b1-job-b8-direct-http-$ZUKAIT_B8_RUN_SUFFIX"
           h1="$(printf %s "$ZUKAIT_B8_TEST_EMPLOYEE" | sha256sum | cut -d' ' -f1)"
           h2="$(printf %s "$ZUKAIT_B8_TEST_OTHER_EMPLOYEE" | sha256sum | cut -d' ' -f1)"
+          h3="$(printf %s "$ZUKAIT_B8_TEST_DEVICE_SESSION" | sha256sum | cut -d' ' -f1)"
           cleanup() {
             rc=$?
             trap - EXIT
-            if ! psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v h1="$h1" -v h2="$h2" -v emp="$emp" -v other="$other" <<'SQL'
+            if ! psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v h1="$h1" -v h2="$h2" -v h3="$h3" -v emp="$emp" -v other="$other" <<'SQL'
           BEGIN;
-          UPDATE public.staff_sessions SET revoked_at=now() WHERE token_hash IN (:'h1',:'h2') AND user_id IN (:'emp',:'other');
-          UPDATE public.staff_credentials SET active=false WHERE user_id IN (:'emp',:'other') AND EXISTS (SELECT 1 FROM public.staff_sessions s WHERE s.user_id=staff_credentials.user_id AND s.token_hash IN (:'h1',:'h2'));
-          SELECT 1 / CASE WHEN EXISTS (SELECT 1 FROM public.staff_sessions WHERE token_hash IN (:'h1',:'h2') AND revoked_at IS NULL) THEN 0 ELSE 1 END;
+          UPDATE public.staff_sessions SET revoked_at=now() WHERE token_hash IN (:'h1',:'h2',:'h3') AND user_id IN (:'emp',:'other');
+          UPDATE public.staff_credentials SET active=false WHERE user_id IN (:'emp',:'other') AND EXISTS (SELECT 1 FROM public.staff_sessions s WHERE s.user_id=staff_credentials.user_id AND s.token_hash IN (:'h1',:'h2',:'h3'));
+          SELECT 1 / CASE WHEN EXISTS (SELECT 1 FROM public.staff_sessions WHERE token_hash IN (:'h1',:'h2',:'h3') AND revoked_at IS NULL) THEN 0 ELSE 1 END;
           COMMIT;
           SQL
             then
@@ -69,11 +72,11 @@ jobs:
             exit "$rc"
           }
           trap cleanup EXIT
-          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v emp="$emp" -v other="$other" -v aid="$aid" -v job="$job" -v h1="$h1" -v h2="$h2" <<'SQL'
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v emp="$emp" -v other="$other" -v aid="$aid" -v job="$job" -v h1="$h1" -v h2="$h2" -v h3="$h3" <<'SQL'
           BEGIN;
           INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change)
           SELECT id,'B8 isolated HTTP QA','Employee','Mechanical',gen_random_uuid()::text,gen_random_uuid()::text,true,false FROM (VALUES (:'emp'),(:'other')) AS v(id);
-          INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'emp',:'h1'),(:'other',:'h2');
+          INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'emp',:'h1'),(:'other',:'h2'),(:'emp',:'h3');
           INSERT INTO qa_b1.assignment_records(id,record,source_revision,record_position)
           VALUES (:'aid',jsonb_build_object('id',:'aid','emp',:'emp','job',:'job','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')) ,
           ('qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
