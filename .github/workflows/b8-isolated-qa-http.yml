@@ -89,9 +89,9 @@ jobs:
           env -u QA_DATABASE_URL node tests/b8-direct-employee-timer-http.mjs
           node tests/employee-manager-sync-recovery.mjs
           node tests/employee-pause-journal-recovery.mjs
-          # Trust the Supabase CA from its HTTPS origin; never disable TLS verification.
-          ca="$RUNNER_TEMP/supabase-prod-ca-2021.crt"
-          curl --fail --silent --show-error --proto '=https' --max-time 30 https://supabase.com/prod-ca-2021.crt -o "$ca"
+          # Owner-downloaded public QA trust anchor; verify pinned fingerprint.
+          ca="$GITHUB_WORKSPACE/supabase/qa/staff-timer/prod-ca-2021.crt"
+          test "$(openssl x509 -in "$ca" -noout -fingerprint -sha256 | cut -d= -f2)" = '80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA'
           openssl x509 -in "$ca" -noout -subject -checkend 0
           export NODE_EXTRA_CA_CERTS="$ca"
           node supabase/qa/staff-timer/b4_management_test.mjs
