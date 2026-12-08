@@ -74,7 +74,8 @@ jobs:
           SELECT id,'B8 isolated HTTP QA','Employee','Mechanical',gen_random_uuid()::text,gen_random_uuid()::text,true,false FROM (VALUES (:'emp'),(:'other')) AS v(id);
           INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'emp',:'h1'),(:'other',:'h2');
           INSERT INTO qa_b1.assignment_records(id,record,source_revision,record_position)
-          VALUES (:'aid',jsonb_build_object('id',:'aid','emp',:'emp','job',:'job','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos'));
+          VALUES (:'aid',jsonb_build_object('id',:'aid','emp',:'emp','job',:'job','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')) ,
+          ('qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos'));
           COMMIT;
           SQL
-          node tests/b8-direct-employee-timer-http.mjs
+          env -u QA_DATABASE_URL node tests/b8-direct-employee-timer-http.mjs
