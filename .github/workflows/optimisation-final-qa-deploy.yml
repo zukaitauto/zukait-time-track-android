@@ -39,7 +39,7 @@ jobs:
             exit 1
           fi
           cp -a supabase/functions/workshop-api "supabase/functions/$QA_FUNCTION"
-          supabase functions deploy "$QA_FUNCTION" --project-ref "$QA_REF" --no-verify-jwt --use-api
+          supabase functions deploy "$QA_FUNCTION" --project-ref "$QA_REF" --no-verify-jwt --use-api --yes
       - name: Confirm deployed endpoint denies invalid workshop session
         run: |
           set -euo pipefail
