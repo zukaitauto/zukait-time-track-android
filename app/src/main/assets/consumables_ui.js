@@ -999,7 +999,7 @@ window.consCreateMaterial=function(){
   if(typeof save==='function')save();
   const input=document.getElementById('cmNewMaterial');if(input)input.value='';
   const status=document.getElementById('cmSaveMessage');if(status)status.textContent='Material created without a price. Add a brand and price separately when ready.';
-  consMasterSuggest();
+  consMasterSuggest();consRenderMaster();consMasterPairSearch();
  }catch(e){alert(String(e?.message||e))}
 };
 window.consMasterSuggest=function(){
@@ -1112,14 +1112,18 @@ window.consSaveMaster=function(){
 };
 window.consRenderMaster=function(){
  const out=document.getElementById('cmList');if(!out)return;const c=C().ensureState(state),rows=[];
- c.materials.filter(x=>x.active!==false).forEach(m=>c.brands.filter(x=>x.active!==false).forEach(b=>{
-  const ps=c.prices.filter(p=>p.materialId===m.id&&p.brandId===b.id&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom));if(ps.length)rows.push({m,b,p:C().priceAt(state,m.id,b.id,Date.now()),count:ps.length});
- }));
- rows.sort((a,b)=>a.m.name.localeCompare(b.m.name,undefined,{numeric:true,sensitivity:'base'})||a.b.name.localeCompare(b.b.name,undefined,{numeric:true,sensitivity:'base'}));
+ c.materials.filter(x=>x.active!==false).forEach(m=>{
+  const start=rows.length;
+  c.brands.filter(x=>x.active!==false).forEach(b=>{
+   const ps=c.prices.filter(p=>p.materialId===m.id&&p.brandId===b.id&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom));if(ps.length)rows.push({m,b,p:C().priceAt(state,m.id,b.id,Date.now()),count:ps.length});
+  });
+  if(rows.length===start)rows.push({m,b:null,p:null,count:0});
+ });
+ rows.sort((a,b)=>a.m.name.localeCompare(b.m.name,undefined,{numeric:true,sensitivity:'base'})||String(a.b?.name||'').localeCompare(String(b.b?.name||''),undefined,{numeric:true,sensitivity:'base'}));
  const query=String(document.getElementById('cmListSearch')?.value||'').trim().toLocaleLowerCase();
- const filtered=query?rows.filter(r=>query.split(/\s+/).every(t=>(r.m.name+' '+r.b.name).toLocaleLowerCase().includes(t))):rows;
+ const filtered=query?rows.filter(r=>query.split(/\s+/).every(t=>(r.m.name+' '+(r.b?.name||'')+' '+r.m.unit).toLocaleLowerCase().includes(t))):rows;
  out.innerHTML=filtered.length?'<div class="cons-table"><table><tr><th>No.</th><th>Material</th><th>Brand</th><th>Category</th><th>Used In</th><th>Unit</th><th>Price / Unit</th><th>Effective From</th><th>History</th><th>Action</th></tr>'+
- filtered.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>'+esc(r.b.name)+'</td><td>'+esc(r.m.category||'Consumable')+'</td><td>'+esc(r.m.department==='Both'?'Shared':r.m.department==='Mechanical'?'Mechanical':'Paint')+'</td><td>'+esc(r.m.unit)+'</td><td>'+(r.p?'OMR '+Number(r.p.pricePerUnit).toFixed(3):'Not yet effective')+'</td><td>'+(r.p?esc(consOmanPriceDate(r.p.effectiveFrom)):'—')+'</td><td>'+r.count+'</td><td><button class="blue" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)">OPEN</button>'+(r.p?'<button class="secondary" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" data-pid="'+esc(r.p.id)+'" onclick="consEditMasterRow(this.dataset.mid,this.dataset.bid,this.dataset.pid)">EDIT</button>':'')+'<button class="green" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consOpenPriceChange(this.dataset.mid,this.dataset.bid)">CHANGE PRICE</button></td></tr>').join('')+'</table></div>':'<div class="notice">'+(query?'No matching materials or brands.':'No material prices configured yet.')+'</div>';
+ filtered.map((r,i)=>!r.b?'<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>Not assigned</td><td>'+esc(r.m.category||'Consumable')+'</td><td>'+esc(r.m.department==='Both'?'Shared':r.m.department==='Mechanical'?'Mechanical':'Paint')+'</td><td>'+esc(r.m.unit)+'</td><td>Not assigned</td><td>—</td><td>0</td><td><button class="blue" type="button" data-mid="'+esc(r.m.id)+'" onclick="consMasterSelectPair(this.dataset.mid,\'\')">ASSIGN BRAND &amp; PRICE</button></td></tr>':'<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>'+esc(r.b.name)+'</td><td>'+esc(r.m.category||'Consumable')+'</td><td>'+esc(r.m.department==='Both'?'Shared':r.m.department==='Mechanical'?'Mechanical':'Paint')+'</td><td>'+esc(r.m.unit)+'</td><td>'+(r.p?'OMR '+Number(r.p.pricePerUnit).toFixed(3):'Not yet effective')+'</td><td>'+(r.p?esc(consOmanPriceDate(r.p.effectiveFrom)):'—')+'</td><td>'+r.count+'</td><td><button class="blue" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)">OPEN</button>'+(r.p?'<button class="secondary" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" data-pid="'+esc(r.p.id)+'" onclick="consEditMasterRow(this.dataset.mid,this.dataset.bid,this.dataset.pid)">EDIT</button>':'')+'<button class="green" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consOpenPriceChange(this.dataset.mid,this.dataset.bid)">CHANGE PRICE</button></td></tr>').join('')+'</table></div>':'<div class="notice">'+(query?'No matching materials or brands.':'No active materials configured yet.')+'</div>';
 };
 
 function consOmanPriceDate(at=Date.now()){return new Date(Number(at)+4*3600000).toISOString().slice(0,10)}
