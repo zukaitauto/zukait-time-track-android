@@ -45,6 +45,22 @@ jobs:
           npm run test:mechanical:inspection
           npm run test:consumables:stock
           npm run test:traffic
+      - name: Isolated PostgreSQL 17 reception concurrency
+        if: matrix.suite == 'erp-regression'
+        run: |
+          set -euo pipefail
+          if ! test -x /usr/lib/postgresql/17/bin/initdb; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y postgresql-17
+          fi
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          scratch=$(mktemp -d)
+          trap 'pg_ctl -D "$scratch/db" -m fast -w stop >/dev/null 2>&1 || true; rm -rf "$scratch"' EXIT
+          initdb -D "$scratch/db" -U postgres -A trust --no-locale --encoding=UTF8
+          pg_ctl -D "$scratch/db" -l "$scratch/server.log" -o "-h 127.0.0.1 -p 55483 -k $scratch" -w start
+          export PGHOST=127.0.0.1 PGPORT=55483 ZUKAIT_RECEPTION_ISOLATED=1
           npm run test:reception:concurrency
       - uses: actions/setup-java@v4
         if: matrix.suite == 'android-build'
