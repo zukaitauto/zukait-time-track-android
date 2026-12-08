@@ -309,6 +309,19 @@ try{
     console.log('PASS obsolete START archived using actual QA assignment readback and existing recovery handler');
     console.log('PASS simulated browser reopening: actual employee controls and journal handler, original command, account isolation, repeated reopening');
   }finally{browser?.window.close();}
+  // Check complete isolated employee histories, including ID001 handoff periods.
+  for(const [token,owner,expected] of [[session,employee,7],[device,employee,7],[enemy,'qa-b1-emp-b8-direct-http-other-'+suffix,2]]){
+    const read=await call({action:'load'},token);
+    assert.equal(read.status,200);
+    const rows=read.data.data.sessions;
+    assert.equal(rows.length,expected);
+    assert.equal(new Set(rows.map(x=>x.id)).size,rows.length);
+    assert.ok(rows.every(x=>x.emp===owner&&x.end!=null&&Number(x.end)>=Number(x.start)));
+    const sorted=rows.slice().sort((a,b)=>Number(a.start)-Number(b.start)||Number(a.end)-Number(b.end));
+    for(let i=1;i<sorted.length;i++)assert.ok(Number(sorted[i-1].end)<=Number(sorted[i].start),'overlapping periods');
+    assert.equal((await call({action:'live_status'},token)).data.rows[0].status,'Available');
+  }
+  console.log('PASS all isolated employee histories: expected session counts, ownership, no overlaps, no open periods');
   console.log(JSON.stringify(observations));
   console.log('Hosted direct Employee timer passed Start, lost reply replay, Pause, Resume, Finish, owner isolation and scoped readback.');
 } finally {
