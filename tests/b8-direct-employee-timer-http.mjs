@@ -308,8 +308,8 @@ try{
     win=reopen(employee,async()=>{const e=Error('job_identity_stale');e.code='job_identity_stale';throw e});
     const cloudSource=readFileSync('app/src/main/assets/cloud_sync.js','utf8');
     const inspectStart=cloudSource.indexOf('  async function inspectObsoleteEmployeeStart(');
-    const inspectEnd=cloudSource.indexOf('  async function timeManagement(',inspectStart);
-    assert.ok(inspectStart>=0&&inspectEnd>inspectStart);
+    const inspectEnd=cloudSource.indexOf('\n  }',inspectStart)+4;
+    assert.ok(inspectStart>=0&&inspectEnd>inspectStart&&cloudSource.slice(inspectEnd-4,inspectEnd)==='\n  }');
     win.sessionEpoch=1;win.sessionToken=()=>session;win.stale=()=>false;
     win.cloudRevision=actualLoad.data.revision;
     win.api=async payload=>{assert.equal(payload.action,'load');return (await call(payload)).data};
