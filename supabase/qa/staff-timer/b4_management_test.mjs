@@ -108,11 +108,12 @@ export async function testB4(query, race) {
     // Scope duty-end conflict to a new isolated employee and session, not the global worker.
     const dutyEmp=e+'-duty', dutyAid='qa-b1-assignment-'+run+'-duty', dutySid='qa-b1-session-'+run+'-duty';
     const dutyToken=randomUUID(), dutyRequest='qa-b1-request-'+run+'-duty-manual';
+    // Allocate through the same management path rather than competing assignment sequences.
     await query("insert into public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change) values($1,'Duty fixture','Employee','Denter',gen_random_uuid()::text,gen_random_uuid()::text,true,false)",[dutyEmp]);
     tokens[dutyEmp]=dutyToken;
     try{
       await query("insert into public.staff_sessions(user_id,token_hash) values($1,$2)",[dutyEmp,dutyToken]);
-      await query("insert into qa_b1.assignment_records(id,record,source_revision,record_position) values($1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'completed',false),1,nextval('qa_b1.candidate_session_pos'))",[dutyAid,dutyEmp,job]);
+      await query("with locked as materialized (select pg_advisory_xact_lock(hashtextextended('qa_b1_fixture_assignment_position',0))), pos as (select greatest(coalesce(max(record_position),0)+1,nextval('qa_b1.candidate_session_pos')) as n from qa_b1.assignment_records cross join locked) insert into qa_b1.assignment_records(id,record,source_revision,record_position) select $1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'completed',false),1,n from pos",[dutyAid,dutyEmp,job]);
       await query("insert into qa_b1.session_records(id,record,source_revision,record_position) values($1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'assignmentId',$4::text,'start',$5::bigint,'end',null),1,nextval('qa_b1.candidate_session_pos'))",[dutySid,dutyEmp,job,dutyAid,base+4.5*3600000]);
       const originalSession=await query("select record as result from qa_b1.session_records where id=$1",[dutySid]);
       const originalAssignment=await query("select record as result from qa_b1.assignment_records where id=$1",[dutyAid]);
