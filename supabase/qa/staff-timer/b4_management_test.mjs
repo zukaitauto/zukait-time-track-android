@@ -34,6 +34,13 @@ export async function testB4(query, race) {
     const alloc=cmd('ALLOCATE',{minutes:60});
     const first=await act(supervisor,alloc), aid=first.changes.assign[0].after.id;
     assert.deepEqual(await act(supervisor,alloc),first);
+    const employeeReport=await query("select qa_b1.reporting_snapshot($1,'employee',$2) as result",[tokens[e],e]);
+    assert.ok(employeeReport.assign.some(x=>x.id===aid&&x.emp===e&&!x.cancelled));
+    assert.ok(employeeReport.jobs.some(x=>x.no===job));
+    const otherReport=await query("select qa_b1.reporting_snapshot($1,'employee',$2) as result",[tokens[other],other]);
+    assert.ok(!otherReport.assign.some(x=>x.id===aid));
+    await assert.rejects(query("select qa_b1.reporting_snapshot($1,'employee',$2) as result",[tokens[other],e]),/report_permission_denied/);
+    console.log('PASS management allocation visible in employee reporting authority; foreign employee denied');
     await assert.rejects(act(supervisor,{...alloc,minutes:90}),/time_request_reused/);
     await assert.rejects(act(supervisor,{...alloc,requestId:rid()}),/duplicate_assignment/);
     for(const who of [mech,e]) await assert.rejects(act(who,cmd('ALLOCATE',{minutes:1})),/time_permission_denied/);
@@ -59,6 +66,15 @@ export async function testB4(query, race) {
     assert.equal(corrected.changes.sessions[0].after.end,base+half);assert.equal(await status(),'Completed');
     const v=await view();
     assert.equal(completedRanking(v,'2026-12',base+4*half)[0].efficiency,200);
+    const report=await query("select qa_b1.reporting_snapshot($1,'employee',$2) as result",[tokens[manager],e]);
+    const ranking=completedRanking(report,'2026-12',base+4*half);
+    assert.equal(ranking[0].efficiency,200);
+    assert.equal(ranking[0].suggested,60);
+    assert.equal(ranking[0].actual,30);
+    const jobReport=await query("select qa_b1.reporting_snapshot($1,'job',$2) as result",[tokens[manager],job]);
+    assert.equal(jobReport.progress.completed,1);
+    assert.equal(jobReport.completion.status,'Completed');
+    console.log('PASS manager reporting readback and existing completed-work efficiency calculation');
     await act(manager,await change('REOPEN',work));assert.equal(await status(),'Open');
     await query(`insert into qa_b1.assignment_records(id,record,source_revision,record_position) values
      ($1,jsonb_build_object('id',$1::text,'job','ID001','emp',$2::text,'completed',true,'idealRegistrationKey','QA123'),1,nextval('qa_b1.management_assignment_pos'))`,[akey,e]);
