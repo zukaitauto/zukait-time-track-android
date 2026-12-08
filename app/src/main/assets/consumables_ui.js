@@ -1028,18 +1028,21 @@ window.consMasterPairSearch=function(){
  const c=C().ensureState(state),q=String(input.value||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
  // Full list is already displayed below. Never show a duplicate list on empty search.
  if(!q.length){out.innerHTML='';out.classList.add('hidden');return}
- const materials=c.materials.filter(m=>m.active!==false),brands=c.brands.filter(b=>b.active!==false),rows=[],seen=new Set();
+ const materials=c.materials.filter(m=>m.active!==false),brands=c.brands.filter(b=>b.active!==false),rows=[],seen=new Set(),paired=new Set();
  for(const p of c.prices){
    if(!p||p.voided)continue;
    const m=materials.find(x=>x.id===p.materialId),b=brands.find(x=>x.id===p.brandId);
    if(!m||!b)continue;
    const key=JSON.stringify([m.id,b.id]);
-   if(seen.has(key))continue;seen.add(key);
+   if(seen.has(key))continue;seen.add(key);paired.add(m.id);
    if(!q.every(t=>(m.name+' '+b.name+' '+m.unit).toLowerCase().includes(t)))continue;
    rows.push({m,b,p:C().priceAt(state,m.id,b.id,Date.now())});
  }
- rows.sort((a,b)=>a.m.name.localeCompare(b.m.name)||a.b.name.localeCompare(b.b.name));
- out.innerHTML=(rows.length?'<div class="cm-pair-head" aria-hidden="true"><span>Material</span><span>Brand / Unit</span><span>OMR / Unit</span></div>':'')+ (rows.slice(0,50).map(({m,b,p})=>'<button type="button" class="cons-material-result cm-pair-row" data-mid="'+esc(m.id)+'" data-bid="'+esc(b.id)+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)"><b>'+esc(m.name)+'</b><span>'+esc(b.name)+' · '+esc(m.unit)+'</span><small>'+(p?'OMR '+Number(p.pricePerUnit).toFixed(3):'No effective price yet')+'</small></button>').join('')||'<div class="cons-jc-empty">No matching priced pair. Use Add Brand &amp; Price to enter a new brand.</div>')+(rows.length>50?'<div class="cm-pair-more">Showing 50 of '+rows.length+' results. Refine your search.</div>':'');
+ for(const m of materials){
+   if(!paired.has(m.id)&&q.every(t=>(m.name+' '+m.unit).toLowerCase().includes(t)))rows.push({m,b:null,p:null});
+ }
+ rows.sort((a,b)=>a.m.name.localeCompare(b.m.name)||String(a.b?.name||'').localeCompare(String(b.b?.name||'')));
+ out.innerHTML=(rows.length?'<div class="cm-pair-head" aria-hidden="true"><span>Material</span><span>Brand / Unit</span><span>OMR / Unit</span></div>':'')+ (rows.slice(0,50).map(({m,b,p})=>'<button type="button" class="cons-material-result cm-pair-row" data-mid="'+esc(m.id)+'" data-bid="'+esc(b?.id||'')+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)"><b>'+esc(m.name)+'</b><span>'+esc(b?.name||'Brand not assigned')+' · '+esc(m.unit)+'</span><small>'+(p?'OMR '+Number(p.pricePerUnit).toFixed(3):b?'No effective price yet':'Assign Brand &amp; Price')+'</small></button>').join('')||'<div class="cons-jc-empty">No matching material or brand. Use Add Brand &amp; Price to enter a new brand.</div>')+(rows.length>50?'<div class="cm-pair-more">Showing 50 of '+rows.length+' results. Refine your search.</div>':'');
  out.classList.remove('hidden');
 };
 function consMasterOpenEditor(){
@@ -1062,11 +1065,11 @@ window.consMasterNewPair=function(){
 window.consMasterSelectPair=function(mid,bid){
  if(role()!=='Manager')return;
  const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false),b=c.brands.find(x=>x.id===bid&&x.active!==false);
- if(!m||!b)return;
+ if(!m||(bid&&!b))return;
  const input=document.getElementById('cmPairSearch');
- if(input){input.value=m.name+' · '+b.name;input.dataset.mid=m.id;input.dataset.bid=b.id}
+ if(input){input.value=b?m.name+' · '+b.name:m.name;input.dataset.mid=m.id;if(b)input.dataset.bid=b.id;else delete input.dataset.bid}
  document.getElementById('cmMaterial').value=m.name;
- document.getElementById('cmBrand').value=b.name;
+ document.getElementById('cmBrand').value=b?.name||'';
  document.getElementById('cmPairResults')?.classList.add('hidden');
  const date=document.getElementById('cmDate');if(date)date.value=consOmanPriceDate();
  consMasterSuggest();consMasterPairChanged();consMasterOpenEditor();
