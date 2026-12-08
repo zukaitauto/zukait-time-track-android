@@ -1,0 +1,39 @@
+name: B8 isolated QA employee timer HTTP
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimisation/permanent-sync-20261207]
+    paths:
+      - '.github/workflows/b8-isolated-qa-http.yml'
+permissions:
+  contents: read
+concurrency:
+  group: b8-isolated-qa-http
+  cancel-in-progress: false
+jobs:
+  timer:
+    if: github.ref == 'refs/heads/optimisation/permanent-sync-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ZUKAIT_B8_TEST_KEY: ${{ secrets.ZUKAIT_B8_TEST_KEY }}
+      ZUKAIT_B8_TEST_EMPLOYEE: ${{ secrets.ZUKAIT_B8_TEST_EMPLOYEE }}
+      ZUKAIT_B8_TEST_OTHER_EMPLOYEE: ${{ secrets.ZUKAIT_B8_TEST_OTHER_EMPLOYEE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check required QA credentials
+        shell: bash
+        run: |
+          set -eu
+          for name in ZUKAIT_B8_TEST_KEY ZUKAIT_B8_TEST_EMPLOYEE ZUKAIT_B8_TEST_OTHER_EMPLOYEE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing QA secret $name"
+              exit 1
+            fi
+          done
+      - run: npm ci --ignore-scripts
+      - name: Execute authenticated isolated B8 regression
+        run: node tests/b8-direct-employee-timer-http.mjs
