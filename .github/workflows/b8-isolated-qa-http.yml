@@ -80,13 +80,18 @@ jobs:
           INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change)
           SELECT id,'B8 isolated HTTP QA','Employee','Mechanical',gen_random_uuid()::text,gen_random_uuid()::text,true,false FROM (VALUES (:'emp'),(:'other')) AS v(id);
           INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'emp',:'h1'),(:'other',:'h2'),(:'emp',:'h3');
+          -- QA fixtures and management use one assignment position sequence.
+          BEGIN;
+          LOCK TABLE qa_b1.assignment_records IN SHARE ROW EXCLUSIVE MODE;
+          SELECT setval('qa_b1.management_assignment_pos',greatest((SELECT last_value FROM qa_b1.management_assignment_pos),coalesce((SELECT max(record_position) FROM qa_b1.assignment_records),0),1),true);
           INSERT INTO qa_b1.assignment_records(id,record,source_revision,record_position)
-          VALUES (:'aid',jsonb_build_object('id',:'aid','emp',:'emp','job',:'job','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')) ,
-          ('qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
-          ('qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
-          (:'aid' || '-next',jsonb_build_object('id',:'aid' || '-next','emp',:'emp','job',:'job' || '-next','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
-          (:'aid' || '-race',jsonb_build_object('id',:'aid' || '-race','emp',:'emp','job',:'job' || '-race','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
-          (:'aid' || '-other',jsonb_build_object('id',:'aid' || '-other','emp',:'other','job',:'job' || '-other','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos'));
+          VALUES (:'aid',jsonb_build_object('id',:'aid','emp',:'emp','job',:'job','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')) ,
+          ('qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          ('qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          (:'aid' || '-next',jsonb_build_object('id',:'aid' || '-next','emp',:'emp','job',:'job' || '-next','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          (:'aid' || '-race',jsonb_build_object('id',:'aid' || '-race','emp',:'emp','job',:'job' || '-race','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
+          (:'aid' || '-other',jsonb_build_object('id',:'aid' || '-other','emp',:'other','job',:'job' || '-other','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos'));
+          COMMIT;
           COMMIT;
           SQL
           env -u QA_DATABASE_URL node tests/b8-direct-employee-timer-http.mjs
