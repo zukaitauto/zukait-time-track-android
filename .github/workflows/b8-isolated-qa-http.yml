@@ -77,7 +77,9 @@ jobs:
           VALUES (:'aid',jsonb_build_object('id',:'aid','emp',:'emp','job',:'job','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')) ,
           ('qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
           ('qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),jsonb_build_object('id','qa-b1-assignment-b8-wait2-' || split_part(:'aid','qa-b1-assignment-b8-direct-http-',2),'emp',:'emp','job','ID001','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
-          (:'aid' || '-next',jsonb_build_object('id',:'aid' || '-next','emp',:'emp','job',:'job' || '-next','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos'));
+          (:'aid' || '-next',jsonb_build_object('id',:'aid' || '-next','emp',:'emp','job',:'job' || '-next','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
+          (:'aid' || '-race',jsonb_build_object('id',:'aid' || '-race','emp',:'emp','job',:'job' || '-race','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos')),
+          (:'aid' || '-other',jsonb_build_object('id',:'aid' || '-other','emp',:'other','job',:'job' || '-other','completed',false,'cancelled',false),1,nextval('qa_b1.candidate_session_pos'));
           COMMIT;
           SQL
           env -u QA_DATABASE_URL node tests/b8-direct-employee-timer-http.mjs
