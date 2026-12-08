@@ -5,7 +5,7 @@ import { allocationToken, employeeTimeToken } from '../../functions/workshop-api
 import { completedRanking } from '../../../app/src/main/assets/workshop_performance.js';
 import { manageTime } from './b4_management.mjs';
 
-export async function testB4(query, race) {
+export async function testB4(query, race, launch) {
   const run=randomUUID(), job='qa-b1-job-'+run, e='qa-b1-emp-'+run, other=e+'b';
   const manager='qa-b4-manager-'+run, supervisor='qa-b4-supervisor-'+run, mech='qa-b4-mech-'+run;
   const tokens=Object.fromEntries([manager,supervisor,mech,e,other].map(id=>[id,randomUUID()]));
@@ -113,19 +113,41 @@ export async function testB4(query, race) {
     tokens[dutyEmp]=dutyToken;
     try{
       await query("insert into public.staff_sessions(user_id,token_hash) values($1,$2)",[dutyEmp,dutyToken]);
-      await query("with locked as materialized (select pg_advisory_xact_lock(hashtextextended('qa_b1_fixture_assignment_position',0))), pos as (select greatest(coalesce(max(record_position),0)+1,nextval('qa_b1.candidate_session_pos')) as n from qa_b1.assignment_records cross join locked) insert into qa_b1.assignment_records(id,record,source_revision,record_position) select $1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'completed',false),1,n from pos",[dutyAid,dutyEmp,job]);
+      await query("insert into qa_b1.assignment_records(id,record,source_revision,record_position) values($1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'completed',false),1,nextval('qa_b1.management_assignment_pos'))",[dutyAid,dutyEmp,job]);
       await query("insert into qa_b1.session_records(id,record,source_revision,record_position) values($1,jsonb_build_object('id',$1::text,'emp',$2::text,'job',$3::text,'assignmentId',$4::text,'start',$5::bigint,'end',null),1,nextval('qa_b1.candidate_session_pos'))",[dutySid,dutyEmp,job,dutyAid,base+4.5*3600000]);
       const originalSession=await query("select record as result from qa_b1.session_records where id=$1",[dutySid]);
       const originalAssignment=await query("select record as result from qa_b1.assignment_records where id=$1",[dutyAid]);
       const cutoff=base+5*3600000;
-      assert.equal(await query("select qa_b1.close_due($1,$2,$3,'[]'::jsonb) as result",[dutyEmp,dutySid,cutoff]),true);
-      await assert.rejects(query("select qa_b1.stop_period($1,$2,$3,$4,$5,'PAUSE',$6,$7,'manual',0,'QA') as result",[dutyToken,job,dutyAid,dutySid,dutyRequest,originalSession,originalAssignment]),/stale_records/);
+      for(const id of [dutyEmp,dutySid]) assert.match(id,/^qa-b1-[a-zA-Z0-9-]+$/);
+      const lock="hashtextextended('qa_b1_employee:"+dutyEmp+"',0)";
+      const finishDuty=await launch(`DO $race$
+      DECLARE deadline timestamptz:=clock_timestamp()+interval '35 seconds';
+      BEGIN
+        IF NOT qa_b1.close_due('${dutyEmp}','${dutySid}',${cutoff},'[]'::jsonb) THEN RAISE EXCEPTION 'duty fixture not closed'; END IF;
+        LOOP
+          EXIT WHEN EXISTS(SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted AND objsubid=1
+            AND classid::bigint=((${lock}>>32)&4294967295) AND objid::bigint=(${lock}&4294967295)
+            AND pg_backend_pid()=ANY(pg_blocking_pids(pid)));
+          IF clock_timestamp()>deadline THEN RAISE EXCEPTION 'manual Pause did not contend'; END IF;
+          PERFORM pg_sleep(.05);
+        END LOOP;
+      END $race$;`);
+      try {
+        let held=false;
+        for(let i=0;i<50;i++){
+          held=await query(`select exists(select from pg_locks where granted and locktype='advisory' and objsubid=1 and classid::bigint=((${lock}>>32)&4294967295) and objid::bigint=(${lock}&4294967295)) as result`,[]);
+          if(held)break;
+          await new Promise(resolve=>setTimeout(resolve,200));
+        }
+        assert.ok(held,'duty worker did not acquire employee lock');
+        await assert.rejects(query("select qa_b1.stop_period($1,$2,$3,$4,$5,'PAUSE',$6,$7,'manual',0,'QA') as result",[dutyToken,job,dutyAid,dutySid,dutyRequest,originalSession,originalAssignment]),/stale_records/);
+      } finally { await finishDuty(); }
       assert.equal(await query("select qa_b1.close_due($1,$2,$3,'[]'::jsonb) as result",[dutyEmp,dutySid,cutoff]),false);
       const closed=await query("select record as result from qa_b1.session_records where id=$1",[dutySid]);
       assert.equal(closed.end,cutoff);assert.equal(closed.paused,true);
       assert.equal(await query("select count(*)::int as result from qa_b1.audit_records where request_id=$1",['duty-end:'+dutySid]),1);
       assert.equal(await query("select count(*)::int as result from qa_b1.audit_records where request_id=$1",[dutyRequest]),0);
-      console.log('PASS isolated duty-end cutoff, stale manual action rejection and duplicate tick protection');
+      console.log('PASS simultaneous isolated duty-end/manual Pause lock contention, exact cutoff and duplicate tick protection');
     }finally{
       await query("update public.staff_sessions set revoked_at=now() where user_id=$1",[dutyEmp]);
       await query("delete from qa_b1.session_records where id=$1 and record->>'emp'=$2",[dutySid,dutyEmp]);
@@ -200,6 +222,6 @@ if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFile
     const running=pool.query(sql).then(()=>null,error=>error);
     return async ()=>{const error=await running;if(error)throw error;};
   };
-  try { console.log(await testB4(query,timerRace(launch))); }
+  try { console.log(await testB4(query,timerRace(launch),launch)); }
   finally { await pool.end(); }
 }
