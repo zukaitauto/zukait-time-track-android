@@ -1,0 +1,48 @@
+name: Optimisation isolated QA deployment
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimisation/permanent-sync-20261207]
+    paths: ['.github/workflows/optimisation-final-qa-deploy.yml']
+permissions:
+  contents: read
+concurrency:
+  group: optimisation-final-qa-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/optimisation/permanent-sync-20261207'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QA_REF: omqgkqknbdcnotabffek
+      QA_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
+      QA_FUNCTION: workshop-api-optimisation-final-qa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 56d06e2eef3afb8a2202d671fbcf99a78e33fe74
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy complete verified bundle to isolated QA function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.ZUKAIT_QA_SUPABASE_ACCESS_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$QA_REF" = omqgkqknbdcnotabffek
+          test "$QA_FUNCTION" = workshop-api-optimisation-final-qa
+          test "$(git rev-parse HEAD)" = 56d06e2eef3afb8a2202d671fbcf99a78e33fe74
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Missing deployment token. Set ZUKAIT_QA_SUPABASE_ACCESS_TOKEN as a GitHub Actions secret."
+            exit 1
+          fi
+          cp -a supabase/functions/workshop-api "supabase/functions/$QA_FUNCTION"
+          supabase functions deploy "$QA_FUNCTION" --project-ref "$QA_REF" --no-verify-jwt --use-api
+      - name: Confirm deployed endpoint denies invalid workshop session
+        run: |
+          set -euo pipefail
+          status=$(curl --retry 2 --connect-timeout 10 --max-time 25 -sS -o /dev/null -w '%{http_code}' -H "apikey: $QA_KEY" -H 'Content-Type: application/json' -H 'x-zukait-session: QA_INVALID_OPTIMISATION_SESSION' --data '{"action":"consumables_material_entry","operation":"ISSUED"}' "https://$QA_REF.supabase.co/functions/v1/$QA_FUNCTION")
+          test "$status" = 401
+          echo "PASS QA deployment and invalid-session rejection. Authenticated live acceptance remains required."
