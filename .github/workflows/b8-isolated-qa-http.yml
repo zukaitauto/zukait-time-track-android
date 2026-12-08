@@ -81,7 +81,6 @@ jobs:
           SELECT id,'B8 isolated HTTP QA','Employee','Mechanical',gen_random_uuid()::text,gen_random_uuid()::text,true,false FROM (VALUES (:'emp'),(:'other')) AS v(id);
           INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'emp',:'h1'),(:'other',:'h2'),(:'emp',:'h3');
           -- QA fixtures and management use one assignment position sequence.
-          BEGIN;
           LOCK TABLE qa_b1.assignment_records IN SHARE ROW EXCLUSIVE MODE;
           SELECT setval('qa_b1.management_assignment_pos',greatest((SELECT last_value FROM qa_b1.management_assignment_pos),coalesce((SELECT max(record_position) FROM qa_b1.assignment_records),0),1),true);
           INSERT INTO qa_b1.assignment_records(id,record,source_revision,record_position)
@@ -91,7 +90,6 @@ jobs:
           (:'aid' || '-next',jsonb_build_object('id',:'aid' || '-next','emp',:'emp','job',:'job' || '-next','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
           (:'aid' || '-race',jsonb_build_object('id',:'aid' || '-race','emp',:'emp','job',:'job' || '-race','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos')),
           (:'aid' || '-other',jsonb_build_object('id',:'aid' || '-other','emp',:'other','job',:'job' || '-other','completed',false,'cancelled',false),1,nextval('qa_b1.management_assignment_pos'));
-          COMMIT;
           COMMIT;
           SQL
           env -u QA_DATABASE_URL node tests/b8-direct-employee-timer-http.mjs
@@ -105,4 +103,30 @@ jobs:
           node supabase/qa/staff-timer/b4_management_test.mjs
           node --test tests/v2-monthly-incentive-actual-achieved.mjs
           node tests/shared-incentive-window.mjs
+          # Read-only integrity and resource evidence, scoped to this run.
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v emp="$emp" -v other="$other" <<'SQL'
+          BEGIN READ ONLY;
+          SET LOCAL statement_timeout='15s';
+          WITH periods AS (
+            SELECT id,record->>'emp' emp,(record->>'start')::bigint started,(record->>'end')::bigint ended,
+              record->>'assignmentId' aid,record->>'job' job
+            FROM qa_b1.session_records WHERE record->>'emp' IN (:'emp',:'other')
+            AND record->>'cancelled' IS DISTINCT FROM 'true'
+          ), checks AS (
+            SELECT count(*)=9 AND count(DISTINCT id)=9
+              AND bool_and(ended>=started AND ended IS NOT NULL)
+              AND NOT EXISTS(SELECT FROM periods a JOIN periods b ON a.emp=b.emp AND a.id<b.id AND a.started<b.ended AND b.started<a.ended)
+              AND NOT EXISTS(SELECT FROM periods p LEFT JOIN qa_b1.assignment_records a ON a.id=p.aid AND a.record->>'emp'=p.emp AND a.record->>'job'=p.job WHERE a.id IS NULL) AS ok
+            FROM periods
+          ) SELECT 1 / CASE WHEN ok THEN 1 ELSE 0 END AS scoped_integrity_pass FROM checks;
+          SELECT count(*) AS receipt_count,count(DISTINCT request_id) AS distinct_receipts
+            FROM qa_b1.audit_records WHERE record->>'emp' IN (:'emp',:'other');
+          SELECT numbackends,blks_read,blks_hit,temp_bytes,deadlocks FROM pg_stat_database WHERE datname=current_database();
+          EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT record FROM qa_b1.session_records WHERE record->>'emp'=:'emp';
+          EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT data FROM public.workshop_state WHERE id='main';
+          SELECT octet_length(data::text) AS full_snapshot_json_bytes FROM public.workshop_state WHERE id='main';
+          SELECT octet_length(coalesce(jsonb_agg(record),'[]')::text) AS scoped_session_json_bytes
+            FROM qa_b1.session_records WHERE record->>'emp'=:'emp';
+          ROLLBACK;
+          SQL
 
