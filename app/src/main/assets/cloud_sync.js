@@ -368,9 +368,33 @@
     return {kind:'completed_assignment',actor,assignmentId:String(command.assignment_id),actionId:String(command.action_id),revision:r.revision};
   }
 
+  // Allocation-only commands have server-side assignment/session preconditions.
+  // Do not promote a mutation receipt to a full-snapshot revision or clear a queue.
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
+    const independent=['ADD','REDUCE','SPLIT','CANCEL_UNSTARTED'].includes(command.operation);
+    const epoch=sessionEpoch,actor=String(me.id);
+    if(independent){
+      // A cold/offline queue with no proven baseline, or a queue editing the
+      // same authority sections, still needs explicit reconciliation.
+      if(cloudDirty||localStorage.getItem(PENDING_KEY)||cloudPushing){
+        const local=payloadState();
+        const protectedKeys=['assign','sessions','jobs','users','workshopHolidays','additionalActions','suggestedEdits','cancelledAssignments','corrections','reopenLogs','lastActions'];
+        if(!lastSyncedState||permissionBlocked(local)||protectedKeys.some(k=>!same(local[k],lastSyncedState[k])))throw Error('TIME_SYNC_PENDING');
+      }
+      const r=await api({...command,action:'time_management'});
+      if(stale(epoch)||String(me?.id)!==actor)throw Error('STALE_SESSION');
+      if(!r.ok){const e=new Error(r.code||'TIME_CHANGE_FAILED');e.code=r.code||'TIME_CHANGE_FAILED';throw e;}
+      if(r.audit?.id!==command.requestId||String(r.audit?.by)!==actor)throw Error('TIME_CHANGE_UNCONFIRMED');
+      // Leave the original revision and merge baseline intact. Existing
+      // compare-and-swap / three-way merge handles the unrelated pending delta.
+      // Never force a dirty snapshot to save from this confirmation handler.
+      if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY)){
+        Promise.resolve().then(async()=>{if(!stale(epoch)&&!cloudDirty&&!cloudPushing)await pull(true);if(!stale(epoch))await pullLiveStatus()}).catch(()=>{});
+      }
+      return {...r,refreshPending:true};
+    }
     await syncNow();
     if(cloudDirty||cloudPushing||pullInFlight||!initialDone||localStorage.getItem(PENDING_KEY))throw new Error('TIME_SYNC_PENDING');
     const r=await api({...command,action:'time_management'});
