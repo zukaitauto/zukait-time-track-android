@@ -176,6 +176,19 @@ try{
   assert.equal(deviceRead.status,200);
   assert.equal(deviceRead.data.data.sessions.filter(s=>s.end==null).length,1);
   assert.ok(deviceRead.data.data.sessions.some(s=>s.id===aa.data.session.id&&s.end==null));
+  const originalRead=await call({action:'load'},session);
+  assert.equal(originalRead.status,200);
+  assert.deepEqual(originalRead.data.data.sessions.filter(s=>s.end==null).map(s=>s.id),[aa.data.session.id]);
+  assert.equal(originalRead.data.revision,deviceRead.data.revision);
+  const activeRows=await Promise.all([call({action:'live_status'},session),call({action:'live_status'},device)]);
+  for(const row of activeRows){assert.equal(row.status,200);assert.equal(row.data.rows[0].status,'Working');assert.equal(row.data.rows[0].session_id,aa.data.session.id);}
+  const winningCommand=one.status===200?resumeA:rival;
+  const winningReplay=await send(winningCommand,device);
+  assert.equal(winningReplay.status,200);
+  assert.equal(winningReplay.data.duplicate,true);
+  assert.equal(winningReplay.data.audit.id,winningCommand.action_id);
+  assert.equal(winningReplay.data.session.id,aa.data.session.id);
+  console.log('PASS both device readbacks and winning Resume receipt replay');
   assert.equal(aa.status,200);assert.equal(bb.status,200);
   assert.equal(aa.data.status,'Working');assert.equal(bb.data.status,'Working');
   assert.notEqual(aa.data.session.id,a.data.session.id);assert.notEqual(bb.data.session.id,b.data.session.id);
