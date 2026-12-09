@@ -1,0 +1,83 @@
+name: QC recovery authenticated QA
+on:
+  workflow_dispatch:
+    inputs:
+      test_job:
+        description: Dedicated QA-only completed Job Card (will change QC status)
+        required: true
+        type: string
+      qc_revision:
+        description: Current QC workflow revision of test Job Card
+        required: true
+        type: string
+        default: '0'
+permissions:
+  contents: read
+concurrency:
+  group: qc-recovery-authenticated-qa
+  cancel-in-progress: false
+jobs:
+  qa:
+    if: github.ref == 'refs/heads/chatgpt-fixes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QA_PAINT_SESSION: ${{ secrets.QA_PAINT_SESSION }}
+      QA_FINAL_SESSION: ${{ secrets.QA_FINAL_SESSION }}
+      TEST_JOB: ${{ inputs.test_job }}
+      QC_REVISION: ${{ inputs.qc_revision }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Authenticated QA QC and duplicate recovery
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {randomUUID} from 'node:crypto';
+          const endpoint='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-qc-recovery-qa';
+          const key='sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO';
+          const {QA_PAINT_SESSION:paint,QA_FINAL_SESSION:final,TEST_JOB:job,QC_REVISION:raw}=process.env;
+          assert(paint && final && paint!==final,'Configure separate QA Supervisor session secrets');
+          assert(job && job.trim()===job && job.length<80,'Dedicated QA job required');
+          assert(/^\d+$/.test(raw),'QC revision must be a nonnegative integer');
+          let revision=Number(raw);
+          assert(Number.isSafeInteger(revision));
+          const request=(operation,result,reason='')=>({action:'qc_delivery',jobCard:job,operation,result,reason,expectedQcRevision:revision,requestId:'qc-'+randomUUID()});
+          async function call(token,body){
+            const started=performance.now();
+            const res=await fetch(endpoint,{method:'POST',headers:{apikey:key,'Content-Type':'application/json','x-zukait-session':token},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+            const data=await res.json();
+            console.log(body.operation,body.result,res.status,data.code||'',Math.round(performance.now()-started)+'ms');
+            return {status:res.status,data};
+          }
+          const denied=await call('INVALID_QA_SESSION',request('PAINTING_QC','PASS'));
+          assert.equal(denied.status,401);
+          const wrong=await call(final,request('PAINTING_QC','PASS'));
+          assert.equal(wrong.status,403);
+          const missing=await call(paint,request('PAINTING_QC','FAIL'));
+          assert.equal(missing.data.code,'qc_failure_reason_required');
+          async function save(token,operation,result,reason=''){
+            const body=request(operation,result,reason);
+            const first=await call(token,body);
+            assert.equal(first.data.ok,true,'QC submission failed');
+            const retry=await call(token,body);
+            assert.equal(retry.data.ok,true);
+            assert.equal(retry.data.duplicate,true,'Targeted receipt route must be active');
+            assert.equal(retry.data.server_revision,first.data.server_revision);
+            const changed=await call(token,{...body,reason:'different payload'});
+            assert.equal(changed.data.code,'qc_request_reused');
+            revision++;
+          }
+          await save(paint,'PAINTING_QC','FAIL','QA test paint failure');
+          await save(paint,'PAINTING_QC','PASS');
+          await save(final,'FINAL_QC','FAIL','QA test final failure');
+          await save(final,'FINAL_QC','PASS');
+          console.log('PASS authenticated QC transitions, permission rejection and exact replay recovery');
+          JS
+      - name: QC client syntax and existing regression
+        run: |
+          node --input-type=module --check < app/src/main/assets/qc_delivery.js
+          node tests/qc-delivery-authority.mjs
+          node tests/qc-dual-supervisor-visibility.mjs
