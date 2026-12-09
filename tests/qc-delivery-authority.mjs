@@ -23,14 +23,17 @@ console.log('QC server rules passed: designated accounts, order, failures, uncha
 // Execute the actual endpoint block with concurrent DB revisions, without real garage writes.
 const block=api.slice(api.indexOf('    if (action === "qc_delivery") {'),api.indexOf('    if (action === "revision") {',api.indexOf('    if (action === "qc_delivery") {')));
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-const endpoint=new AsyncFunction('admin','qcTransition','computeLiveStatus','reply','user','body','action',block);
+const {stripTypeScriptTypes}=await import('node:module');
+const compiled=stripTypeScriptTypes('async function qcEndpoint(){'+block+'}',{mode:'strip'});
+const endpoint=new AsyncFunction('admin','qcTransition','computeLiveStatus','reply','user','body','action','Deno',compiled+'\nreturn qcEndpoint();');
+const Deno={env:{get:()=>undefined}};
 let reads=0,commits=0,saved;
 const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert.equal(name,'zukait_commit_workshop_state_v2');commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
 const request={jobCard:'JC1',operation:'PAINTING_QC',result:'PASS',expectedQcRevision:0};
-const response=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery');assert.equal(response.body.ok,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP002');
+const response=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery',Deno);assert.equal(response.body.ok,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP002');
 // Another employee reopens work between read and commit: the retry must block QC.
 reads=0;commits=0;admin.from=()=>({select(){return this},eq(){return this},async single(){reads++;const d=copy(initial);if(reads>1)d.assign[0].completed=false;return {data:{revision:reads,data:d}}}});admin.rpc=async()=>{commits++;return {data:{ok:false,code:'conflict'}}};
-const conflict=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery');assert.equal(conflict.body.code,'work_not_finished');assert.equal(commits,1);
+const conflict=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery',Deno);assert.equal(conflict.body.code,'work_not_finished');assert.equal(commits,1);
 console.log('QC endpoint CAS race tests passed: retries unrelated changes, blocks concurrent reopened work.');
 const vm=await import('node:vm');const ui=fs.readFileSync('app/src/main/assets/qc_delivery.js','utf8');
 const appHtml=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
