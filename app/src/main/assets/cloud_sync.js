@@ -384,6 +384,18 @@
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
+    const independent=window.ZUKAIT_TIME_INDEPENDENT_SAVE_ENABLED===true&&['ADD','REDUCE','SPLIT','CANCEL_UNSTARTED','CORRECT_SESSION','ADD_SESSION','CANCEL_SESSION','REOPEN','REASSIGN','SET_ALLOCATION'].includes(command.operation);
+    if(independent){
+      const actor=String(me.id),epoch=sessionEpoch,token=sessionToken();
+      if(!token)throw Error('NO_SESSION');
+      if(window.zukaitJobIdentity?.required&&window.zukaitJobIdentity.stale)throw Error('job_identity_stale');
+      const result=await api({...command,action:'time_management'});
+      if(stale(epoch)||token!==sessionToken()||String(me?.id)!==actor)throw Error('STALE_SESSION');
+      if(!result.ok){const e=new Error(result.code||'TIME_CHANGE_FAILED');e.code=result.code||'TIME_CHANGE_FAILED';throw e;}
+      if(!command.requestId||result.audit?.id!==command.requestId||String(result.audit?.by)!==actor)throw Error('time_receipt_unconfirmed');
+      // Do not push or replace any pending local snapshot from this command.
+      return {...result,refreshPending:true};
+    }
     await syncNow();
     if(cloudDirty||cloudPushing||pullInFlight||!initialDone||localStorage.getItem(PENDING_KEY))throw new Error('TIME_SYNC_PENDING');
     const r=await api({...command,action:'time_management'});
