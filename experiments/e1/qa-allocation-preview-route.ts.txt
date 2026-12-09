@@ -1,0 +1,13 @@
+      // Distinct preview command: never acknowledge a real allocation as saved.
+      if(body.operation==="QA_E1_ALLOCATION_PREVIEW"){
+        if(user.role!=="Supervisor" || Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")!=="https://omqgkqknbdcnotabffek.supabase.co")
+          return reply({ok:false,code:"time_permission_denied"},403);
+        const requestId=String(body.requestId||"");
+        if(!/^tm-[a-zA-Z0-9-]{16,100}$/.test(requestId))return reply({ok:false,code:"invalid_time_change"},400);
+        const minutes=Number(body.minutes);
+        if(!Number.isSafeInteger(minutes)||minutes<1||minutes>60000)return reply({ok:false,code:"invalid_time_change"},400);
+        const {data,error}=await admin.rpc("qa_e1_allocation_preview",{p_actor_id:user.id,p_request_id:requestId,p_payload:{jobCard:String(body.jobCard||""),targetEmployeeId:String(body.targetEmployeeId||""),minutes}});
+        if(error)return reply({ok:false,code:"qa_e1_preview_rejected"},409);
+        if(data?.preview_only!==true||data?.persisted!==false)return reply({ok:false,code:"qa_e1_preview_unconfirmed"},409);
+        return reply({ok:true,preview_only:true,persisted:false,preview_receipt:data.receipt});
+      }
