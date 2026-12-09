@@ -188,24 +188,30 @@ function qcPendingRequest(no,operation,result,reason,expectedQcRevision){
  localStorage.setItem(key,JSON.stringify(payload));
  return {key,payload};
 }
-async function submit(no,operation,result){if(busy)return;const j=find(no);if(!j||!allowed())return;const expectedQcRevision=Number(j.qcWorkflow?.revision||0),reason=document.getElementById('qcReason')?.value.trim()||'';if(result==='FAIL'&&!reason)return alert(messages.qc_failure_reason_required);if(!navigator.onLine)return alert('Connect to the server before recording QC or delivery.');
- busy=true;try{
+async function submit(no,operation,result){if(busy)return;const j=find(no);if(!j||!allowed())return;const expectedQcRevision=Number(j.qcWorkflow?.revision||0),reason=document.getElementById('qcReason')?.value.trim()||'';if(result==='FAIL'&&!reason)return alert(messages.qc_failure_reason_required);busy=true;try{
+  const actor=String(me?.id||''),token=window.zukaitAuth?.getToken?.()||'';
+  if(!actor||!token)throw Error('Session expired. Log in again.');
+  const checkActor=()=>{if(String(me?.id||'')!==actor||window.zukaitAuth?.getToken?.()!==token)throw Error('Account changed. Reopen QC under the original account.');};
   // Enable only with the coordinated authoritative targeted QC backend.
   const independentQc=window.ZUKAIT_QC_INDEPENDENT_SAVE_ENABLED===true&&['PAINTING_QC','FINAL_QC'].includes(operation);
+  const pending=independentQc?qcPendingRequest(no,operation,result,reason,expectedQcRevision):null;
+  if(!navigator.onLine)throw Error(pending?'QC decision retained. Reopen and retry when connected.':'Connect to the server before recording QC or delivery.');
   if(!independentQc){
    await window.zukaitCloud?.syncNow?.();const h=window.zukaitCloud?.syncHealth;if(!h||!h.ready||h.dirty||h.pendingConflict||h.lastError)throw Error('Workshop sync is pending. Please sync and try again.');
   }else if(window.zukaitJobIdentity?.stale){
    throw Error('Job Card identity is stale. Refresh the authoritative Job Card before saving QC.');
   }
   if(operation==='DELIVER'&&await window.zukaitCloud?.openMechanicalDelivery?.(no))return;
-  const pending=['PAINTING_QC','FINAL_QC'].includes(operation)?qcPendingRequest(no,operation,result,reason,expectedQcRevision):null;
+  checkActor();
   let response,r;
   const attempts=pending&&independentQc?3:1;
   for(let attempt=0;attempt<attempts;attempt++){
+   checkActor();
    try{response=await fetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_-sg597IpB0MLIHdDoedRIA_MTt0Sa9A','x-zukait-session':window.zukaitAuth?.getToken?.()||''},body:JSON.stringify(pending?.payload||{action:'qc_delivery',jobCard:no,operation,result,reason,expectedQcRevision})});r=await response.json();}catch(e){if(attempt+1===attempts||!navigator.onLine)throw e;await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));continue;}
    if(![429,502,503,504].includes(response.status)||attempt+1===attempts)break;
    await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
   }
+  checkActor();
   if(!response?.ok||!r?.ok){
    // Only explicit input validation failures can release a pending request.
    // Conflicts, permission changes, transport failures and unknown outcomes retain it.
