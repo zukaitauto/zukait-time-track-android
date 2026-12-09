@@ -1416,10 +1416,12 @@ Deno.serve(async (req: Request) => {
           return reply({ok:false,code},code==='material_nil_forbidden'?403:code==='material_nil_job_not_found'?404:code==='material_nil_invalid'?400:409);
         }
         if(plan.replay)return reply({ok:true,receipt:plan.receipt,server_revision:current.revision,replayed:true});
-        const candidate={...current.data,...plan.sections};
+        // NIL changes no employee, assignment or timer fields. The existing
+        // section RPC preserves the revision and history; an empty live array
+        // deliberately skips all live-status inserts, updates and deletes.
         const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{
           p_expected_revision:Number(current.revision),p_changed_by:String(user.id),
-          p_live:computeLiveStatus(candidate,Number(current.revision)+1,String(user.id)),
+          p_live:[],
           p_sections:plan.sections,p_removed:[]
         });
         if(error)throw error;
