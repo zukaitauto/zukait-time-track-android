@@ -2201,6 +2201,17 @@ Deno.serve(async (req: Request) => {
       // Reuse the shared revision-checked section writer; only these QC operations mutate jobs alone.
       const reducedQc = Deno.env.get("ZUKAIT_QC_SELECTIVE_SAVE_ENABLED") === "true" &&
         ["PAINTING_QC","FINAL_QC"].includes(body.operation);
+      const requestId = reducedQc && body.requestId != null ? String(body.requestId) : null;
+      const requestPayload = requestId ? {
+        operation: body.operation, jobCard: String(body.jobCard ?? "").trim().toUpperCase(),
+        result: body.result, reason: String(body.reason ?? "").trim(),
+        expectedQcRevision: Number(body.expectedQcRevision)
+      } : null;
+      if(requestId && !/^qc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId))
+        return reply({ok:false,code:"invalid_qc_request"},400);
+      if(reducedQc && (user.role !== "Supervisor" ||
+        String(user.id) !== (body.operation === "PAINTING_QC" ? "SUP002" : "SUP001")))
+        return reply({ok:false,code:"qc_permission_denied"},403);
       for (let attempt=0;attempt<8;attempt++) {
         const {data:raw,error:readError}=await admin.from("workshop_state").select(reducedQc
           ? "revision,jobs:data->jobs,assign:data->assign,sessions:data->sessions,users:data->users"
@@ -2210,6 +2221,18 @@ Deno.serve(async (req: Request) => {
           ["jobs","assign","sessions","users"].map(k=>[k,(raw as any)[k]]))} : raw;
         if(reducedQc && (!current || !["jobs","assign","sessions","users"].every(k=>Array.isArray(current.data[k]))))
           return reply({ok:false,code:"qc_selective_read_unsupported"},409);
+        if(requestId && requestPayload) {
+          const {data:receipt,error:receiptError}=await admin.from("zukait_qc_request_receipts")
+            .select("actor_id,job_no,request_payload,committed_revision").eq("request_id",requestId).maybeSingle();
+          if(receiptError)throw receiptError;
+          if(receipt) {
+            const saved=receipt.request_payload;
+            if(receipt.actor_id!==String(user.id)||receipt.job_no!==requestPayload.jobCard||
+               Object.keys(requestPayload).some(k=>saved?.[k]!==requestPayload[k as keyof typeof requestPayload]))
+              return reply({ok:false,code:"qc_request_reused"},409);
+            return reply({ok:true,duplicate:true,server_revision:receipt.committed_revision});
+          }
+        }
         const result=qcTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},result.code==="qc_permission_denied"?403:409);
         const next=Number(current.revision||0)+1;
@@ -2227,7 +2250,9 @@ Deno.serve(async (req: Request) => {
               p_job_no: result.job.no,
               p_qc_workflow: result.job.qcWorkflow,
               p_qc_passed: result.job.qcPassed,
-              p_changed_by: user.id
+              p_changed_by: user.id,
+              p_request_id: requestId,
+              p_request_payload: requestPayload
             })
           : body.operation === "FINAL_INVOICE_ENTRY" && Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co"
           ? await admin.rpc("zukait_commit_workshop_final_invoice", {
@@ -2237,7 +2262,8 @@ Deno.serve(async (req: Request) => {
             })
           : await admin.rpc("zukait_commit_workshop_state_v2", {...commitArgs,p_data:result.data});
         if(commitError)throw commitError;
-        if(committed?.ok)return reply({ok:true,job:result.job,server_revision:committed.revision||next});
+        if(committed?.ok)return reply({ok:true,...(committed.duplicate?{duplicate:true}:{job:result.job}),server_revision:committed.revision||next});
+        if(reducedQc && committed?.code && committed.code!=="conflict")return reply({ok:false,code:committed.code},409);
       }
       return reply({ok:false,code:"qc_conflict"},409);
     }
