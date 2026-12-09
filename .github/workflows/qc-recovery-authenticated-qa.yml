@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      QA_PAINT_SESSION: ${{ secrets.QA_PAINT_SESSION }}
-      QA_FINAL_SESSION: ${{ secrets.QA_FINAL_SESSION }}
+      QA_PAINT_PASSWORD: ${{ secrets.QA_PAINT_PASSWORD }}
+      QA_FINAL_PASSWORD: ${{ secrets.QA_FINAL_PASSWORD }}
       TEST_JOB: ${{ inputs.test_job }}
       QC_REVISION: ${{ inputs.qc_revision }}
     steps:
@@ -38,8 +38,18 @@ jobs:
           import {randomUUID} from 'node:crypto';
           const endpoint='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-qc-recovery-qa';
           const key='sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO';
-          const {QA_PAINT_SESSION:paint,QA_FINAL_SESSION:final,TEST_JOB:job,QC_REVISION:raw}=process.env;
-          assert(paint && final && paint!==final,'Configure separate QA Supervisor session secrets');
+          const {QA_PAINT_PASSWORD,QA_FINAL_PASSWORD,TEST_JOB:job,QC_REVISION:raw}=process.env;
+          assert(QA_PAINT_PASSWORD && QA_FINAL_PASSWORD,'Configure QA-only Supervisor password secrets');
+          const auth='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/staff-auth';
+          async function login(id,password){
+            const response=await fetch(auth,{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({action:'login',user_id:id,password}),signal:AbortSignal.timeout(30000)});
+            const data=await response.json();
+            assert(response.ok && data.ok && data.user?.id===id && data.user?.role==='Supervisor' && data.session_token,'QA login failed for '+id+' ('+response.status+')');
+            console.log('::add-mask::'+data.session_token);
+            return data.session_token;
+          }
+          const paint=await login('SUP002',QA_PAINT_PASSWORD);
+          const final=await login('SUP001',QA_FINAL_PASSWORD);
           assert(job && job.trim()===job && job.length<80,'Dedicated QA job required');
           assert(/^\d+$/.test(raw),'QC revision must be a nonnegative integer');
           let revision=Number(raw);
