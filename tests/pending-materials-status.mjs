@@ -16,3 +16,18 @@ assert.equal(P.materialStatus(state,'JC2'),'FINALISED');
 assert.deepEqual(P.colours['NIL PURCHASE'],{background:'#E8F1FF',border:'#3979D5',text:'#1957AD'});
 assert.throws(()=>P.project(null,jobs),/CONFIRMED_STATE/);
 console.log('PASS pending projection, independent counts, status palette, WIP exclusion and read-only state');
+
+const nil={jobCard:'JC11',kind:'consumables',active:true,confirmedBy:'SUP001',confirmedAt:1700000000000};
+state.pendingMaterialNil=[nil];
+assert.equal(P.materialStatus(state,'JC11'),'NIL PURCHASE');
+assert.equal(P.paintStatus(state,'JC11'),'NIL PURCHASE','existing paint NIL remains independent');
+assert.deepEqual(P.project(state,jobs).consumables.map(j=>j.no),['JC10']);
+nil.active=false;
+assert.equal(P.materialStatus(state,'JC11'),'PENDING');
+assert.equal(P.paintStatus(state,'JC11'),'NIL PURCHASE');
+state.pendingMaterialNil.push({jobCard:'JC2',kind:'paint',active:true,confirmedBy:'MGR001',confirmedAt:1700000000000});
+assert.equal(P.paintStatus(state,'JC2'),'NIL PURCHASE');
+assert.equal(P.materialStatus(state,'JC2'),'FINALISED');
+state.pendingMaterialNil.push({jobCard:'JC10',kind:'consumables',active:true,confirmedBy:'',confirmedAt:1700000000000});
+assert.equal(P.materialStatus(state,'JC10'),'PENDING','incomplete receipt must not clear pending');
+console.log('PASS independent NIL recognition, reversal and incomplete receipt exclusion');
