@@ -83,6 +83,34 @@ function deptCard(title,icon,enabled,fn){
 }
 
 let pendingMaterialsView='consumables';
+const pendingNilRequests=new Map();
+let pendingNilBusy=false;
+async function refreshPendingMaterialsConfirmed(){
+ try{await window.zukaitCloud.readLatest();pendingMaterialsRefresh()}catch(e){console.warn('Pending materials read unavailable',e)}
+}
+window.pendingMaterialsNil=async function(no,kind,operation){
+ if(!['Manager','Supervisor'].includes(role())||pendingNilBusy||!['paint','consumables'].includes(kind)||!['MARK','REVERSE'].includes(operation))return;
+ const k=JSON.stringify([kind,no,operation]);
+ let command=pendingNilRequests.get(k);
+ if(!command){
+  if(!confirm((operation==='MARK'?'Mark NIL purchase':'Reverse NIL purchase')+' for JC '+no+'?'))return;
+  if(!globalThis.crypto?.randomUUID)return alert('Secure request ID unavailable. Reopen the app.');
+  command={jobCard:no,kind,operation,requestId:crypto.randomUUID()};
+  pendingNilRequests.set(k,command);
+ }
+ pendingNilBusy=true;
+ try{
+  const result=await window.zukaitCloud.materialNilCommand(command);
+  if(!result?.ok){
+   if(result?._status>=400&&result._status<500&&result._status!==429&&result.code!=='material_nil_retry_required')pendingNilRequests.delete(k);
+   throw Error(result?.code||'material_nil_unconfirmed');
+  }
+  pendingNilRequests.delete(k);
+  await refreshPendingMaterialsConfirmed();
+ }catch(e){alert('NIL request not confirmed: '+(e?.message||'Connection unavailable')+'. Refresh before retrying.')}
+ finally{pendingNilBusy=false;renderPendingMaterials()}
+};
+
 function pendingMaterialsProjection(){
  const snapshot=window.zukaitCloud?.confirmedState;
  if(!snapshot||!Array.isArray(snapshot.jobs)||!window.ZukaitPendingMaterials)return null;
@@ -98,6 +126,7 @@ window.openPendingMaterials=function(view){
  pendingMaterialsView=view==='paint'?'paint':'consumables';
  modal('Pending Consumables','<div id="pendingMaterialsRows"></div>','openConsumablesModule()');
  renderPendingMaterials();
+ void refreshPendingMaterialsConfirmed();
 };
 function renderPendingMaterials(){
  const out=document.getElementById('pendingMaterialsRows');if(!out)return;
@@ -106,8 +135,12 @@ function renderPendingMaterials(){
  const rows=p[pendingMaterialsView];
  out.innerHTML='<div class="cons-entry-actions"><button class="blue" onclick="openPendingMaterials(\'consumables\')">CONSUMABLES ('+p.counts.consumables+')</button><button class="blue" onclick="openPendingMaterials(\'paint\')">PAINT ('+p.counts.paint+')</button></div>'+ (rows.length?rows.map(j=>{
  const vehicle=j.vehicle||[j.make,j.model,j.year].filter(Boolean).join(' ')||'Vehicle',reg=j.reg||j.registration||j.registrationNo||'—';
- return '<div class="notice" style="margin:8px 0;border-left:4px solid #E9A32B"><b>JC '+esc(j.no)+'</b><div>'+esc(vehicle)+' · '+esc(reg)+'</div><div>Pending '+(pendingMaterialsView==='paint'?'Paint PO':'Consumables')+'</div><button type="button" class="blue" data-jc="'+esc(j.no)+'" onclick="pendingMaterialsAssign(this.dataset.jc)">ASSIGN</button></div>';
+ return '<div class="notice" style="margin:8px 0;border-left:4px solid #E9A32B"><b>JC '+esc(j.no)+'</b><div>'+esc(vehicle)+' · '+esc(reg)+'</div><div>Pending '+(pendingMaterialsView==='paint'?'Paint PO':'Consumables')+'</div><button type="button" class="blue" data-jc="'+esc(j.no)+'" onclick="pendingMaterialsAssign(this.dataset.jc)">ASSIGN</button><button type="button" data-jc="'+esc(j.no)+'" data-kind="'+pendingMaterialsView+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'MARK\')">MARK NIL</button></div>';
  }).join(''):'<div class="notice">No pending entries.</div>');
+ const snapshot=window.zukaitCloud?.confirmedState;
+ const nilRows=(Array.isArray(snapshot?.pendingMaterialNil)?snapshot.pendingMaterialNil:[]).filter(x=>x?.active===true&&x.kind===pendingMaterialsView&&window.ZukaitPendingMaterials.nilStatus(snapshot,x.jobCard,x.kind));
+ if(nilRows.length)out.innerHTML+='<h3>Confirmed NIL purchases</h3>'+nilRows.map(x=>'<div class="notice" style="background:#E8F1FF;color:#1957AD;border-left:4px solid #3979D5"><b>JC '+esc(x.jobCard)+' · NIL PURCHASE</b><div>'+esc(x.confirmedBy)+' · '+esc(new Date(x.confirmedAt).toLocaleString())+'</div><button type="button" data-jc="'+esc(x.jobCard)+'" data-kind="'+esc(x.kind)+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'REVERSE\')">REVERSE NIL</button></div>').join('');
+
 }
 window.pendingMaterialsAssign=function(no){
  if(!['Manager','Supervisor'].includes(role()))return;
