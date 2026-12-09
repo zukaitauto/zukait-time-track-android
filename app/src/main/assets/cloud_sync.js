@@ -604,6 +604,24 @@
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
   function clone(x){return JSON.parse(JSON.stringify(x))}
 
+  // Never automatically merge competing edits to the same time record.
+  function timeMergeConflict(base,remote,local){
+    for(const key of ['assign','sessions']){
+      const index=rows=>{
+        if(!Array.isArray(rows))return null;
+        const m=new Map();
+        for(const row of rows){if(!row||row.id==null||m.has(String(row.id)))return null;m.set(String(row.id),row);}
+        return m;
+      };
+      const b=index(base?.[key]),r=index(remote?.[key]),l=index(local?.[key]);
+      if(!b||!r||!l)return true;
+      for(const id of new Set([...b.keys(),...r.keys(),...l.keys()])){
+        if(!same(b.get(id),l.get(id))&&!same(b.get(id),r.get(id))&&!same(l.get(id),r.get(id)))return true;
+      }
+    }
+    return false;
+  }
+
   function threeWayMerge(base,remote,local,field=''){
     if (same(local,base)) return clone(remote);
     if (same(remote,base)) return clone(local);
@@ -999,6 +1017,7 @@
       if(r.code==='conflict'&&r.data){
         const remote=clone(r.data||{});
         const base=lastSyncedState?clone(lastSyncedState):clone(remote);
+        if(window.ZUKAIT_TIME_INDEPENDENT_SAVE_ENABLED===true&&me?.role!=='Employee'&&(!lastSyncedState||timeMergeConflict(base,remote,payloadState()))){const e=Error('time_merge_conflict');e.code='time_merge_conflict';e.httpStatus=409;throw e;}
         const merged=me?.role==='Employee'
           ? mergeEmployeeConflict(remote,localSnapshot,me.id)
           : threeWayMerge(base,remote,localSnapshot);
@@ -1045,6 +1064,7 @@
             if(latest?.ok&&latest.data){
               const remote=clone(latest.data||{});
               const base=lastSyncedState?clone(lastSyncedState):clone(remote);
+        if(window.ZUKAIT_TIME_INDEPENDENT_SAVE_ENABLED===true&&me?.role!=='Employee'&&(!lastSyncedState||timeMergeConflict(base,remote,payloadState()))){const e=Error('time_merge_conflict');e.code='time_merge_conflict';e.httpStatus=409;throw e;}
               const merged=me?.role==='Employee'
                 ? mergeEmployeeConflict(remote,localSnapshot,me.id)
                 : threeWayMerge(base,remote,localSnapshot);
@@ -1060,7 +1080,7 @@
               cloudPushing=false;
               return await push(retry+1);
             }
-          }catch(e){console.warn('Permission rebase failed',e)}
+          }catch(e){if(e?.code==='time_merge_conflict')throw e;console.warn('Permission rebase failed',e)}
         }
         // Do not keep retrying an unauthorized full snapshot. Clear the dirty
         // snapshot before pulling so every device returns to one clean revision.
@@ -1100,7 +1120,7 @@
       const assignmentConflict=e?.code==='id001_already_assigned'&&e?.httpStatus===409;
       const mechanicalConflict=['mechanical_authority_conflict','mechanical_live_authority_conflict','mechanical_delivery_authority_conflict'].includes(e?.code);
       const identityBlocked=e?.code==='job_identity_stale';
-      const permissionDenied=e?.httpStatus===403,blocked=permissionDenied||assignmentConflict||identityBlocked;
+      const permissionDenied=e?.httpStatus===403,blocked=permissionDenied||assignmentConflict||identityBlocked||e?.code==='time_merge_conflict';
       if(identityBlocked){
         setServerConnection('connected','Job Card identity changed. Pending changes are preserved for review.');
       }else if(mechanicalConflict){
