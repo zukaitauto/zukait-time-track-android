@@ -2213,7 +2213,7 @@ Deno.serve(async (req: Request) => {
         const result=qcTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},result.code==="qc_permission_denied"?403:409);
         const next=Number(current.revision||0)+1;
-        const commitArgs = {
+        const commitArgs = reducedQc ? {} : {
           p_expected_revision: Number(current.revision || 0),
           p_changed_by: user.id,
           p_live: computeLiveStatus(result.data, next, user.id)
