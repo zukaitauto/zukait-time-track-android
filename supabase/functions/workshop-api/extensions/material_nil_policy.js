@@ -28,3 +28,22 @@ export function planMaterialNil(snapshot,command,actor,now){
  const receipt={requestId,jobCard:no,kind,operation,by:actor.id,role:actor.role,at:now,before:prior||null,after:next};
  return {replay:false,receipt,sections:{pendingMaterialNil:[...records.filter(r=>r!==prior),next],pendingMaterialNilAudit:[...audit,receipt]}};
 }
+
+// Guard legacy writers: server-owned NIL receipts cannot be forged or erased.
+// Run against the same authoritative revision used for the eventual CAS commit.
+export function preserveMaterialNilAuthority(candidate,current){
+ const records=rows(current?.pendingMaterialNil);
+ for(const receipt of records){
+  if(!receipt?.active)continue;
+  const same=r=>active(r)&&key(r.jobCard)===key(receipt.jobCard);
+  const painting=r=>!r.department||r.department==='Painting';
+  const assigned=receipt.kind==='paint'?rows(candidate?.paintPurchasing?.orders).some(same):
+   [...rows(candidate?.consumables?.issues),...rows(candidate?.consumables?.actuals)].some(r=>same(r)&&painting(r));
+  if(assigned)throw Error('material_nil_assignment_conflict');
+ }
+ for(const field of ['pendingMaterialNil','pendingMaterialNilAudit']){
+  if(Object.hasOwn(current||{},field))candidate[field]=JSON.parse(JSON.stringify(current[field]));
+  else delete candidate[field];
+ }
+ return candidate;
+}
