@@ -25,7 +25,7 @@ const block=api.slice(api.indexOf('    if (action === "qc_delivery") {'),api.ind
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 const endpoint=new AsyncFunction('admin','qcTransition','computeLiveStatus','reply','user','body','action',block);
 let reads=0,commits=0,saved;
-const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert.equal(name,'zukait_commit_workshop_state_v2');commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
+const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert(name==='zukait_commit_workshop_state_v2'||name==='zukait_commit_workshop_state_qc', 'Expected commit function, got: '+name);commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
 const request={jobCard:'JC1',operation:'PAINTING_QC',result:'PASS',expectedQcRevision:0};
 const response=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery');assert.equal(response.body.ok,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP002');
 // Another employee reopens work between read and commit: the retry must block QC.

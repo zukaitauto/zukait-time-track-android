@@ -2222,7 +2222,7 @@ Deno.serve(async (req: Request) => {
         if(reducedQc && (!sections || sections.p_removed.length || Object.keys(sections.p_sections).some(k=>k!=="jobs")))
           return reply({ok:false,code:"qc_selective_write_unsupported"},409);
         const {data:committed,error:commitError} = reducedQc
-          ? await admin.rpc("zukait_commit_workshop_state_sections",{...commitArgs,...sections})
+          ? await admin.rpc("zukait_commit_workshop_state_qc",{...commitArgs,p_data:result.data,p_live:computeLiveStatus(result.data, next, user.id)})
           : body.operation === "FINAL_INVOICE_ENTRY" && Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co"
           ? await admin.rpc("zukait_commit_workshop_final_invoice", {
               ...commitArgs,
