@@ -107,3 +107,5 @@ jobs:
           NODE
 
 # Fresh acceptance run after QA repository configuration update.
+
+# Recheck acceptance after both QA secrets were added.
