@@ -164,12 +164,17 @@ function renderPage(){if(!allowed()||!view)return;if(projectionPilot()&&['qc','r
  for(const [id,value] of draftValues){const input=document.getElementById(id);if(input&&host.contains?.(input))input.value=value;}
  }}}
 function openPage(mode='qc', month=currentDeliveryMonth()){if(!allowed())return;invoiceView=null;view=mode;selectedType='all';const title=mode==='delivered'?'Delivered Vehicles':mode==='ready'?'Ready to Deliver':'QC',notice=lastNotice?'<div id="qcNotice" class="qc-notice">'+esc(lastNotice)+'</div>':'';lastNotice='';shell(title,window.zukaitJobTypeFilter.html('qcJobType',selectedType)+notice+(mode==='delivered'?'<label>Delivery month<input id="qcDeliveryMonth" type="month" value="'+esc(month)+'" onchange="zukaitQCRefresh()"></label>':'')+'<label>Search JC / registration / vehicle<input id="qcSearch" type="search" oninput="zukaitQCRefresh()"></label><div id="qcRows"></div>');window.zukaitJobTypeFilter.bind('qcJobType',value=>{selectedType=value;window.zukaitJobTypeFilter.sync('qcJobType',value);renderPage()});renderPage();window.setTimeout?.(()=>document.getElementById('qcNotice')?.remove(),2200)}
-function openQC(no,operation){const j=find(no);if(!j||!allowed())return;view=null;shell(operation==='PAINTING_QC'?'Painting QC · Vinayan':'Final QC · Shine','<b>JC '+esc(j.no)+' · '+esc(formatVehicleName(j.vehicle))+' · '+esc(j.reg)+'</b><label>Reason / remarks<textarea id="qcReason" maxlength="2000"></textarea></label><p>Failure reason is required when QC fails. Supervisor can issue repeat work to the responsible employee when needed.</p><div class="qc-actions">'+action('PASS',operation==='PAINTING_QC'?'zukaitPaintingPass':'zukaitFinalPass',no)+action('FAIL',operation==='PAINTING_QC'?'zukaitPaintingFail':'zukaitFinalFail',no)+'</div>')}
+function openQC(no,operation){const j=find(no);if(!j||!allowed())return;view=null;shell(operation==='PAINTING_QC'?'Painting QC · Vinayan':'Final QC · Shine','<b>JC '+esc(j.no)+' · '+esc(formatVehicleName(j.vehicle))+' · '+esc(j.reg)+'</b><label>Reason / remarks<textarea id="qcReason" maxlength="2000"></textarea></label><p>Failure reason is required when QC fails. Supervisor can issue repeat work to the responsible employee when needed.</p><div class="qc-actions">'+action('PASS',operation==='PAINTING_QC'?'zukaitPaintingPass':'zukaitFinalPass',no)+action('FAIL',operation==='PAINTING_QC'?'zukaitPaintingFail':'zukaitFinalFail',no)+'</div>');
+ try{const saved=JSON.parse(localStorage.getItem(qcPendingKey(no,operation))||'null');if(saved?.requestId){const field=document.getElementById('qcReason');if(field)field.value=String(saved.reason||'');const note=document.createElement('p');note.textContent='Unconfirmed QC '+saved.result+'. Retry the original decision to confirm saving.';field?.parentElement?.appendChild(note);}}catch(e){alert('Unable to restore pending QC: '+e.message)}
+}
 // Retain an unresolved QC submission across reloads; never replace its payload on retry.
-function qcPendingRequest(no,operation,result,reason,expectedQcRevision){
+function qcPendingKey(no,operation){
  const actor=String(me?.id||'');
  if(!actor)throw Error('Sign in before saving QC.');
- const key='zukait_qc_pending_v1:'+JSON.stringify([actor,String(no).trim().toUpperCase(),operation]);
+ return 'zukait_qc_pending_v1:'+JSON.stringify([actor,String(no).trim().toUpperCase(),operation]);
+}
+function qcPendingRequest(no,operation,result,reason,expectedQcRevision){
+ const key=qcPendingKey(no,operation);
  const raw=localStorage.getItem(key);
  if(raw){
   const saved=JSON.parse(raw);
@@ -196,8 +201,8 @@ async function submit(no,operation,result){if(busy)return;const j=find(no);if(!j
   const pending=['PAINTING_QC','FINAL_QC'].includes(operation)?qcPendingRequest(no,operation,result,reason,expectedQcRevision):null;
   const response=await fetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_-sg597IpB0MLIHdDoedRIA_MTt0Sa9A','x-zukait-session':window.zukaitAuth?.getToken?.()||''},body:JSON.stringify(pending?.payload||{action:'qc_delivery',jobCard:no,operation,result,reason,expectedQcRevision})});
   const r=await response.json();if(!response.ok||!r.ok)throw Error(messages[r.code]||'QC / delivery could not be saved. Refresh and try again.');
-  if(pending)localStorage.removeItem(pending.key);
-  await window.zukaitCloud.syncNow();lastNotice=operation==='DELIVER'?'Vehicle marked delivered':operation==='PAINTING_QC'?(result==='PASS'?'Painting QC passed':'Painting QC failed'):result==='PASS'?'Final QC passed':'Final QC failed';openPage(operation==='DELIVER'?'delivered':'qc');if(projectionPilot())await refreshProjection();
+  if(pending){try{localStorage.removeItem(pending.key)}catch(e){console.warn('Confirmed QC receipt retained for safe retry',e)}}
+  try{await window.zukaitCloud.syncNow()}catch(e){console.warn('QC saved; refresh pending',e)};lastNotice=operation==='DELIVER'?'Vehicle marked delivered':operation==='PAINTING_QC'?(result==='PASS'?'Painting QC passed':'Painting QC failed'):result==='PASS'?'Final QC passed':'Final QC failed';openPage(operation==='DELIVER'?'delivered':'qc');if(projectionPilot())await refreshProjection();
  }catch(e){alert(e.message)}finally{busy=false}
 }
 window.zukaitOpenPaintingQC=no=>openQC(no,'PAINTING_QC');window.zukaitOpenFinalQC=no=>openQC(no,'FINAL_QC');
