@@ -381,21 +381,38 @@
     return {...r,refreshPending:cloudRevision<Number(r.server_revision||0)};
   }
 
+  const timePendingKey=actor=>'zukait_time_command_pending_v1:'+actor;
+  function readPendingTimeCommand(actor){
+    const raw=localStorage.getItem(timePendingKey(actor));
+    if(!raw)return null;
+    const saved=JSON.parse(raw);
+    if(saved.actor!==actor||!saved.command?.requestId)throw Error('time_pending_invalid');
+    return saved.command;
+  }
+  function retainTimeCommand(actor,command){
+    const prior=readPendingTimeCommand(actor);
+    if(prior&&!same(prior,command))throw Error('time_pending_recovery_required');
+    if(!command.requestId)throw Error('time_request_invalid');
+    localStorage.setItem(timePendingKey(actor),JSON.stringify({actor,command}));
+  }
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
-    if(!navigator.onLine)throw new Error('NETWORK');
     const independent=window.ZUKAIT_TIME_INDEPENDENT_SAVE_ENABLED===true&&['ADD','REDUCE','SPLIT','CANCEL_UNSTARTED','CORRECT_SESSION','ADD_SESSION','CANCEL_SESSION','REOPEN','REASSIGN','SET_ALLOCATION'].includes(command.operation);
     if(independent){
       const actor=String(me.id),epoch=sessionEpoch,token=sessionToken();
       if(!token)throw Error('NO_SESSION');
+      retainTimeCommand(actor,command);
+      if(!navigator.onLine)throw Error('NETWORK');
       if(window.zukaitJobIdentity?.required&&window.zukaitJobIdentity.stale)throw Error('job_identity_stale');
       const result=await api({...command,action:'time_management'});
       if(stale(epoch)||token!==sessionToken()||String(me?.id)!==actor)throw Error('STALE_SESSION');
       if(!result.ok){const e=new Error(result.code||'TIME_CHANGE_FAILED');e.code=result.code||'TIME_CHANGE_FAILED';throw e;}
       if(!command.requestId||result.audit?.id!==command.requestId||String(result.audit?.by)!==actor)throw Error('time_receipt_unconfirmed');
+      try{if(same(readPendingTimeCommand(actor),command))localStorage.removeItem(timePendingKey(actor));}catch(_){}
       // Do not push or replace any pending local snapshot from this command.
       return {...result,refreshPending:true};
     }
+    if(!navigator.onLine)throw new Error('NETWORK');
     await syncNow();
     if(cloudDirty||cloudPushing||pullInFlight||!initialDone||localStorage.getItem(PENDING_KEY))throw new Error('TIME_SYNC_PENDING');
     const r=await api({...command,action:'time_management'});
@@ -1686,7 +1703,8 @@
     return api(command);
   }
   window.zukaitCloud={
-    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,paintingConsumablesCommand,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,paintingConsumablesCommand,timeManagement,pendingTimeCommand:()=>me&&['Supervisor','Manager'].includes(me.role)?readPendingTimeCommand(String(me.id)):null,
+    employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
