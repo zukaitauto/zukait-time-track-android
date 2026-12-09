@@ -42,7 +42,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit firefox
       - name: Existing application and reception integration
         run: npm run test:reception
       - name: Browser and dashboard responsiveness
