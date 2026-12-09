@@ -1,7 +1,7 @@
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
-import { preserveMaterialNilAuthority } from "./extensions/material_nil_policy.js";
+import { preserveMaterialNilAuthority, planMaterialNil } from "./extensions/material_nil_policy.js";
 import { employeeTimeSections } from "./extensions/employee_time_sections.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
@@ -1400,6 +1400,34 @@ Deno.serve(async (req: Request) => {
       for (const field of ["search","query"]) if (typeof body[field] === "string") body[field] = numberCodec.internalNumber(body[field]);
     }
     if(body.newJobNumber !== undefined && action !== "manager_job_full_edit") return reply({ok:false,code:"job_edit_invalid_fields"},400);
+
+    // Default-off until the database writer inventory and QA concurrency tests pass.
+    if(action==='material_nil_command'){
+      if(Deno.env.get('ZUKAIT_MATERIAL_NIL_ENABLED')!=='true')return reply({ok:false,code:'material_nil_disabled'},403);
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'material_nil_forbidden'},403);
+      for(let attempt=0;attempt<3;attempt++){
+        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+        if(readError)throw readError;
+        let plan;
+        try{plan=planMaterialNil(current.data,body.command,{id:String(user.id),role:String(user.role)},Date.now());}
+        catch(error){
+          const code=error instanceof Error?error.message:'material_nil_invalid';
+          if(!/^material_nil_[a-z_]+$/.test(code))throw error;
+          return reply({ok:false,code},code==='material_nil_forbidden'?403:code==='material_nil_job_not_found'?404:code==='material_nil_invalid'?400:409);
+        }
+        if(plan.replay)return reply({ok:true,receipt:plan.receipt,server_revision:current.revision,replayed:true});
+        const candidate={...current.data,...plan.sections};
+        const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{
+          p_expected_revision:Number(current.revision),p_changed_by:String(user.id),
+          p_live:computeLiveStatus(candidate,Number(current.revision)+1,String(user.id)),
+          p_sections:plan.sections,p_removed:[]
+        });
+        if(error)throw error;
+        if(committed?.ok)return reply({ok:true,receipt:plan.receipt,server_revision:committed.revision});
+        if(committed?.code!=='conflict')return reply({ok:false,code:'material_nil_commit_unconfirmed'},503);
+      }
+      return reply({ok:false,code:'material_nil_retry_required'},409);
+    }
 
     // Separate, default-off audited costing route. Never route this through
     // the stock ledger write API or accept browser-supplied workshop state.
