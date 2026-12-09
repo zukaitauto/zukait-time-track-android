@@ -206,7 +206,16 @@ async function submit(no,operation,result){if(busy)return;const j=find(no);if(!j
    if(![429,502,503,504].includes(response.status)||attempt+1===attempts)break;
    await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
   }
-  if(!response?.ok||!r?.ok)throw Error(messages[r?.code]||'QC / delivery could not be confirmed. Retry the original decision.');
+  if(!response?.ok||!r?.ok){
+   // Only explicit input validation failures can release a pending request.
+   // Conflicts, permission changes, transport failures and unknown outcomes retain it.
+   const rejected=pending&&independentQc&&response?.status===409&&r?.ok===false&&['qc_result','qc_failure_reason_required','qc_reason_too_long'].includes(r.code);
+   if(rejected){
+    localStorage.removeItem(pending.key);
+    throw Error(messages[r.code]||'QC input rejected. Correct the remarks or decision and submit again.');
+   }
+   throw Error(messages[r?.code]||'QC / delivery could not be confirmed. Retry the original decision.');
+  }
   if(pending){try{localStorage.removeItem(pending.key)}catch(e){console.warn('Confirmed QC receipt retained for safe retry',e)}}
   try{await window.zukaitCloud.syncNow()}catch(e){console.warn('QC saved; refresh pending',e)};lastNotice=operation==='DELIVER'?'Vehicle marked delivered':operation==='PAINTING_QC'?(result==='PASS'?'Painting QC passed':'Painting QC failed'):result==='PASS'?'Final QC passed':'Final QC failed';openPage(operation==='DELIVER'?'delivered':'qc');if(projectionPilot())await refreshProjection();
  }catch(e){alert(e.message)}finally{busy=false}
