@@ -1,0 +1,20 @@
+      // QA-only previews: no operational saves or client-provided actor identities.
+      if(body.operation==="QA_E1_TIMER_WORKFLOW_PREVIEW" || body.operation==="QA_E1_DASHBOARD_PREVIEW"){
+        if(Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")!=="https://omqgkqknbdcnotabffek.supabase.co")
+          return reply({ok:false,code:"time_permission_denied"},403);
+        if(body.operation==="QA_E1_TIMER_WORKFLOW_PREVIEW"){
+          if(user.role!=="Supervisor")return reply({ok:false,code:"time_permission_denied"},403);
+          const job=String(body.jobCard||"").trim(),emp=String(body.targetEmployeeId||"").trim();
+          if(!job||!emp||job.length>128||emp.length>128)return reply({ok:false,code:"invalid_time_change"},400);
+          const {data,error}=await admin.rpc("qa_e1_timer_workflow_preview",{p_actor_id:user.id,p_job:job,p_employee_id:emp});
+          if(error||data?.ok!==true||data?.preview_only!==true||data?.persisted!==false)return reply({ok:false,code:"qa_e1_timer_preview_rejected"},409);
+          return reply({ok:true,preview_only:true,persisted:false,stages:data.stages});
+        }
+        if(!["Manager","Supervisor","Employee"].includes(user.role))return reply({ok:false,code:"time_permission_denied"},403);
+        const emp=String(body.targetEmployeeId||user.id).trim();
+        if(!emp||emp.length>128)return reply({ok:false,code:"invalid_time_change"},400);
+        if(user.role==="Employee"&&emp!==String(user.id))return reply({ok:false,code:"time_permission_denied"},403);
+        const {data,error}=await admin.rpc("qa_e1_dashboard_preview",{p_actor_id:user.id,p_employee_id:emp});
+        if(error||data?.preview_only!==true||data?.employee_id!==emp)return reply({ok:false,code:"qa_e1_dashboard_preview_rejected"},409);
+        return reply({ok:true,preview_only:true,dashboard:data});
+      }
