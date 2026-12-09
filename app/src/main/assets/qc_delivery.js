@@ -185,7 +185,13 @@ function qcPendingRequest(no,operation,result,reason,expectedQcRevision){
 }
 async function submit(no,operation,result){if(busy)return;const j=find(no);if(!j||!allowed())return;const expectedQcRevision=Number(j.qcWorkflow?.revision||0),reason=document.getElementById('qcReason')?.value.trim()||'';if(result==='FAIL'&&!reason)return alert(messages.qc_failure_reason_required);if(!navigator.onLine)return alert('Connect to the server before recording QC or delivery.');
  busy=true;try{
-  await window.zukaitCloud?.syncNow?.();const h=window.zukaitCloud?.syncHealth;if(!h||!h.ready||h.dirty||h.pendingConflict||h.lastError)throw Error('Workshop sync is pending. Please sync and try again.');
+  // Enable only with the coordinated authoritative targeted QC backend.
+  const independentQc=window.ZUKAIT_QC_INDEPENDENT_SAVE_ENABLED===true&&['PAINTING_QC','FINAL_QC'].includes(operation);
+  if(!independentQc){
+   await window.zukaitCloud?.syncNow?.();const h=window.zukaitCloud?.syncHealth;if(!h||!h.ready||h.dirty||h.pendingConflict||h.lastError)throw Error('Workshop sync is pending. Please sync and try again.');
+  }else if(window.zukaitJobIdentity?.stale){
+   throw Error('Job Card identity is stale. Refresh the authoritative Job Card before saving QC.');
+  }
   if(operation==='DELIVER'&&await window.zukaitCloud?.openMechanicalDelivery?.(no))return;
   const pending=['PAINTING_QC','FINAL_QC'].includes(operation)?qcPendingRequest(no,operation,result,reason,expectedQcRevision):null;
   const response=await fetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_-sg597IpB0MLIHdDoedRIA_MTt0Sa9A','x-zukait-session':window.zukaitAuth?.getToken?.()||''},body:JSON.stringify(pending?.payload||{action:'qc_delivery',jobCard:no,operation,result,reason,expectedQcRevision})});
