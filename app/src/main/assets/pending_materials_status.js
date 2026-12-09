@@ -1,0 +1,44 @@
+// Read-only material status projection. Pass a confirmed server state, never an optimistic draft.
+(function(root,factory){
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ if(root)root.ZukaitPendingMaterials=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const key=v=>String(v??'').trim().toUpperCase();
+ const list=v=>Array.isArray(v)?v:[];
+ const active=x=>x&&!x.voided;
+ const same=(x,no)=>key(x.jobCard)===key(no);
+ const painting=x=>!x.department||x.department==='Painting';
+ function materialStatus(snapshot,no){
+  const c=snapshot?.consumables||{};
+  if(list(c.actuals).some(x=>active(x)&&painting(x)&&same(x,no)&&x.locked===true))return 'FINALISED';
+  if(list(c.issues).some(x=>active(x)&&painting(x)&&same(x,no)&&x.type==='issued'&&x.locked===true))return 'SUGGESTED';
+  return 'PENDING';
+ }
+ function paintStatus(snapshot,no){
+  const orders=list(snapshot?.paintPurchasing?.orders).filter(x=>active(x)&&same(x,no));
+  if(orders.some(x=>!x.nilPaintPurchase&&list(x.lines).length))return 'ASSIGNED';
+  if(orders.some(x=>x.nilPaintPurchase===true))return 'NIL PURCHASE';
+  return 'PENDING';
+ }
+ function project(snapshot,eligibleJobs){
+  if(!snapshot||!Array.isArray(eligibleJobs))throw new Error('CONFIRMED_STATE_AND_ELIGIBLE_JOBS_REQUIRED');
+  const unique=new Map();
+  for(const j of eligibleJobs){
+   const no=key(j?.no);
+   if(!no||no==='ID001'||j.deleted||j.archived||j.delivered||j.cancelled||['CANCELLED','DELIVERED','ARCHIVED','DELETED'].includes(key(j.status)))continue;
+   if(!unique.has(no))unique.set(no,j);
+  }
+  const rows=[...unique.values()].sort((a,b)=>key(b.no).localeCompare(key(a.no),'en',{numeric:true}));
+  const consumables=rows.filter(j=>materialStatus(snapshot,j.no)==='PENDING');
+  const paint=rows.filter(j=>paintStatus(snapshot,j.no)==='PENDING');
+  return {consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
+ }
+ const colours=Object.freeze({
+  SUGGESTED:Object.freeze({background:'#FFF3DA',border:'#E9A32B',text:'#986000'}),
+  FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
+  'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
+ });
+ return Object.freeze({materialStatus,paintStatus,project,colours});
+});
