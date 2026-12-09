@@ -10,16 +10,24 @@
  const active=x=>x&&!x.voided;
  const same=(x,no)=>key(x.jobCard)===key(no);
  const painting=x=>!x.department||x.department==='Painting';
+ // Explicit NIL receipts are independent of financial records. Only consume
+ // server-confirmed receipts, never optimistic client commands.
+ function nilStatus(snapshot,no,kind){
+  if(!['consumables','paint'].includes(kind))return false;
+  const records=list(snapshot?.pendingMaterialNil);
+  return records.some(x=>x&&same(x,no)&&x.kind===kind&&x.active===true&&typeof x.confirmedBy==='string'&&x.confirmedBy.trim()&&Number.isFinite(x.confirmedAt)&&x.confirmedAt>0);
+ }
  function materialStatus(snapshot,no){
   const c=snapshot?.consumables||{};
   if(list(c.actuals).some(x=>active(x)&&painting(x)&&same(x,no)&&x.locked===true))return 'FINALISED';
   if(list(c.issues).some(x=>active(x)&&painting(x)&&same(x,no)&&x.type==='issued'&&x.locked===true))return 'SUGGESTED';
+  if(nilStatus(snapshot,no,'consumables'))return 'NIL PURCHASE';
   return 'PENDING';
  }
  function paintStatus(snapshot,no){
   const orders=list(snapshot?.paintPurchasing?.orders).filter(x=>active(x)&&same(x,no));
   if(orders.some(x=>!x.nilPaintPurchase&&list(x.lines).length))return 'ASSIGNED';
-  if(orders.some(x=>x.nilPaintPurchase===true))return 'NIL PURCHASE';
+  if(orders.some(x=>x.nilPaintPurchase===true)||nilStatus(snapshot,no,'paint'))return 'NIL PURCHASE';
   return 'PENDING';
  }
  function project(snapshot,eligibleJobs){
@@ -40,5 +48,5 @@
   FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
   'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
  });
- return Object.freeze({materialStatus,paintStatus,project,colours});
+ return Object.freeze({materialStatus,paintStatus,nilStatus,project,colours});
 });
