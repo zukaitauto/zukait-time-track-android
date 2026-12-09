@@ -199,8 +199,14 @@ async function submit(no,operation,result){if(busy)return;const j=find(no);if(!j
   }
   if(operation==='DELIVER'&&await window.zukaitCloud?.openMechanicalDelivery?.(no))return;
   const pending=['PAINTING_QC','FINAL_QC'].includes(operation)?qcPendingRequest(no,operation,result,reason,expectedQcRevision):null;
-  const response=await fetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_-sg597IpB0MLIHdDoedRIA_MTt0Sa9A','x-zukait-session':window.zukaitAuth?.getToken?.()||''},body:JSON.stringify(pending?.payload||{action:'qc_delivery',jobCard:no,operation,result,reason,expectedQcRevision})});
-  const r=await response.json();if(!response.ok||!r.ok)throw Error(messages[r.code]||'QC / delivery could not be saved. Refresh and try again.');
+  let response,r;
+  const attempts=pending&&independentQc?3:1;
+  for(let attempt=0;attempt<attempts;attempt++){
+   try{response=await fetch('https://pjknotnjkufadqavcmii.supabase.co/functions/v1/workshop-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_-sg597IpB0MLIHdDoedRIA_MTt0Sa9A','x-zukait-session':window.zukaitAuth?.getToken?.()||''},body:JSON.stringify(pending?.payload||{action:'qc_delivery',jobCard:no,operation,result,reason,expectedQcRevision})});r=await response.json();}catch(e){if(attempt+1===attempts||!navigator.onLine)throw e;await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));continue;}
+   if(![429,502,503,504].includes(response.status)||attempt+1===attempts)break;
+   await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+  }
+  if(!response?.ok||!r?.ok)throw Error(messages[r?.code]||'QC / delivery could not be confirmed. Retry the original decision.');
   if(pending){try{localStorage.removeItem(pending.key)}catch(e){console.warn('Confirmed QC receipt retained for safe retry',e)}}
   try{await window.zukaitCloud.syncNow()}catch(e){console.warn('QC saved; refresh pending',e)};lastNotice=operation==='DELIVER'?'Vehicle marked delivered':operation==='PAINTING_QC'?(result==='PASS'?'Painting QC passed':'Painting QC failed'):result==='PASS'?'Final QC passed':'Final QC failed';openPage(operation==='DELIVER'?'delivered':'qc');if(projectionPilot())await refreshProjection();
  }catch(e){alert(e.message)}finally{busy=false}
