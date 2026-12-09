@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
-      QA_API_KEY: ${{ secrets.QA_MATERIAL_NIL_API_KEY }}
+      QA_API_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
       QA_TEST_ACCOUNTS: ${{ secrets.QA_MATERIAL_NIL_TEST_ACCOUNTS }}
       QA_FIXTURE_JC: ${{ vars.QA_MATERIAL_NIL_FIXTURE_JC }}
     steps:
@@ -27,11 +27,9 @@ jobs:
           import {randomUUID} from 'node:crypto';
           const e=process.env;
           const base='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/';
-          const missing=['QA_API_KEY','QA_TEST_ACCOUNTS','QA_FIXTURE_JC'].filter(k=>!e[k]);
-          assert.equal(missing.length,0,'Missing QA-only configuration: '+missing.join(', '));
+          
           assert.ok(/^sb_publishable_[A-Za-z0-9_-]+$/.test(e.QA_API_KEY),'QA publishable key required');
           let accounts;
-          try {accounts=JSON.parse(e.QA_TEST_ACCOUNTS)}catch{throw Error('Invalid QA account configuration')}
           const sessions=[];
           async function call(fn,body,token){
             const response=await fetch(base+fn,{method:'POST',headers:{apikey:e.QA_API_KEY,'content-type':'application/json',...(token?{'x-zukait-session':token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
@@ -61,6 +59,9 @@ jobs:
               assert.equal(r.status,401,'Invalid session must be rejected: '+operation);
             }
             console.log('PASS invalid sessions rejected');
+            const missing=['QA_TEST_ACCOUNTS','QA_FIXTURE_JC'].filter(k=>!e[k]);
+            assert.equal(missing.length,0,'Missing QA-only configuration: '+missing.join(', '));
+            try {accounts=JSON.parse(e.QA_TEST_ACCOUNTS)}catch{throw Error('Invalid QA account configuration')}
             const supervisor=await login('Supervisor'),employee=await login('Employee');
             const emp=accounts.Employee.user_id;
             const fixture={jobCard:e.QA_FIXTURE_JC,targetEmployeeId:emp,minutes:60,requestId:'tm-'+randomUUID()};
