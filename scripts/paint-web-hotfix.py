@@ -70,7 +70,7 @@ def prepare():
     record['apkSourceCommit'] = PREVIOUS
     record['sourceCommit'] = SOURCE
     record['webHotfix'] = {'baseSourceCommit':PREVIOUS, 'sourceCommit':SOURCE, 'changedAssets':['paint_module.js'], 'optionalRegressionTests':'owner deferred; live testing by owner'}
-    record['files']['paint_module.js'] = sha(corrected)
+    record['files']['paint_module.js'] = sha((SITE/'paint_module.js').read_bytes())
     (SITE/'release-integrity.json').write_text(json.dumps(record, indent=2)+'\n', encoding='utf-8')
     (SITE/'.nojekyll').touch()
     pathlib.Path('paint-baseline-integrity.json').write_text(json.dumps({'sourceCommit':PREVIOUS,'recovery':'immutable-source-rebuild'}))
