@@ -111,6 +111,7 @@ function pendingMaterialsRefresh(){
  if(!['Manager','Supervisor'].includes(role()))return;
  const card=document.getElementById('pendingMaterialsCard');if(card)card.outerHTML=pendingMaterialsCard();
  renderPendingMaterials();
+ if(document.getElementById('consSavedRows'))window.consRenderSavedList();
 }
 if(window.addEventListener)window.addEventListener('zukait-live-status',pendingMaterialsRefresh);
 
@@ -913,7 +914,15 @@ window.consRenderSavedList=function(){
  const c=C().ensureState(state),type=consSavedListType,q=(document.getElementById('consSavedQuery')?.value||'').trim().toLowerCase();
  const rows=(type==='actual'?c.actuals:c.issues).filter(x=>x&&!x.voided&&x.jobCard&&(!x.department||x.department===C().DEPT)&&(type==='actual'||x.type===C().TYPES.ISSUED)).slice().sort((a,b)=>consSavedTime(b)-consSavedTime(a)||String(b.id||'').localeCompare(String(a.id||'')));
  const items=rows.map(row=>{const d=consMaterialListData(row.jobCard,row),at=consSavedTime(row),date=at?new Date(at).toLocaleString():'Date unavailable',vehicle=d.vehicle||'Vehicle',reg=d.job.reg||d.job.registration||'';return {row,date,vehicle,reg}}).filter(x=>!q||[x.row.jobCard,x.vehicle,x.reg,x.date].join(' ').toLowerCase().includes(q));
- out.innerHTML=items.length?items.map((x,i)=>consCompactListRow(i+1,'JC '+esc(x.row.jobCard),esc([x.vehicle,x.reg,x.date].filter(Boolean).join(' · ')),type==='actual'?'OMR '+Number(x.row.totalCost||0).toFixed(3):'',"consOpenSavedMaterial(decodeURIComponent('"+esc(encodeURIComponent(x.row.jobCard).replace(/'/g,'%27'))+"'))")).join(''):'<div class="notice">No '+(q?'matching':'saved')+' material lists.</div>';
+ const confirmed=window.zukaitCloud?.confirmedState;
+ const palette=window.ZukaitPendingMaterials.colours;
+ const legend=type==='issued'?'<div aria-label="Material status legend" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">'+Object.entries(palette).map(([label,c])=>'<span style="padding:4px 8px;border-radius:6px;background:'+c.background+';border:1px solid '+c.border+';color:'+c.text+'">'+label+'</span>').join('')+'</div>':'';
+ out.innerHTML=legend+(items.length?items.map((x,i)=>{
+  const label=type==='issued'?(confirmed?window.ZukaitPendingMaterials.materialStatus(confirmed,x.row.jobCard):'UNCONFIRMED'):'';
+  const style=palette[label];
+  const row=consCompactListRow(i+1,'JC '+esc(x.row.jobCard),esc([x.vehicle,x.reg,x.date].filter(Boolean).join(' · ')),type==='actual'?'OMR '+Number(x.row.totalCost||0).toFixed(3):esc(label==="PENDING"?"UNCONFIRMED":label),"consOpenSavedMaterial(decodeURIComponent('"+esc(encodeURIComponent(x.row.jobCard).replace(/'/g,'%27'))+"'))");
+  return style?row.replace('<button type="button"','<button style="background:'+style.background+';border:1px solid '+style.border+';color:'+style.text+'" type="button"').replace('<span class="zukait-compact-list-tail">','<span style="color:'+style.text+'" class="zukait-compact-list-tail">'):row;
+ }).join(''):'<div class="notice">No '+(q?'matching':'saved')+' material lists.</div>');
 };
 window.consOpenSavedMaterial=function(no){
  if(!['Supervisor','Manager'].includes(role()))return;
