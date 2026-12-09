@@ -80,7 +80,24 @@ window.zukaitTimeConfirm=async function(){
  catch(e){if(get('tmPage')!==host)return;notice(errors[e.code||e.message]||'Could not confirm this time change. Retry the same confirmation.');if(['time_id001_conflict','time_employee_invalid','time_work_already_started','time_sessions_changed','time_allocation_changed','time_target_changed','split_exceeds_remaining','time_assignment_inactive','time_job_inactive'].includes(e.code||e.message)){request=null;get('tmReview').hidden=true;preview();}}
  finally{busy=false;setControlsDisabled(false)}
 };
+let pendingTimeRetryBusy=false;
+function showPendingTimeRecovery(){
+ if(window.ZUKAIT_TIME_INDEPENDENT_SAVE_ENABLED!==true)return false;
+ let command;try{command=window.zukaitCloud.pendingTimeCommand()}catch(e){alert('Pending time request cannot be read. Preserve device data for review.');return true}
+ if(!command)return false;
+ openModal('<section class="tm-page"><h2>Pending Time Change</h2><p>A previous request is not confirmed. Retry the original request without creating another time entry.</p><p>'+esc(command.operation)+' · '+esc(command.reason||'')+'</p><div id="tmRecoveryNotice" role="status"></div><button type="button" onclick="zukaitRetryPendingTimeCommand()">Retry original request</button><button type="button" onclick="closeModal()">Close</button></section>');
+ return true;
+}
+window.zukaitRetryPendingTimeCommand=async function(){
+ if(pendingTimeRetryBusy||!['Manager','Supervisor'].includes(me?.role))return;
+ const host=get('tmRecoveryNotice'),actor=String(me.id);if(!host)return;
+ pendingTimeRetryBusy=true;
+ try{const command=window.zukaitCloud.pendingTimeCommand();if(!command)throw Error('time_pending_missing');const result=await window.zukaitCloud.timeManagement(command);if(String(me?.id)!==actor||get('tmRecoveryNotice')!==host)return;if(result.audit?.id!==command.requestId)throw Error('time_receipt_unconfirmed');host.textContent='Confirmed by server. Close and reopen Time Management.';}
+ catch(e){if(String(me?.id)===actor&&get('tmRecoveryNotice')===host)host.textContent='Request preserved: '+String(e.code||e.message||'Not confirmed');}
+ finally{pendingTimeRetryBusy=false;}
+};
 window.zukaitOpenTimeManagement=async function(initialJob=''){
+ if(allowed()&&showPendingTimeRecovery())return;
  if(!allowed()||busy)return;const token=++opening,actor=String(me.id);supervisorView=null;supervisorViewer='';
  try{if(!navigator.onLine)throw Error('NETWORK');const result=await window.zukaitCloud.readLatest();if(token!==opening||!allowed()||String(me.id)!==actor)return;if(!['jobs','assign','sessions','users'].every(k=>Array.isArray(result?.data?.[k])))throw Error('time_read_invalid');supervisorView=result.data;supervisorViewer=actor;}
  catch(e){if(token===opening&&allowed()&&String(me.id)===actor)alert(errors[e.message]||'Could not load confirmed workshop records. Try again.');return}
@@ -123,6 +140,7 @@ const managerRow=()=> (managerData().assign||[]).find(a=>String(a.id)===managerA
 const managerSessions=a=>(managerData().sessions||[]).filter(s=>s&&String(s.emp)===String(a.emp)&&(s.assignmentId?String(s.assignmentId)===String(a.id):String(s.job)===String(a.job))).slice().sort((a,b)=>Number(b.start)-Number(a.start));
 function managerHead(title){return '<section class="tm-page"><div class="tm-header"><h2>'+esc(title)+'</h2><button type="button" class="tm-close" onclick="closeModal()">✕ Close</button></div><button type="button" class="tm-back" onclick="zukaitOpenManagerTimeManagement()">← Time Management</button>'}
 window.zukaitOpenManagerTimeManagement=async function(){
+ if(manager()&&showPendingTimeRecovery())return;
  if(!manager()||managerBusy)return;const token=++managerOpening,actor=String(me.id);managerView=null;managerViewer='';
  try{
   if(!navigator.onLine)throw Error('NETWORK');
