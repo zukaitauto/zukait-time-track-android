@@ -105,3 +105,5 @@ jobs:
             assert.ok(outcomes.every(r=>r.status==='fulfilled'),'One or more QA session cleanup requests failed');
           }
           NODE
+
+# Fresh acceptance run after QA repository configuration update.
