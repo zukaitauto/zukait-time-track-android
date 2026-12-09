@@ -25,7 +25,7 @@ const block=api.slice(api.indexOf('    if (action === "qc_delivery") {'),api.ind
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 const endpoint=new AsyncFunction('admin','qcTransition','computeLiveStatus','reply','user','body','action',block);
 let reads=0,commits=0,saved;
-const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert(name==='zukait_commit_workshop_state_v2'||name==='zukait_commit_workshop_state_qc_target', 'Expected commit function, got: '+name);commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
+const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert.equal(name,'zukait_commit_workshop_state_v2');commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
 const request={jobCard:'JC1',operation:'PAINTING_QC',result:'PASS',expectedQcRevision:0};
 const response=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery');assert.equal(response.body.ok,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP002');
 // Another employee reopens work between read and commit: the retry must block QC.
@@ -33,3 +33,49 @@ reads=0;commits=0;admin.from=()=>({select(){return this},eq(){return this},async
 const conflict=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery');assert.equal(conflict.body.code,'work_not_finished');assert.equal(commits,1);
 console.log('QC endpoint CAS race tests passed: retries unrelated changes, blocks concurrent reopened work.');
 const vm=await import('node:vm');const ui=fs.readFileSync('app/src/main/assets/qc_delivery.js','utf8');
+const appHtml=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
+const formatter=appHtml.slice(appHtml.indexOf('function formatVehicleName('),appHtml.indexOf('const KEY='));
+for(const person of [vinayan,shine,manager]){
+ const ctx={qcStatus:status,state:copy(initial),me:person,window:{addEventListener(){}},document:{getElementById(){return null},createElement(){return{}},head:{appendChild(){}}},Date,console,alert(){},openModal(){}};
+ vm.runInNewContext(formatter+ui.replace(/^import[^\n]+\n/, '')+'\nwindow.testRow=row;window.testDeliveredInMonth=deliveredInMonth;',ctx);
+ const start=Date.parse('2026-10-31T20:00:00Z');
+ ctx.state.jobs=[
+  {no:'previous',delivered:true,deliveredAt:start-1},
+  {no:'current',delivered:true,deliveredAt:String(start)},
+  {no:'archived',delivered:true,archived:true,deliveredAt:start},
+  {no:'invalid',delivered:true,deliveredAt:'invalid'},
+  {no:'undelivered',delivered:false,deliveredAt:start}
+ ];
+ assert.equal(ctx.window.testDeliveredInMonth('2026-11').map(j=>j.no).join(), 'current');
+ assert.equal(ctx.window.testDeliveredInMonth('2026-10').map(j=>j.no).join(), 'previous');
+ let html=ctx.window.testRow(initial.jobs[0]);
+ assert.equal(html.includes('Painting QC</button>'),person.id==='SUP002');assert.equal(html.includes('Final QC</button>'),false);assert.equal(html.includes('Mark Delivered</button>'),false,'QC queue must not contain delivery action');
+ ctx.state=copy(data);ctx.state.jobs[0].delivered=false;html=ctx.window.testRow(ctx.state.jobs[0]);assert.equal(html.includes('Final QC</button>'),false,'Final-passed vehicle must leave QC queue');assert.equal(html.includes('Mark Delivered</button>'),false);const readyHtml=ctx.window.testRow(ctx.state.jobs[0],'ready');assert.equal(readyHtml.includes('Mark Delivered</button>'),person.role==='Supervisor');assert.equal(/v213AskDelivered[^>]+disabled/.test(readyHtml),false);
+}
+
+assert.match(ui,/function qcQueueMatches\(j\)/,'QC queue must have an explicit stage filter');
+assert.match(ui,/function readyMatches\(j\)/,'Ready to Deliver must be a separate filter');
+assert.match(ui,/window\.zukaitOpenReadyToDeliver=\(\)=>openProjectedPage\('ready'\)/,'Ready to Deliver must have its own launcher');
+assert.match(ui,/'Painting \/ Final quality check'/,'QC launcher must be separate from delivery');
+assert.match(ui,/'Both QC stages passed'/,'Ready to Deliver launcher must be separate from QC');
+assert.match(ui,/function queueSince\(j\)/,'QC queue must sort by waiting age');
+assert.match(ui,/function readySince\(j\)/,'Ready to Deliver must sort by ready age');
+assert.match(ui,/qc-fail-badge/,'QC failures must show a visible FAIL badge');
+assert.match(ui,/Painting QC ✓/,'Ready to Deliver must show Painting QC pass state');
+assert.match(ui,/Final QC ✓/,'Ready to Deliver must show Final QC pass state');
+assert.match(ui,/lastNotice=operation==='DELIVER'/,'QC actions must return with a short non-blocking result notice');
+assert.match(ui,/const dn=deliveredInMonth\(currentDeliveryMonth\(\)\)\.length/,'Delivered Vehicles must have a live count');
+assert.match(ui,/qc-btn-paint/,'Painting QC action must keep its own semantic colour');
+assert.match(ui,/qc-btn-final/,'Final QC action must keep its own semantic colour');
+assert.match(ui,/qc-btn-deliver/,'Delivery action must keep its own semantic colour');
+assert.match(ui,/qc-btn-pass/,'PASS action must be green');
+assert.match(ui,/qc-btn-fail/,'FAIL action must be red');
+assert.match(ui,/qc-btn-detail/,'View Details must use a distinct neutral accent');
+assert.match(ui,/qc-record-pass/,'Passed QC record must be visually distinct');
+assert.match(ui,/qc-record-pending/,'Pending QC record must be visually distinct');
+
+
+
+assert.match(fs.readFileSync('.github/workflows/pages.yml','utf8'),/cp app\/src\/main\/assets\/qc_delivery_rules.js _site\/qc_delivery_rules.js/);
+assert.match(fs.readFileSync('app/src/main/assets/offline_test.html','utf8'),/<script type="module" src="qc_delivery\.js\?v=437-filter-1"><\/script>/);
+console.log('QC dashboard role buttons and Web/Android module packaging passed.');
