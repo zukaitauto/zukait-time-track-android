@@ -5,6 +5,8 @@ on:
     branches: [optimisation/permanent-sync-20261207]
     paths:
       - '.github/workflows/b8-final-acceptance.yml'
+      - '.github/workflows/publish-approved-release.yml'
+      - 'scripts/paint-web-hotfix.py'
       - 'app/src/main/**'
       - 'tests/**'
       - 'supabase/qa/staff-timer/**'
