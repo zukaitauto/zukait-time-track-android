@@ -23,25 +23,23 @@ def fetch(name):
             time.sleep(2)
 def prepare():
     require(not SITE.exists(), 'Staging already exists')
-    raw = fetch('release-integrity.json')
-    require(sha(raw) == BASELINE or json.loads(raw).get('sourceCommit') == SOURCE, 'Unexpected live baseline')
-    record = json.loads(raw)
-    require(record['sourceCommit'] in (PREVIOUS, SOURCE) and record['versionName'] == 'V440', 'Unexpected release')
-    # Compare immutable source trees, regardless of pending work on the publication branch.
-    changed = subprocess.check_output(['git','diff','--name-only',PREVIOUS,SOURCE], text=True).splitlines()
-    require(changed == ['app/src/main/assets/paint_module.js'], 'Hotfix scope is not paint-only')
-    corrected = subprocess.check_output(['git','show',SOURCE+':app/src/main/assets/paint_module.js'])
-    SITE.mkdir()
-    def preserve(entry):
-        name, expected = entry
-        data = fetch(name)
-        require(sha(data) == expected, 'Live asset drift: '+name)
-        dest = SITE/name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(preserve, record['files'].items()))
-    (SITE/'paint_module.js').write_bytes(corrected)
+    # Rebuild from immutable release, never depend on broken live Pages.
+    import tempfile, shutil
+    with tempfile.TemporaryDirectory() as tmp:
+        work = pathlib.Path(tmp) / 'release'
+        subprocess.run(['git','worktree','add','--detach',str(work),PREVIOUS],check=True)
+        try:
+            subprocess.run(['bash','-e','-c',"rm -rf _site\nmkdir -p _site\ncp app/src/main/assets/offline_test.html _site/index.html\ncp app/src/main/assets/accountant.html _site/accountant.html\ncp app/src/main/assets/accountant.js _site/accountant.js\ncp app/src/main/assets/accountant.css _site/accountant.css\ncp app/src/main/assets/manager_job_edit.css _site/manager_job_edit.css\ncp app/src/main/assets/dashboard_cards.css _site/dashboard_cards.css\ncp app/src/main/assets/accountant_exports.js _site/accountant_exports.js\ncp app/src/main/assets/accountant_accounts.js _site/accountant_accounts.js\ncp app/src/main/assets/receptionist.html _site/receptionist.html\ncp app/src/main/assets/receptionist_session.js _site/receptionist_session.js\ncp app/src/main/assets/consumables.js _site/consumables.js\ncp app/src/main/assets/consumables_ui.js _site/consumables_ui.js\ncp app/src/main/assets/paint_module.js _site/paint_module.js\ncp app/src/main/assets/job_cost_summary_v128.js _site/job_cost_summary_v128.js\ncp app/src/main/assets/cloud_sync.js _site/cloud_sync.js\ncp app/src/main/assets/report_pdf_export.js _site/report_pdf_export.js\nmkdir -p _site/vendor\ncp -R app/src/main/assets/vendor/pdf _site/vendor/pdf\ncp app/src/main/assets/secure_auth.js _site/secure_auth.js\ncp app/src/main/assets/staff_management.js _site/staff_management.js\ncp app/src/main/assets/production_pilot.js _site/production_pilot.js\ncp app/src/main/assets/professional_ux.js _site/professional_ux.js\ncp app/src/main/assets/v54_improvements.js _site/v54_improvements.js\ncp app/src/main/assets/v63_updates.js _site/v63_updates.js\ncp app/src/main/assets/v65_updates.js _site/v65_updates.js\ncp app/src/main/assets/v66_updates.js _site/v66_updates.js\ncp app/src/main/assets/v67_updates.js _site/v67_updates.js\ncp app/src/main/assets/v68_updates.js _site/v68_updates.js\ncp app/src/main/assets/v69_updates.js _site/v69_updates.js\ncp app/src/main/assets/v74_updates.js _site/v74_updates.js\nmkdir -p _site/v2/features/spare-parts\ncp app/src/main/assets/v2/features/spare-parts/workflow.js _site/v2/features/spare-parts/workflow.js\ncp app/src/main/assets/v2/features/spare-parts/main_module.js _site/v2/features/spare-parts/main_module.js\nmkdir -p _site/v2/features/insurance\ncp app/src/main/assets/v2/features/insurance/vehicle-inspection-approved.png _site/v2/features/insurance/vehicle-inspection-approved.png\ncp app/src/main/assets/zukait_logo.webp _site/zukait_logo.webp\ncp -R app/src/main/assets/vehicle-logos _site/vehicle-logos\nif [ -f app/src/main/assets/reception_vin.js ]; then\n  test -d app/src/main/assets/vendor/vin-ocr\n  mkdir -p _site/vendor\n  cp -R app/src/main/assets/vendor/vin-ocr _site/vendor/vin-ocr\nfi\ncp app/src/main/assets/qc_delivery_rules.js _site/qc_delivery_rules.js\ncp app/src/main/assets/time_management_rules.js _site/time_management_rules.js\npython3 - <<'PY'\nfrom html.parser import HTMLParser\nfrom pathlib import Path\nfrom shutil import copy2\n\nclass Scripts(HTMLParser):\n    def __init__(self):\n        super().__init__()\n        self.sources = []\n    def handle_starttag(self, tag, attrs):\n        if tag == 'script':\n            src = dict(attrs).get('src')\n            if src:\n                self.sources.append(src.split('?', 1)[0])\n\nassets = Path('app/src/main/assets')\n# Include the dedicated host and every dynamically imported Mechanical module.\nfor origin in assets.glob('mechanical_*'):\n    if origin.is_file():\n        copy2(origin, Path('_site') / origin.name)\nparser = Scripts()\nparser.feed((assets / 'offline_test.html').read_text(encoding='utf-8'))\nparser.feed((assets / 'receptionist.html').read_text(encoding='utf-8'))\nparser.feed((assets / 'mechanical_supervisor.html').read_text(encoding='utf-8'))\nparser.feed((assets / 'accountant.html').read_text(encoding='utf-8'))\nfor source in parser.sources:\n    relative = Path(source)\n    if relative.is_absolute() or '..' in relative.parts:\n        raise ValueError(f'Unsafe script path: {source}')\n    origin = assets / relative\n    if not origin.is_file():\n        raise FileNotFoundError(origin)\n    destination = Path('_site') / relative\n    destination.parent.mkdir(parents=True, exist_ok=True)\n    copy2(origin, destination)\nprint(f'Copied {len(parser.sources)} referenced scripts')\nPY\ntest -s _site/receptionist.html\ntest -s _site/receptionist_session.js\ntest -s _site/consumables.js\ntest -s _site/consumables_ui.js\ntest -s _site/paint_module.js\ntest -s _site/job_cost_summary_v128.js\ngrep -q 'openPaintModule' _site/paint_module.js\ngrep -q 'v128JobCostData' _site/job_cost_summary_v128.js\ngrep -q 'openConsumablesModule' _site/consumables_ui.js\ngrep -q 'consumables_ui.js' _site/index.html\ntest -s _site/v54_improvements.js\ntest -s _site/v63_updates.js\ntest -s _site/v65_updates.js\ntest -s _site/v66_updates.js\ntest -s _site/v67_updates.js\ntest -s _site/v68_updates.js\ntest -s _site/v69_updates.js\ntest -s _site/v74_updates.js\ntest -s _site/v2/features/spare-parts/workflow.js\ntest -s _site/v2/features/spare-parts/main_module.js\ntest -s _site/v2/features/insurance/vehicle-inspection-approved.png\ngrep -q 'sparePartsMain:{' _site/v2/features/spare-parts/main_module.js\ngrep -q 'open:render' _site/v2/features/spare-parts/main_module.js\ngrep -q 'window.openSparePartsModule=render' _site/v2/features/spare-parts/main_module.js\ntest -s _site/vehicle-logos/cadillac.svg\ntest -s _site/vehicle-logos/gmc.svg\ntest -s _site/vehicle-logos/chevrolet.svg\ntest -s _site/vehicle-logos/ford.svg\ntest -s _site/vehicle-logos/honda.svg\ntouch _site/.nojekyll"],cwd=work,check=True)
+            shutil.copytree(work/'_site',SITE)
+        finally:
+            subprocess.run(['git','worktree','remove','--force',str(work)],check=True)
+    changed = subprocess.check_output(['git','diff','--name-only',PREVIOUS,SOURCE],text=True).splitlines()
+    require(changed == ['app/src/main/assets/paint_module.js'], 'Unexpected overlay')
+    (SITE/'paint_module.js').write_bytes(subprocess.check_output(['git','show',SOURCE+':app/src/main/assets/paint_module.js']))
+    record = {'versionName':'V440','sourceCommit':PREVIOUS,'files':{}}
+    for asset in SITE.rglob('*'):
+        if asset.is_file() and asset.name != '.nojekyll':
+            record['files'][asset.relative_to(SITE).as_posix()] = sha(asset.read_bytes())
     # Independently restore every local script referenced by the published HTML.
     class Scripts(HTMLParser):
         def __init__(self):
@@ -75,7 +73,7 @@ def prepare():
     record['files']['paint_module.js'] = sha(corrected)
     (SITE/'release-integrity.json').write_text(json.dumps(record, indent=2)+'\n', encoding='utf-8')
     (SITE/'.nojekyll').touch()
-    pathlib.Path('paint-baseline-integrity.json').write_bytes(raw)
+    pathlib.Path('paint-baseline-integrity.json').write_text(json.dumps({'sourceCommit':PREVIOUS,'recovery':'immutable-source-rebuild'}))
     print('Verified and preserved', len(record['files'])-1, 'assets; replaced paint_module.js only')
 def verify():
     record = json.loads((SITE/'release-integrity.json').read_text())
