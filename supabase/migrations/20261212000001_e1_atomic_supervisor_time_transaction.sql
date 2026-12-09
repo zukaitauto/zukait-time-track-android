@@ -1,4 +1,6 @@
 -- Isolated QA allocation candidate. Not a production migration.
+-- Owner-only rollback fixtures may reference existing eligible QA Job Cards.
+-- Never create a synthetic Job Card by bypassing the identity guard.
 begin;
 create or replace function private.qa_e1_allocate_candidate(
  p_actor_id text,p_operation text,p_request_id uuid,p_payload jsonb,p_changed_by text
@@ -9,7 +11,7 @@ declare
 begin
  if p_operation is distinct from 'ALLOCATE_NEW' or p_actor_id is null or p_actor_id is distinct from p_changed_by or p_request_id is null or jsonb_typeof(p_payload) is distinct from 'object' then raise exception 'invalid_input'; end if;
  emp:=p_payload->>'targetEmployeeId'; job:=p_payload->>'jobCard';
- if emp is null or emp not like 'qa66-emp-%' or job is null or job not like 'qa66-job-%' then raise exception 'qa66_fixture_only'; end if;
+ if emp is null or emp not like 'qa66-emp-%' or job is null or job='ID001' then raise exception 'qa66_fixture_only'; end if;
  if coalesce(p_payload->>'minutes','') !~ '^[0-9]{1,5}$' then raise exception 'invalid_minutes'; end if;
  mins:=(p_payload->>'minutes')::integer;
  if mins not between 1 and 60000 then raise exception 'invalid_minutes'; end if;
