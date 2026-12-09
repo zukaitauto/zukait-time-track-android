@@ -1,0 +1,92 @@
+name: E1 QA authenticated preview verification
+on:
+  push:
+    branches: [e1_task_isolated]
+    paths: ['.github/workflows/e1-qa-http-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/e1_task_isolated'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      QA_API_KEY: ${{ secrets.QA_MATERIAL_NIL_API_KEY }}
+      QA_TEST_ACCOUNTS: ${{ secrets.QA_MATERIAL_NIL_TEST_ACCOUNTS }}
+      QA_FIXTURE_JC: ${{ vars.QA_MATERIAL_NIL_FIXTURE_JC }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Authenticated preview tests
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {randomUUID} from 'node:crypto';
+          const e=process.env;
+          const base='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/';
+          const missing=['QA_API_KEY','QA_TEST_ACCOUNTS','QA_FIXTURE_JC'].filter(k=>!e[k]);
+          assert.equal(missing.length,0,'Missing QA-only configuration: '+missing.join(', '));
+          assert.ok(/^sb_publishable_[A-Za-z0-9_-]+$/.test(e.QA_API_KEY),'QA publishable key required');
+          let accounts;
+          try {accounts=JSON.parse(e.QA_TEST_ACCOUNTS)}catch{throw Error('Invalid QA account configuration')}
+          const sessions=[];
+          async function call(fn,body,token){
+            const response=await fetch(base+fn,{method:'POST',headers:{apikey:e.QA_API_KEY,'content-type':'application/json',...(token?{'x-zukait-session':token}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+            let json;try{json=await response.json()}catch{throw Error('Non-JSON QA response: '+response.status)}
+            return {status:response.status,json};
+          }
+          async function login(role){
+            const a=accounts[role];
+            assert.ok(a?.user_id&&a?.password,'Missing QA account for '+role);
+            const r=await call('staff-auth',{action:'login',user_id:a.user_id,password:a.password});
+            assert.ok(r.json.ok===true&&r.json.session_token,'QA login failed for '+role);
+            sessions.push(r.json.session_token);
+            assert.ok(r.json.user?.role===role&&r.json.user?.id===a.user_id&&!r.json.must_change,'QA account identity or password-change mismatch');
+            return r.json.session_token;
+          }
+          const send=(token,body)=>call('workshop-api',body,token);
+          async function command(token,operation,extra={}){
+            const probe=await send(token,{action:'revision'});
+            assert.ok(probe.json.ok===true,'Revision probe failed');
+            const epoch=probe.json.job_identity?.epoch;
+            return send(token,{action:'time_management',operation,...extra,...(Number.isSafeInteger(epoch)?{jobIdentityEpoch:epoch}:{})});
+          }
+          const operations=['QA_E1_ALLOCATION_PREVIEW','QA_E1_TIMER_WORKFLOW_PREVIEW','QA_E1_DASHBOARD_PREVIEW'];
+          try{
+            for(const operation of operations){
+              const r=await send('QA_INVALID_SESSION',{action:'time_management',operation});
+              assert.equal(r.status,401,'Invalid session must be rejected: '+operation);
+            }
+            console.log('PASS invalid sessions rejected');
+            const supervisor=await login('Supervisor'),employee=await login('Employee');
+            const emp=accounts.Employee.user_id;
+            const fixture={jobCard:e.QA_FIXTURE_JC,targetEmployeeId:emp,minutes:60,requestId:'tm-'+randomUUID()};
+            const before=await command(employee,operations[2],{targetEmployeeId:emp});
+            assert.ok(before.json.ok===true&&before.json.preview_only===true,'Employee dashboard unavailable');
+            for(const operation of operations.slice(0,2)){
+              const denied=await command(employee,operation,fixture);
+              assert.equal(denied.status,403,'Employee must not allocate or simulate supervisor workflow');
+            }
+            const cross=await command(employee,operations[2],{targetEmployeeId:accounts.Supervisor.user_id});
+            assert.equal(cross.status,403,'Cross-user dashboard access must be denied');
+            const allocated=await command(supervisor,operations[0],fixture);
+            assert.ok(allocated.json.ok===true&&allocated.json.preview_only===true&&allocated.json.persisted===false,'Allocation preview failed; HTTP '+allocated.status);
+            assert.equal(allocated.json.preview_receipt?.id===fixture.requestId,true,'Receipt identity mismatch');
+            const timer=await command(supervisor,operations[1],fixture);
+            assert.ok(timer.json.ok===true&&timer.json.preview_only===true&&timer.json.persisted===false,'Timer preview failed; HTTP '+timer.status);
+            assert.equal(JSON.stringify(timer.json.stages),JSON.stringify(['Allocated','Working','Paused','Resumed','Available']));
+            const after=await command(employee,operations[2],{targetEmployeeId:emp});
+            assert.ok(after.json.ok===true,'Post-test dashboard unavailable');
+            assert.equal(JSON.stringify(before.json.dashboard)===JSON.stringify(after.json.dashboard),true,'Dashboard changed during rollback previews');
+            console.log('PASS authenticated allocation, timer stages, dashboard, role restrictions and rollback readback');
+          }finally{
+            const outcomes=await Promise.allSettled(sessions.map(async token=>{
+              const r=await call('staff-auth',{action:'logout',session_token:token});
+              assert.ok(r.json.ok===true,'QA logout failed');
+            }));
+            assert.ok(outcomes.every(x=>x.status==='fulfilled'),'QA session cleanup failed');
+          }
+          NODE
