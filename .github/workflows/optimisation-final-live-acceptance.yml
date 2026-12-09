@@ -20,6 +20,9 @@ jobs:
       ZUKAIT_B8_TEST_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 519cc86e24de64ae58f755a1786db175b0a2c8c0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
