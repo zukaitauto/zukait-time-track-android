@@ -374,7 +374,7 @@ console.log('Test 12: Supervisor cannot CORRECT_SESSION');
     assert.equal(result.ok, false);
     assert.equal(result.code, 'time_correction_manager_only');
     console.log('  ✓ Supervisor denied correction permission');
-});
+}
 
 // Test 13: Reused request ID with different payload = rejection
 console.log('Test 13: Reused request ID with different payload = rejection');
