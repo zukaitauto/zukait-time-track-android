@@ -1,0 +1,85 @@
+name: Pending materials authenticated QA acceptance
+on:
+  push:
+    branches: [feature/pending-consumables]
+    paths: ['.github/workflows/pending-materials-qa-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      QA_API_KEY: ${{ secrets.QA_MATERIAL_NIL_API_KEY }}
+      QA_MANAGER_SESSION: ${{ secrets.QA_MATERIAL_NIL_MANAGER_SESSION }}
+      QA_SUPERVISOR_SESSION: ${{ secrets.QA_MATERIAL_NIL_SUPERVISOR_SESSION }}
+      QA_EMPLOYEE_SESSION: ${{ secrets.QA_MATERIAL_NIL_EMPLOYEE_SESSION }}
+      QA_FIXTURE_JC: ${{ vars.QA_MATERIAL_NIL_FIXTURE_JC }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Authenticated QA transactions (dedicated disposable fixture only)
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {randomUUID} from 'node:crypto';
+          const e=process.env;
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api';
+          const missing=['QA_API_KEY','QA_MANAGER_SESSION','QA_SUPERVISOR_SESSION','QA_EMPLOYEE_SESSION','QA_FIXTURE_JC'].filter(k=>!e[k]);
+          assert.equal(missing.length,0,'Missing QA-only test configuration: '+missing.join(', '));
+          async function call(token,body){
+            const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json',apikey:e.QA_API_KEY,'x-zukait-session':token},body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+            const json=await res.json();
+            return {status:res.status,json};
+          }
+          const manager=e.QA_MANAGER_SESSION, supervisor=e.QA_SUPERVISOR_SESSION, employee=e.QA_EMPLOYEE_SESSION;
+          const command=(kind,operation)=>({kind,operation,jobCard:e.QA_FIXTURE_JC,requestId:randomUUID()});
+          async function send(token,c){
+            const probe=await call(token,{action:'revision'});
+            assert.equal(probe.json.ok,true,'QA session revision check failed: '+probe.json.code);
+            const epoch=probe.json.job_identity?.epoch;
+            return call(token,{action:'material_nil_command',command:c,...(Number.isSafeInteger(epoch)?{jobIdentityEpoch:epoch}:{})});
+          }
+          const unauth=await call('',{action:'material_nil_command',command:command('paint','MARK')});
+          assert.equal(unauth.status,401,'Unauthenticated access must be rejected');
+          const denied=await send(employee,command('paint','MARK'));
+          assert.equal(denied.status,403,'Employee must be denied');
+          assert.equal(denied.json.code,'material_nil_forbidden','Feature must be enabled; employee role must be denied');
+          const owned=[];
+          try{
+            for(const [kind,token,other] of [['consumables',manager,supervisor],['paint',supervisor,manager]]){
+              const mark=command(kind,'MARK');
+              const result=await send(token,mark);
+              assert.equal(result.json.ok,true,kind+' MARK failed: '+result.json.code);
+              owned.push({kind,token:other});
+              assert.equal(result.json.receipt?.after?.active,true);
+              const replay=await send(token,mark);
+              assert.equal(replay.json.ok,true);
+              assert.equal(replay.json.replayed,true,'Exact retry must replay');
+              assert.equal(replay.json.receipt?.requestId,mark.requestId);
+              const conflict=await send(other,command(kind,'MARK'));
+              assert.equal(conflict.status,409);
+              assert.equal(conflict.json.code,'material_nil_conflict');
+              console.log('PASS '+kind+' mark, exact replay, cross-role duplicate rejection');
+            }
+            for(const item of [...owned]){
+              const reverse=command(item.kind,'REVERSE');
+              const result=await send(item.token,reverse);
+              assert.equal(result.json.ok,true,item.kind+' REVERSE failed: '+result.json.code);
+              assert.equal(result.json.receipt?.after?.active,false);
+              owned.splice(owned.indexOf(item),1);
+              const replay=await send(item.token,reverse);
+              assert.equal(replay.json.replayed,true);
+              console.log('PASS '+item.kind+' cross-role reversal and exact replay');
+            }
+          }finally{
+            for(const item of owned){
+              const result=await send(item.token,command(item.kind,'REVERSE'));
+              assert.equal(result.json.ok,true,'Fixture cleanup failed: '+item.kind);
+            }
+          }
+          console.log('PASS authenticated QA NIL acceptance; fixture retains audit history');
+          NODE
