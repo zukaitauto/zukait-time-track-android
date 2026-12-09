@@ -1,6 +1,7 @@
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
+import { preserveMaterialNilAuthority } from "./extensions/material_nil_policy.js";
 import { employeeTimeSections } from "./extensions/employee_time_sections.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
@@ -2601,6 +2602,12 @@ Deno.serve(async (req: Request) => {
 
         candidate = preservePaintPurchasingHistory(preserveConsumablesHistory(preserveOperationalHistory(reconcileAutoOvertime(preserveClosedSessions(candidate, current.data), current.data), current.data, user), current.data), current.data);
         // Sublets are append-only through the authenticated command; old full-state clients cannot erase or forge them.
+        try { candidate = preserveMaterialNilAuthority(candidate,current.data); }
+        catch (error) {
+          if (error instanceof Error && error.message === "material_nil_assignment_conflict")
+            return reply({ok:false,code:"material_nil_assignment_conflict",message:"Reverse the confirmed NIL status before assigning materials.",revision:current.revision,data:current.data},409);
+          throw error;
+        }
         candidate.sublets = cloneValue(current.data?.sublets || []);
         candidate.subletAudit = cloneValue(current.data?.subletAudit || []);
         const consumablesCorrectionIssue=validateConsumablesManagerCorrections(candidate,current.data,user);
