@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const P=createRequire(import.meta.url)('../app/src/main/assets/pending_materials_status.js');
+const jobs=[{no:'JC2'},{no:'JC10'},{no:'JC11'},{no:'JC12',delivered:true},{no:'ID001'},{no:'JC13',status:'CANCELLED'},{no:'JC14',archived:true},{no:'JC2'}];
+const state={consumables:{issues:[{jobCard:'JC2',type:'issued',locked:true,department:'Painting'},{jobCard:'JC10',type:'issued',locked:true,department:'Mechanical'}],actuals:[]},paintPurchasing:{orders:[{jobCard:'JC10',lines:[{quantity:1}]},{jobCard:'JC11',nilPaintPurchase:true,lines:[]},{jobCard:'JC2',voided:true,lines:[{quantity:1}]}]}};
+const original=structuredClone(state);
+const p=P.project(state,jobs);
+assert.deepEqual(p.consumables.map(j=>j.no),['JC11','JC10']);
+assert.deepEqual(p.paint.map(j=>j.no),['JC2']);
+assert.deepEqual(p.counts,{consumables:2,paint:1});
+assert.equal(P.materialStatus(state,'JC2'),'SUGGESTED');
+assert.equal(P.paintStatus(state,'JC11'),'NIL PURCHASE');
+assert.deepEqual(state,original);
+state.consumables.actuals.push({jobCard:'JC2',department:'Painting',locked:true});
+assert.equal(P.materialStatus(state,'JC2'),'FINALISED');
+assert.deepEqual(P.colours['NIL PURCHASE'],{background:'#E8F1FF',border:'#3979D5',text:'#1957AD'});
+assert.throws(()=>P.project(null,jobs),/CONFIRMED_STATE/);
+console.log('PASS pending projection, independent counts, status palette, WIP exclusion and read-only state');
