@@ -75,8 +75,10 @@ window.zukaitTimeReview=async function(){
 };
 window.zukaitTimeEdit=function(){if(!busy)clearReview()};
 window.zukaitTimeConfirm=async function(){
- if(busy||!request||!allowed())return;busy=true;setControlsDisabled(true);const host=get('tmPage');
- try{const result=await window.zukaitCloud.timeManagement(request);if(get('tmPage')!==host||!allowed())return;busy=false;clearReview();supervisorView=null;supervisorViewer='';get('tmEditor').hidden=true;notice('Time change confirmed. Reopen Time Management to load the latest records.');}
+ if(busy||!request||!allowed())return;busy=true;setControlsDisabled(true);const host=get('tmPage'),actor=String(me.id),job=selectedJob,command=request;
+ try{const result=await window.zukaitCloud.timeManagement(command);if(get('tmPage')!==host||!allowed()||String(me.id)!==actor)return;clearReview();supervisorView=null;supervisorViewer='';get('tmEditor').hidden=true;notice('Time change confirmed. Loading latest records…');
+ if(window.ZUKAIT_TIME_INDEPENDENT_SAVE_ENABLED===true){try{const latest=await window.zukaitCloud.readLatest();if(get('tmPage')!==host||!allowed()||String(me.id)!==actor)return;if(!Number.isSafeInteger(Number(result.server_revision))||Number(latest.revision)<Number(result.server_revision)||!['jobs','assign','sessions','users'].every(k=>Array.isArray(latest.data?.[k])))throw Error('time_read_invalid');supervisorView=latest.data;supervisorViewer=actor;busy=false;notice('Time change confirmed. Latest records loaded.');await window.zukaitOpenTimeManagement(job);return;}catch(e){if(get('tmPage')!==host||!allowed()||String(me.id)!==actor)return;}}
+ notice('Time change confirmed. Reopen Time Management to load the latest records.');}
  catch(e){if(get('tmPage')!==host)return;notice(errors[e.code||e.message]||'Could not confirm this time change. Retry the same confirmation.');if(['time_id001_conflict','time_employee_invalid','time_work_already_started','time_sessions_changed','time_allocation_changed','time_target_changed','split_exceeds_remaining','time_assignment_inactive','time_job_inactive'].includes(e.code||e.message)){request=null;get('tmReview').hidden=true;preview();}}
  finally{busy=false;setControlsDisabled(false)}
 };
