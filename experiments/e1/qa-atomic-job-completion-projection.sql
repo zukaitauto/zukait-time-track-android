@@ -28,6 +28,8 @@ BEGIN
  IF prior->>'emp' IS DISTINCT FROM p_emp OR prior->>'job' IS DISTINCT FROM p_job OR prior->>'assignmentId' IS DISTINCT FROM p_assignment OR prior->>'sessionId' IS DISTINCT FROM p_session OR prior->>'type' IS DISTINCT FROM p_type THEN RAISE EXCEPTION 'request_conflict'; END IF;
  RETURN jsonb_build_object('audit',prior,'duplicate',true);
  END IF;
+ -- Row authority cutover must be explicit and fail closed until legacy writers are fenced.
+ -- Keep compatibility locking for the existing QA path.
  SELECT revision INTO STRICT r FROM public.workshop_state WHERE id='main' FOR SHARE;
  -- All productive finishes for the same job must serialize the completion projection.
  IF p_job<>'ID001' THEN PERFORM pg_advisory_xact_lock(hashtextextended('qa_timer_job:'||p_job,0)); END IF;
@@ -38,6 +40,10 @@ BEGIN
  SELECT * INTO s FROM private.qa_timer_session_records WHERE id=p_session FOR UPDATE;
  IF NOT FOUND OR s.record->>'emp' IS DISTINCT FROM p_emp OR s.record->>'job' IS DISTINCT FROM p_job OR s.record->>'assignmentId' IS DISTINCT FROM p_assignment OR s.record->>'cancelled'='true' THEN RAISE EXCEPTION 'session_not_owned'; END IF;
  IF s.record IS DISTINCT FROM p_expected_session OR a.record IS DISTINCT FROM p_expected_assignment THEN RAISE EXCEPTION 'stale_records'; END IF;
+ -- A completed assignment must not acquire another productive stop receipt.
+ IF a.record->>'completed'='true' AND s.record->>'end' IS NULL THEN
+  RAISE EXCEPTION 'completed_assignment_has_open_session';
+ END IF;
  now_ms:=floor(extract(epoch FROM clock_timestamp())*1000);
  IF s.record->>'end' IS NOT NULL THEN
  IF p_type='PAUSE' AND s.record->>'paused'='true' THEN status:='Paused';
