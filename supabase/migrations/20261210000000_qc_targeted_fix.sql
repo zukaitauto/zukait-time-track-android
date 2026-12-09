@@ -62,81 +62,7 @@ BEGIN
     END IF;
 
     IF p_request_id IS NOT NULL THEN
-        IF p_request_id !~ '^qc-[0-9a-fA-F-]{36}
-        RETURN jsonb_build_object(
-            'ok', false,
-            'code', 'conflict',
-            'revision', v_state.revision
-        );
-    END IF;
-
-    SELECT count(*), min(ord - 1)::integer
-      INTO v_count, v_index
-      FROM jsonb_array_elements(v_state.data->'jobs')
-           WITH ORDINALITY AS j(job, ord)
-     WHERE upper(btrim(job->>'no')) =
-           upper(btrim(p_job_no));
-
-    IF v_count <> 1 THEN
-        RETURN jsonb_build_object(
-            'ok', false,
-            'code', 'invalid_job_identity'
-        );
-    END IF;
-
-    v_data := jsonb_set(
-        jsonb_set(
-            v_state.data,
-            ARRAY['jobs', v_index::text, 'qcWorkflow'],
-            p_qc_workflow,
-            true
-        ),
-        ARRAY['jobs', v_index::text, 'qcPassed'],
-        to_jsonb(p_qc_passed),
-        true
-    );
-
-    v_next := v_state.revision + 1;
-
-    INSERT INTO public.workshop_state_history
-        (revision, data, updated_at, updated_by)
-    VALUES
-        (v_state.revision, v_state.data,
-         v_state.updated_at, v_state.updated_by)
-    ON CONFLICT (revision) DO NOTHING;
-
-    UPDATE public.workshop_state
-       SET data = v_data,
-           revision = v_next,
-           updated_at = now(),
-           updated_by = p_changed_by
-     WHERE id = 'main';
-
-    IF p_request_id IS NOT NULL THEN
-        INSERT INTO public.zukait_qc_request_receipts
-            (request_id, actor_id, job_no, request_payload, committed_revision)
-        VALUES (p_request_id, p_changed_by, upper(btrim(p_job_no)),
-                p_request_payload, v_next);
-    END IF;
-
-    RETURN jsonb_build_object(
-        'ok', true,
-        'revision', v_next
-    );
-END;
-$function$;
-
-REVOKE ALL ON FUNCTION
-public.zukait_commit_workshop_state_qc_target(
-    bigint, text, jsonb, boolean, text, text, jsonb
-)
-FROM PUBLIC, anon, authenticated;
-
-GRANT EXECUTE ON FUNCTION
-public.zukait_commit_workshop_state_qc_target(
-    bigint, text, jsonb, boolean, text, text, jsonb
-)
-TO service_role;
+        IF p_request_id !~ '^qc-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
            OR p_request_payload IS NULL
            OR jsonb_typeof(p_request_payload) <> 'object' THEN
             RETURN jsonb_build_object('ok', false, 'code', 'invalid_qc_request');
@@ -204,6 +130,13 @@ TO service_role;
            updated_at = now(),
            updated_by = p_changed_by
      WHERE id = 'main';
+
+    IF p_request_id IS NOT NULL THEN
+        INSERT INTO public.zukait_qc_request_receipts
+            (request_id, actor_id, job_no, request_payload, committed_revision)
+        VALUES (p_request_id, p_changed_by, upper(btrim(p_job_no)),
+                p_request_payload, v_next);
+    END IF;
 
     RETURN jsonb_build_object(
         'ok', true,
