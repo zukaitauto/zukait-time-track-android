@@ -1,3 +1,4 @@
+import { rowAuthorityPreview, rowAuthorityPreviewPath } from "./extensions/row_authority_preview.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
@@ -6,6 +7,7 @@ import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
 import { invoicePriceApplyApi } from "./extensions/invoice_price_apply_api.js";
 import { consumablesStockApi } from "./extensions/consumables_stock_api.js";
+import { materialEntryApi } from "./extensions/consumables_material_api.js";
 import { stockMasterApi } from "./extensions/stock_master_api.js";
 import { vehicleIndexApprovalApi } from "./extensions/vehicle_index_approval_api.js";
 import { vehicleIndexReadApi } from "./extensions/vehicle_index_read_api.js";
@@ -1349,6 +1351,24 @@ Deno.serve(async (req: Request) => {
       user = await sessionUser(token);
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
+    // Reject disabled preview requests rather than falling through to legacy writes.
+    const authorityPath = String(req.url ?? "").replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/, 1)[0].split("/");
+    // Final QA candidate may exercise isolated row authority only for authenticated synthetic fixtures.
+    // Normal workshop users and all production URLs retain the existing authority until cutover is verified.
+    const finalQaFixture = authorityPath.includes("workshop-api-optimisation-final-qa") &&
+      ((user.role === "Employee" && /^qa-b1-emp-b8-/.test(String(user.id))) ||
+       (["Manager","Supervisor"].includes(user.role) && /^qa-b4-b8-(manager|supervisor)-/.test(String(user.id))));
+    if (authorityPath.includes("workshop-api-b8-preview") || finalQaFixture) {
+      if (Deno.env.get("ZUKAIT_ROW_AUTHORITY_PREVIEW_ENABLED") !== "true" ||
+          Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") !== "https://omqgkqknbdcnotabffek.supabase.co") {
+        return reply({ok:false,code:"b8_preview_forbidden"},403);
+      }
+      const result=await rowAuthorityPreview({
+        project:Deno.env.get("SUPABASE_URL"),user,action,command:body,
+        sessionHash:await sha256Hex(token),rpc:(name:string,args:any)=>databaseAdmin.rpc(name,args)
+      });
+      return reply(result.body,result.status);
+    }
     identityContext=user._jobIdentity;
     if(identityContext?.enabled){
       const read=jobIdentityRead(body);
@@ -1411,6 +1431,11 @@ Deno.serve(async (req: Request) => {
           Deno.env.get('ZUKAIT_INVOICE_PRICE_RECONCILE_ENABLED')==='true',
         sessionHash:await sha256Hex(token),computeLiveStatus
       });
+      return reply(result.body,result.status);
+    }
+
+    if(action==='consumables_material_entry') {
+      const result=await materialEntryApi(admin,user,body,computeLiveStatus);
       return reply(result.body,result.status);
     }
 

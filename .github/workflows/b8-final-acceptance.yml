@@ -1,0 +1,119 @@
+name: B8 consolidated final acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimisation/permanent-sync-20261207]
+    paths:
+      - '.github/workflows/b8-final-acceptance.yml'
+      - '.github/workflows/publish-approved-release.yml'
+      - 'scripts/paint-web-hotfix.py'
+      - 'app/src/main/**'
+      - 'tests/**'
+      - 'supabase/qa/staff-timer/**'
+      - 'supabase/functions/workshop-api/**'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [timer-recovery, erp-regression, android-build, clean-backend]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Clean backend installation and Job Card/QC regression
+        if: matrix.suite == 'clean-backend'
+        run: |
+          node supabase/qa/staff-timer/b6_job_cards_test.mjs
+          node supabase/qa/staff-timer/b7_qc_test.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {PGlite} from '@electric-sql/pglite';
+          const db = new PGlite();
+          try {
+            await db.exec(`create role anon; create role authenticated; create role service_role;
+              create schema private;
+              create table private.qa_timer_assignment_records(id text primary key,source_revision bigint,record jsonb,record_position bigint,record_revision bigint default 1);
+              create table private.qa_timer_session_records(like private.qa_timer_assignment_records including all);
+              create table private.qa_timer_audit_records(request_id text primary key,source_revision bigint,record jsonb,record_position bigint,record_revision bigint default 1);
+              create table public.staff_credentials(user_id text primary key,display_name text,role text,department text,active boolean,must_change boolean);
+              create table public.staff_sessions(user_id text,token_hash text primary key,revoked_at timestamptz);
+              create table public.workshop_state(id text primary key,data jsonb,revision bigint);
+              insert into public.workshop_state values('main','{}',1);`);
+            for(const phase of ['b1_start_resume','b2_pause_finish','b3_duty','b4_management','b5_reporting','b6_job_cards','b7_qc','b8_live_preview','b8_direct_employee_timer','b8_direct_staff']) {
+              await db.exec(readFileSync('supabase/qa/staff-timer/'+phase+'.sql','utf8'));
+              console.log('Installed '+phase);
+            }
+            for(const signature of ['public.zukait_qa_b8_live_status(text)','public.zukait_qa_b8_employee_time(text,jsonb)','public.zukait_qa_b8_employee_read(text,text)','public.zukait_qa_b8_staff(text,text,jsonb)']){
+              for(const role of ['anon','authenticated']) assert.equal((await db.query('select has_function_privilege($1,$2,\'EXECUTE\') as allowed',[role,signature])).rows[0].allowed,false);
+              assert.equal((await db.query('select has_function_privilege($1,$2,\'EXECUTE\') as allowed',['service_role',signature])).rows[0].allowed,true);
+            }
+            console.log('PASS clean backend installation and private RPC privileges');
+          } finally {await db.close();}
+          JS
+      - name: Timer, synchronization, permissions and recovery
+        if: matrix.suite == 'timer-recovery'
+        run: |
+          set -e
+          bash scripts/ci-validate-js.sh
+          for test in employee-manager-sync-recovery employee-ocean-timer job-identity-recovery manager-time-management continue-working time-correction-disposition connection-outage-safety sync-request-deadlines cloud-sync-recovery secure-session-restore account-session-isolation employee-finish-server-authority id001-server-stop employee-pause-journal-recovery supervisor-stable-ui monthly-employee-performance monthly-employee-performance-dom finished-assignment-performance workshop-save-pressure workshop-history-preservation; do
+            node "tests/$test.mjs"
+          done
+          node --test tests/v2-monthly-incentive-actual-achieved.mjs
+          node tests/shared-incentive-window.mjs
+          node tests/supervisor-independent-allocation.mjs
+      - name: Cross-module ERP regression
+        if: matrix.suite == 'erp-regression'
+        run: |
+          bash scripts/ci-full-regression.sh
+          npm run test:reception
+          npm run test:management
+          npm run test:mechanical:inspection
+          npm run test:consumables:stock
+          npm run test:traffic
+      - name: Isolated PostgreSQL 17 reception concurrency
+        if: matrix.suite == 'erp-regression'
+        run: |
+          set -euo pipefail
+          if ! test -x /usr/lib/postgresql/17/bin/initdb; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y postgresql-17
+          fi
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          scratch=$(mktemp -d)
+          trap 'pg_ctl -D "$scratch/db" -m fast -w stop >/dev/null 2>&1 || true; rm -rf "$scratch"' EXIT
+          initdb -D "$scratch/db" -U postgres -A trust --no-locale --encoding=UTF8
+          pg_ctl -D "$scratch/db" -l "$scratch/server.log" -o "-h 127.0.0.1 -p 55483 -k $scratch" -w start
+          export PGHOST=127.0.0.1 PGPORT=55483 ZUKAIT_RECEPTION_ISOLATED=1
+          npm run test:reception:concurrency
+      - uses: actions/setup-java@v4
+        if: matrix.suite == 'android-build'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.suite == 'android-build'
+        with:
+          gradle-version: '8.9'
+      - name: Build isolated debug APK (not publish)
+        if: matrix.suite == 'android-build'
+        run: gradle --no-daemon clean assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: matrix.suite == 'android-build'
+        with:
+          name: b8-final-acceptance-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7

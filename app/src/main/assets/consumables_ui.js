@@ -698,7 +698,9 @@ window.consRenderRows=function(){
  out.innerHTML=draft.lines.length?'<div class="cons-entry-line-cards">'+rows+'</div><div class="notice cons-issue-cost" role="status" aria-live="polite"><b>'+ (missing?'Priced subtotal':'Estimated issue total')+': OMR '+(totalMills/1000).toFixed(3)+'</b>'+(missing?'<p>'+missing+' material line(s) have no applicable price. Total cost is pending.</p>':'')+'<small>Cost preview at current material prices. Final consumption expense follows recorded actual usage. Adding or removing a line updates this estimate.</small></div>':'<div class="notice">No materials added yet.</div>';
  consRefreshIssueFinishState();
 };
-window.consFinishIssue=function(){
+let materialEntryBusy=false;
+window.consFinishIssue=async function(){
+ if(materialEntryBusy)return;
  if(!draft.jc||!draft.lines.length)return alert('Load Job Card and add at least one material.');
  const base=draft.type==='additional'?(draft.additionalBase||consBaseIssued(draft.jc?.job?.no)):null;
  const painter=base?.mainPainterId||document.getElementById('consPainter')?.value||draft.jc?.painters?.[0]?.id;if(!painter&&draft.type==='additional')return alert('Suggested / Issued material record is required before adding Additional Materials.');
@@ -706,11 +708,12 @@ window.consFinishIssue=function(){
  const issueType=draft.type==='additional'?C().TYPES.ADDITIONAL:C().TYPES.ISSUED,dup=consRecentDuplicate(issueType,draft.jc.job.no,draft.lines);
  if(dup&&!confirm('Possible duplicate entry: the same materials and quantities were saved for this Job Card within the last 15 minutes. Continue anyway?'))return;
  if(!confirm('Finish and lock this material issue?'))return;
+ const activeDraft=draft,actor=String(me?.id||'');materialEntryBusy=true;
  try{
   draft.clientRequestId=draft.clientRequestId||('ui-'+Date.now()+'-'+Math.random().toString(36).slice(2,10));
-  const x=C().issue(state,{clientRequestId:draft.clientRequestId,jobCard:draft.jc.job.no,vehicle:draft.jc.vehicle||'',colourCode:base?.colourCode||document.getElementById('consColour')?.value||'',mainPainterId:painter,allottedSupervisorId:base?.allottedSupervisorId||draft.jc.supervisorId||me?.id||'',lines:draft.lines},{id:me?.id||'',name:me?.name||me?.id||'',role:role()},issueType);
-  if(typeof save==='function')save(); alert((draft.type==='additional'?'Additional':'Suggested / Issued')+' Materials saved and locked.'); openPaintingConsumables();
- }catch(e){alert(String(e?.message||e))}
+  const x=await window.zukaitCloud.materialEntry(issueType===C().TYPES.ADDITIONAL?'ADDITIONAL':'ISSUED',{clientRequestId:draft.clientRequestId,jobCard:draft.jc.job.no,vehicle:draft.jc.vehicle||'',colourCode:base?.colourCode||document.getElementById('consColour')?.value||'',mainPainterId:painter,allottedSupervisorId:base?.allottedSupervisorId||draft.jc.supervisorId||me?.id||'',lines:draft.lines});
+  if(draft!==activeDraft||String(me?.id||'')!==actor)return; alert((draft.type==='additional'?'Additional':'Suggested / Issued')+' Materials saved and locked.'); openPaintingConsumables();
+ }catch(e){alert(String(e?.message||e))}finally{materialEntryBusy=false}
 };
 window.openConsumablesActual=async function(){
  if(!['Supervisor','Manager'].includes(role()))return;
@@ -775,13 +778,15 @@ window.consBackActualReview=function(){
  const p=draft.pendingActual;if(!p)return openConsumablesActual();
  openConsumablesActual();const el=document.getElementById('consActualJc');if(el)el.value=p.jobCard;consLoadActual();draft.lines=p.lines.map(x=>({...x}));draft.actualAt=p.actualAt;consRenderActualRows();
 };
-window.consConfirmFinishActual=function(){
+window.consConfirmFinishActual=async function(){
+ if(materialEntryBusy)return;
  const p=draft.pendingActual;if(!p||!p.lines?.length)return alert('Actual Materials review expired. Reopen the Job Card and try again.');
+ const activeDraft=draft,actor=String(me?.id||'');materialEntryBusy=true;
  try{
   draft.clientRequestId=draft.clientRequestId||('ui-'+Date.now()+'-'+Math.random().toString(36).slice(2,10));
-  const x=C().finishActual(state,{clientRequestId:draft.clientRequestId,jobCard:p.jobCard,lines:p.lines,actualAt:p.actualAt},{id:me?.id||'',name:me?.name||me?.id||'',role:role()});
-  if(typeof save==='function')save();alert('Actual Materials finished and locked. Total material cost: OMR '+Number(x.totalCost||0).toFixed(3));openPaintingConsumables();
- }catch(e){alert(String(e?.message||e))}
+  const x=await window.zukaitCloud.materialEntry('ACTUAL',{clientRequestId:draft.clientRequestId,jobCard:p.jobCard,lines:p.lines,actualAt:p.actualAt,expectedTotal:p.total});
+  if(draft!==activeDraft||String(me?.id||'')!==actor)return;alert('Actual Materials finished and locked. Total material cost: OMR '+Number(x.totalCost||0).toFixed(3));openPaintingConsumables();
+ }catch(e){alert(String(e?.message||e))}finally{materialEntryBusy=false}
 };
 let consPrintPriceMode='with',consSearchView='issued';
 function consSearchListStyle(){
@@ -999,7 +1004,7 @@ window.consCreateMaterial=function(){
   if(typeof save==='function')save();
   const input=document.getElementById('cmNewMaterial');if(input)input.value='';
   const status=document.getElementById('cmSaveMessage');if(status)status.textContent='Material created without a price. Add a brand and price separately when ready.';
-  consMasterSuggest();
+  consMasterSuggest();consRenderMaster();consMasterPairSearch();
  }catch(e){alert(String(e?.message||e))}
 };
 window.consMasterSuggest=function(){
@@ -1028,18 +1033,21 @@ window.consMasterPairSearch=function(){
  const c=C().ensureState(state),q=String(input.value||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
  // Full list is already displayed below. Never show a duplicate list on empty search.
  if(!q.length){out.innerHTML='';out.classList.add('hidden');return}
- const materials=c.materials.filter(m=>m.active!==false),brands=c.brands.filter(b=>b.active!==false),rows=[],seen=new Set();
+ const materials=c.materials.filter(m=>m.active!==false),brands=c.brands.filter(b=>b.active!==false),rows=[],seen=new Set(),paired=new Set();
  for(const p of c.prices){
    if(!p||p.voided)continue;
    const m=materials.find(x=>x.id===p.materialId),b=brands.find(x=>x.id===p.brandId);
    if(!m||!b)continue;
    const key=JSON.stringify([m.id,b.id]);
-   if(seen.has(key))continue;seen.add(key);
+   if(seen.has(key))continue;seen.add(key);paired.add(m.id);
    if(!q.every(t=>(m.name+' '+b.name+' '+m.unit).toLowerCase().includes(t)))continue;
    rows.push({m,b,p:C().priceAt(state,m.id,b.id,Date.now())});
  }
- rows.sort((a,b)=>a.m.name.localeCompare(b.m.name)||a.b.name.localeCompare(b.b.name));
- out.innerHTML=(rows.length?'<div class="cm-pair-head" aria-hidden="true"><span>Material</span><span>Brand / Unit</span><span>OMR / Unit</span></div>':'')+ (rows.slice(0,50).map(({m,b,p})=>'<button type="button" class="cons-material-result cm-pair-row" data-mid="'+esc(m.id)+'" data-bid="'+esc(b.id)+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)"><b>'+esc(m.name)+'</b><span>'+esc(b.name)+' · '+esc(m.unit)+'</span><small>'+(p?'OMR '+Number(p.pricePerUnit).toFixed(3):'No effective price yet')+'</small></button>').join('')||'<div class="cons-jc-empty">No matching priced pair. Use Add Brand &amp; Price to enter a new brand.</div>')+(rows.length>50?'<div class="cm-pair-more">Showing 50 of '+rows.length+' results. Refine your search.</div>':'');
+ for(const m of materials){
+   if(!paired.has(m.id)&&q.every(t=>(m.name+' '+m.unit).toLowerCase().includes(t)))rows.push({m,b:null,p:null});
+ }
+ rows.sort((a,b)=>a.m.name.localeCompare(b.m.name)||String(a.b?.name||'').localeCompare(String(b.b?.name||'')));
+ out.innerHTML=(rows.length?'<div class="cm-pair-head" aria-hidden="true"><span>Material</span><span>Brand / Unit</span><span>OMR / Unit</span></div>':'')+ (rows.slice(0,50).map(({m,b,p})=>'<button type="button" class="cons-material-result cm-pair-row" data-mid="'+esc(m.id)+'" data-bid="'+esc(b?.id||'')+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)"><b>'+esc(m.name)+'</b><span>'+esc(b?.name||'Brand not assigned')+' · '+esc(m.unit)+'</span><small>'+(p?'OMR '+Number(p.pricePerUnit).toFixed(3):b?'No effective price yet':'Assign Brand &amp; Price')+'</small></button>').join('')||'<div class="cons-jc-empty">No matching material or brand. Use Add Brand &amp; Price to enter a new brand.</div>')+(rows.length>50?'<div class="cm-pair-more">Showing 50 of '+rows.length+' results. Refine your search.</div>':'');
  out.classList.remove('hidden');
 };
 function consMasterOpenEditor(){
@@ -1062,11 +1070,11 @@ window.consMasterNewPair=function(){
 window.consMasterSelectPair=function(mid,bid){
  if(role()!=='Manager')return;
  const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false),b=c.brands.find(x=>x.id===bid&&x.active!==false);
- if(!m||!b)return;
+ if(!m||(bid&&!b))return;
  const input=document.getElementById('cmPairSearch');
- if(input){input.value=m.name+' · '+b.name;input.dataset.mid=m.id;input.dataset.bid=b.id}
+ if(input){input.value=b?m.name+' · '+b.name:m.name;input.dataset.mid=m.id;if(b)input.dataset.bid=b.id;else delete input.dataset.bid}
  document.getElementById('cmMaterial').value=m.name;
- document.getElementById('cmBrand').value=b.name;
+ document.getElementById('cmBrand').value=b?.name||'';
  document.getElementById('cmPairResults')?.classList.add('hidden');
  const date=document.getElementById('cmDate');if(date)date.value=consOmanPriceDate();
  consMasterSuggest();consMasterPairChanged();consMasterOpenEditor();
@@ -1109,14 +1117,18 @@ window.consSaveMaster=function(){
 };
 window.consRenderMaster=function(){
  const out=document.getElementById('cmList');if(!out)return;const c=C().ensureState(state),rows=[];
- c.materials.filter(x=>x.active!==false).forEach(m=>c.brands.filter(x=>x.active!==false).forEach(b=>{
-  const ps=c.prices.filter(p=>p.materialId===m.id&&p.brandId===b.id&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom));if(ps.length)rows.push({m,b,p:C().priceAt(state,m.id,b.id,Date.now()),count:ps.length});
- }));
- rows.sort((a,b)=>a.m.name.localeCompare(b.m.name,undefined,{numeric:true,sensitivity:'base'})||a.b.name.localeCompare(b.b.name,undefined,{numeric:true,sensitivity:'base'}));
+ c.materials.filter(x=>x.active!==false).forEach(m=>{
+  const start=rows.length;
+  c.brands.filter(x=>x.active!==false).forEach(b=>{
+   const ps=c.prices.filter(p=>p.materialId===m.id&&p.brandId===b.id&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom));if(ps.length)rows.push({m,b,p:C().priceAt(state,m.id,b.id,Date.now()),count:ps.length});
+  });
+  if(rows.length===start)rows.push({m,b:null,p:null,count:0});
+ });
+ rows.sort((a,b)=>a.m.name.localeCompare(b.m.name,undefined,{numeric:true,sensitivity:'base'})||String(a.b?.name||'').localeCompare(String(b.b?.name||''),undefined,{numeric:true,sensitivity:'base'}));
  const query=String(document.getElementById('cmListSearch')?.value||'').trim().toLocaleLowerCase();
- const filtered=query?rows.filter(r=>query.split(/\s+/).every(t=>(r.m.name+' '+r.b.name).toLocaleLowerCase().includes(t))):rows;
+ const filtered=query?rows.filter(r=>query.split(/\s+/).every(t=>(r.m.name+' '+(r.b?.name||'')+' '+r.m.unit).toLocaleLowerCase().includes(t))):rows;
  out.innerHTML=filtered.length?'<div class="cons-table"><table><tr><th>No.</th><th>Material</th><th>Brand</th><th>Category</th><th>Used In</th><th>Unit</th><th>Price / Unit</th><th>Effective From</th><th>History</th><th>Action</th></tr>'+
- filtered.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>'+esc(r.b.name)+'</td><td>'+esc(r.m.category||'Consumable')+'</td><td>'+esc(r.m.department==='Both'?'Shared':r.m.department==='Mechanical'?'Mechanical':'Paint')+'</td><td>'+esc(r.m.unit)+'</td><td>'+(r.p?'OMR '+Number(r.p.pricePerUnit).toFixed(3):'Not yet effective')+'</td><td>'+(r.p?esc(consOmanPriceDate(r.p.effectiveFrom)):'—')+'</td><td>'+r.count+'</td><td><button class="blue" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)">OPEN</button>'+(r.p?'<button class="secondary" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" data-pid="'+esc(r.p.id)+'" onclick="consEditMasterRow(this.dataset.mid,this.dataset.bid,this.dataset.pid)">EDIT</button>':'')+'<button class="green" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consOpenPriceChange(this.dataset.mid,this.dataset.bid)">CHANGE PRICE</button></td></tr>').join('')+'</table></div>':'<div class="notice">'+(query?'No matching materials or brands.':'No material prices configured yet.')+'</div>';
+ filtered.map((r,i)=>!r.b?'<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>Not assigned</td><td>'+esc(r.m.category||'Consumable')+'</td><td>'+esc(r.m.department==='Both'?'Shared':r.m.department==='Mechanical'?'Mechanical':'Paint')+'</td><td>'+esc(r.m.unit)+'</td><td>Not assigned</td><td>—</td><td>0</td><td><button class="blue" type="button" data-mid="'+esc(r.m.id)+'" onclick="consMasterSelectPair(this.dataset.mid,\'\')">ASSIGN BRAND &amp; PRICE</button></td></tr>':'<tr><td>'+(i+1)+'</td><td>'+esc(r.m.name)+'</td><td>'+esc(r.b.name)+'</td><td>'+esc(r.m.category||'Consumable')+'</td><td>'+esc(r.m.department==='Both'?'Shared':r.m.department==='Mechanical'?'Mechanical':'Paint')+'</td><td>'+esc(r.m.unit)+'</td><td>'+(r.p?'OMR '+Number(r.p.pricePerUnit).toFixed(3):'Not yet effective')+'</td><td>'+(r.p?esc(consOmanPriceDate(r.p.effectiveFrom)):'—')+'</td><td>'+r.count+'</td><td><button class="blue" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consMasterSelectPair(this.dataset.mid,this.dataset.bid)">OPEN</button>'+(r.p?'<button class="secondary" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" data-pid="'+esc(r.p.id)+'" onclick="consEditMasterRow(this.dataset.mid,this.dataset.bid,this.dataset.pid)">EDIT</button>':'')+'<button class="green" type="button" data-mid="'+esc(r.m.id)+'" data-bid="'+esc(r.b.id)+'" onclick="consOpenPriceChange(this.dataset.mid,this.dataset.bid)">CHANGE PRICE</button></td></tr>').join('')+'</table></div>':'<div class="notice">'+(query?'No matching materials or brands.':'No active materials configured yet.')+'</div>';
 };
 
 function consOmanPriceDate(at=Date.now()){return new Date(Number(at)+4*3600000).toISOString().slice(0,10)}

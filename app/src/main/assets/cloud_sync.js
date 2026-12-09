@@ -368,9 +368,33 @@
     return {kind:'completed_assignment',actor,assignmentId:String(command.assignment_id),actionId:String(command.action_id),revision:r.revision};
   }
 
+  // Allocation-only commands have server-side assignment/session preconditions.
+  // Do not promote a mutation receipt to a full-snapshot revision or clear a queue.
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
+    const independent=['ADD','REDUCE','SPLIT','CANCEL_UNSTARTED'].includes(command.operation);
+    const epoch=sessionEpoch,actor=String(me.id);
+    if(independent){
+      // A cold/offline queue with no proven baseline, or a queue editing the
+      // same authority sections, still needs explicit reconciliation.
+      if(cloudDirty||localStorage.getItem(PENDING_KEY)||cloudPushing){
+        const local=payloadState();
+        const protectedKeys=['assign','sessions','jobs','users','workshopHolidays','additionalActions','suggestedEdits','cancelledAssignments','corrections','reopenLogs','lastActions'];
+        if(!lastSyncedState||permissionBlocked(local)||protectedKeys.some(k=>!same(local[k],lastSyncedState[k])))throw Error('TIME_SYNC_PENDING');
+      }
+      const r=await api({...command,action:'time_management'});
+      if(stale(epoch)||String(me?.id)!==actor)throw Error('STALE_SESSION');
+      if(!r.ok){const e=new Error(r.code||'TIME_CHANGE_FAILED');e.code=r.code||'TIME_CHANGE_FAILED';throw e;}
+      if(r.audit?.id!==command.requestId||String(r.audit?.by)!==actor)throw Error('TIME_CHANGE_UNCONFIRMED');
+      // Leave the original revision and merge baseline intact. Existing
+      // compare-and-swap / three-way merge handles the unrelated pending delta.
+      // Never force a dirty snapshot to save from this confirmation handler.
+      if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY)){
+        Promise.resolve().then(async()=>{if(!stale(epoch)&&!cloudDirty&&!cloudPushing)await pull(true);if(!stale(epoch))await pullLiveStatus()}).catch(()=>{});
+      }
+      return {...r,refreshPending:true};
+    }
     await syncNow();
     if(cloudDirty||cloudPushing||pullInFlight||!initialDone||localStorage.getItem(PENDING_KEY))throw new Error('TIME_SYNC_PENDING');
     const r=await api({...command,action:'time_management'});
@@ -383,6 +407,32 @@
     await syncNow();
     if(cloudDirty||pullInFlight||cloudRevision<Number(r.server_revision||0))throw new Error('TIME_SYNC_PENDING');
     return r;
+  }
+
+  // QC must not flush unrelated local edits. The server still owns the
+  // revision-checked QC transaction, work completion and stage permissions.
+  async function checkIndependentQc(no,expectedQcRevision){
+    if(me?.role!=='Supervisor'||!sessionToken())throw Error('qc_permission_denied');
+    const epoch=sessionEpoch,actor=String(me.id);
+    const keys=['jobs','assign','sessions','users','workshopHolidays','reworks','reworkLogs','reopenLogs'];
+    const safeQueue=()=>{
+      if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY))return true;
+      const local=payloadState();
+      return !!lastSyncedState&&!permissionBlocked(local)&&keys.every(k=>same(local[k],lastSyncedState[k]));
+    };
+    if(!safeQueue())throw Error('TIME_SYNC_PENDING');
+    const latest=await readLatest();
+    if(stale(epoch)||String(me?.id)!==actor)throw Error('STALE_SESSION');
+    if(!safeQueue())throw Error('TIME_SYNC_PENDING');
+    const job=latest.data.jobs?.find(j=>String(j.no)===String(no));
+    if(!job||job.delivered||job.deleted||job.archived||job.cancelled||Number(job.qcWorkflow?.revision||0)!==expectedQcRevision)throw Error('QC records changed. Reopen and review this Job Card.');
+    // The server checks the current work fingerprint/approval state at commit.
+    return true;
+  }
+  async function refreshIndependentQc(){
+    const epoch=sessionEpoch;
+    if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY))await pull(true);
+    if(!stale(epoch))await pullLiveStatus();
   }
 
   async function v2PilotStatus(deviceId){
@@ -1604,6 +1654,25 @@
     status(cloudDirty?'OFFLINE — CHANGE QUEUED':'OFFLINE — LOCAL CACHE','warn');
     publishLiveStatus(false);
   });
+  async function materialEntry(operation,input){
+    if(!me?.id||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
+    if(!navigator.onLine)throw Error('NETWORK');
+    const epoch=sessionEpoch,actor=String(me.id);
+    if(cloudDirty||cloudPushing||localStorage.getItem(PENDING_KEY)){
+      const local=payloadState();
+      if(!lastSyncedState||permissionBlocked(local)||['consumables','jobs','users'].some(k=>!same(local[k],lastSyncedState[k])))throw Error('MATERIAL_SYNC_PENDING');
+    }
+    const r=await api({action:'consumables_material_entry',operation,input});
+    if(stale(epoch)||String(me?.id)!==actor)throw Error('STALE_SESSION');
+    if(!r?.ok)throw Error(r?.code||'MATERIAL_ENTRY_FAILED');
+    if(r.row?.clientRequestId!==input.clientRequestId||String(r.row?.jobCard)!==String(input.jobCard).trim().toUpperCase()||r.row?.locked!==true||!Number.isSafeInteger(Number(r.server_revision)))throw Error('MATERIAL_ENTRY_UNCONFIRMED');
+    // Preserve the original merge baseline and all unrelated pending edits.
+    if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY)){
+      try{await pull(true)}catch(e){console.warn('Material saved; refresh pending',e)}
+    }
+    if(stale(epoch))throw Error('STALE_SESSION');
+    return r.row;
+  }
   async function stockRequest(command){
     if(!command||typeof command!=='object')throw Error('INVALID_STOCK_COMMAND');
     const mechanicalCatalog=me?.role==='Mechanical Supervisor'&&command.operation==='CATALOG';
@@ -1641,7 +1710,7 @@
     return api(command);
   }
   window.zukaitCloud={
-    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    resetForSession,init,pull,push,vehicleIndexRequest,materialEntry,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,checkIndependentQc,refreshIndependentQc,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},

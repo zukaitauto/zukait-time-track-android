@@ -1,0 +1,44 @@
+name: B8 isolated rollback qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimisation/permanent-sync-20261207]
+    paths:
+      - '.github/workflows/b8-isolated-rollback.yml'
+      - 'supabase/qa/staff-timer/b8_row_write_rehearsal.sql'
+      - 'supabase/qa/staff-timer/b8_snapshot_compatibility.sql'
+      - 'supabase/qa/staff-timer/b8_identity_backfill.sql'
+      - 'tests/b8-row-write-rehearsal.mjs'
+      - 'tests/b8-snapshot-compatibility.mjs'
+      - 'supabase/qa/staff-timer/batch_c_native_rollback.sh'
+      - 'supabase/qa/staff-timer/b8_snapshot_write_fence.sql'
+permissions:
+  contents: read
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/optimisation/permanent-sync-20261207'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 519cc86e24de64ae58f755a1786db175b0a2c8c0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Rehearse row recovery and compatibility rollback in disposable embedded PostgreSQL
+        run: |
+          node tests/b8-row-write-rehearsal.mjs
+          node tests/b8-snapshot-compatibility.mjs
+      - name: Native PostgreSQL 17 backup and reverse cutover
+        run: |
+          if ! test -x /usr/lib/postgresql/17/bin/initdb; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y postgresql-17
+          fi
+          /usr/lib/postgresql/17/bin/postgres --version
+          /usr/bin/time -v bash supabase/qa/staff-timer/batch_c_native_rollback.sh
