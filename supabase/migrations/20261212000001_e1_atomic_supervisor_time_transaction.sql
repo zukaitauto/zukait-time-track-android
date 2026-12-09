@@ -1,278 +1,43 @@
--- Task E1: Atomic transaction function for Supervisor allocation only.
--- Implements row-level assignment authority with employee-level locking,
--- session overlap prevention, duplicate request protection, immutable audit history.
--- Uses authoritative assignment records for ALLOCATE_NEW operations only.
--- Rejects all unsupported operations explicitly.
+-- Isolated QA allocation candidate. Not a production migration.
 begin;
-
-create function public.zukait_e1_atomic_supervisor_time_commit(
-    p_actor_id text,
-    p_operation text,
-    p_request_id uuid,
-    p_payload jsonb,
-    p_changed_by text
-) returns jsonb
-language plpgsql
-security invoker
-set search_path = ''
-as $function$
+create or replace function private.qa_e1_allocate_candidate(
+ p_actor_id text,p_operation text,p_request_id uuid,p_payload jsonb,p_changed_by text
+) returns jsonb language plpgsql security invoker set search_path = pg_catalog as $fn$
 declare
-    v_assignment_id text;
-    v_job_no text;
-    v_target_employee_id text;
-    v_minutes int;
-    v_employee_role text;
-    v_employee_active text;
-    v_job_delivered boolean;
-    v_job_archived boolean;
-    v_job_deleted boolean;
-    v_job_cancelled boolean;
-    v_is_supervisor boolean;
-    v_existing_assign text;
-    v_request_id text;
-    v_before_audit jsonb;
-    v_after_audit jsonb;
-    v_audit_id uuid;
+ emp text; job text; mins integer; req text; aid text; rev bigint;
+ prior jsonb; a jsonb; audit jsonb; pos bigint; now_ms bigint;
 begin
-    -- ============================================================
-    -- Input validation
-    -- ============================================================
-    if p_actor_id is null or p_actor_id = '' then
-        return jsonb_build_object('ok', false, 'code', 'missing_actor');
-    end if;
-
-    if p_operation is null or p_operation = '' then
-        return jsonb_build_object('ok', false, 'code', 'missing_operation');
-    end if;
-
-    if p_request_id is null then
-        return jsonb_build_object('ok', false, 'code', 'missing_request_id');
-    end if;
-
-    if p_payload is null or jsonb_typeof(p_payload) <> 'object' then
-        return jsonb_build_object('ok', false, 'code', 'invalid_payload');
-    end if;
-
-    if p_changed_by is null or p_changed_by = '' then
-        return jsonb_build_object('ok', false, 'code', 'missing_changed_by');
-    end if;
-
-    if p_changed_by <> p_actor_id then
-        return jsonb_build_object('ok', false, 'code', 'actor_changed_by_mismatch');
-    end if;
-
-    -- ============================================================
-    -- Actor role validation
-    -- ============================================================
-    select role, 1 into v_employee_role, v_employee_active
-    from public.staff_credentials
-    where user_id = p_actor_id and active = true;
-
-    if not found then
-        return jsonb_build_object('ok', false, 'code', 'actor_not_found');
-    end if;
-
-    v_is_supervisor := (v_employee_role = 'Supervisor');
-
-    -- ============================================================
-    -- Only ALLOCATE_NEW is supported - reject all other operations
-    -- ============================================================
-    if p_operation <> 'ALLOCATE_NEW' then
-        return jsonb_build_object('ok', false, 'code', 'operation_not_supported',
-            'operation', p_operation,
-            'supported', ARRAY['ALLOCATE_NEW']::text[]);
-    end if;
-
-    -- ALLOCATE_NEW requires Supervisor role
-    if not v_is_supervisor then
-        return jsonb_build_object('ok', false, 'code', 'supervisor_required');
-    end if;
-
-    -- ============================================================
-    -- Extract and validate ALLOCATE_NEW payload
-    -- ============================================================
-    if not (p_payload ? 'jobCard' and p_payload ? 'targetEmployeeId' and p_payload ? 'minutes') then
-        return jsonb_build_object('ok', false, 'code', 'missing_allocation_fields');
-    end if;
-
-    v_job_no := p_payload->>'jobCard';
-    v_target_employee_id := p_payload->>'targetEmployeeId';
-    v_minutes := (p_payload->>'minutes')::int;
-
-    -- Validate request ID format (must be tm- prefixed for time management)
-    v_request_id := p_request_id::text;
-    if not (v_request_id like 'tm-%') then
-        return jsonb_build_object('ok', false, 'code', 'invalid_request_id');
-    end if;
-
-    -- Validate minutes range
-    if not (v_minutes >= 1 and v_minutes <= 60000) then
-        return jsonb_build_object('ok', false, 'code', 'invalid_minutes');
-    end if;
-
-    -- ============================================================
-    -- Validate target employee exists and is active Employee
-    -- ============================================================
-    select role, active into v_employee_role, v_employee_active
-    from public.staff_credentials
-    where user_id = v_target_employee_id;
-
-    if not found then
-        return jsonb_build_object('ok', false, 'code', 'target_employee_not_found');
-    end if;
-
-    if v_employee_role <> 'Employee' or v_employee_active <> true then
-        return jsonb_build_object('ok', false, 'code', 'invalid_target_employee');
-    end if;
-
-    -- ============================================================
-    -- Validate Job Card exists and is active (authoritative validation)
-    -- ============================================================
-    select
-        delivered, archived, deleted, cancelled
-    into v_job_delivered, v_job_archived, v_job_deleted, v_job_cancelled
-    from public.job_cards
-    where upper(btrim(no)) = upper(v_job_no);
-
-    if not found then
-        return jsonb_build_object('ok', false, 'code', 'job_not_found');
-    end if;
-
-    if v_job_delivered or v_job_archived or v_job_deleted or v_job_cancelled then
-        return jsonb_build_object('ok', false, 'code', 'job_inactive');
-    end if;
-
-    -- ============================================================
-    -- Check for duplicate assignment to same employee on same job
-    -- ============================================================
-    select id into v_existing_assign
-    from public.assignments
-    where upper(job) = upper(v_job_no)
-      and upper(emp) = upper(v_target_employee_id)
-      and cancelled = false
-      and completed = false
-      and rework = false;
-
-    if found then
-        return jsonb_build_object('ok', false, 'code', 'duplicate_assignment');
-    end if;
-
-    -- ============================================================
-    -- Check for duplicate request (persistent request recovery)
-    -- ============================================================
-    if exists (
-        select 1 from public.workshop_state_history
-        where data->>'request_id' = v_request_id
-    ) then
-        return jsonb_build_object('ok', false, 'code', 'request_id_reused');
-    end if;
-
-    -- ============================================================
-    -- Employee-level locking for assignment creation
-    -- ============================================================
-    -- Lock the target employee to prevent concurrent assignments
-    perform 1 from public.staff_credentials where user_id = v_target_employee_id for update;
-
-    -- Lock related assignments to prevent race conditions
-    perform 1 from public.assignments where upper(emp) = upper(v_target_employee_id) for update;
-
-    -- ============================================================
-    -- Perform the allocation atomically
-    -- ============================================================
-    v_assignment_id := 'tm-' || replace(v_request_id, 'tm-', '') || '-assignment';
-
-    insert into public.assignments (
-        id, job, emp, suggested, completed, cancelled, rework,
-        assigned_by, assigned_at, time_management_revision
-    ) values (
-        v_assignment_id,
-        v_job_no,
-        v_target_employee_id,
-        v_minutes,
-        false,
-        false,
-        false,
-        p_changed_by,
-        extract(epoch from now())::bigint,
-        1
-    );
-
-    if not found then
-        return jsonb_build_object('ok', false, 'code', 'assignment_creation_failed');
-    end if;
-
-    -- ============================================================
-    -- Record before/after audit information
-    -- ============================================================
-    v_audit_id := gen_random_uuid();
-
-    v_before_audit := jsonb_build_object(
-        'assignmentCount', (select count(*) from public.assignments where upper(job) = upper(v_job_no))
-    );
-
-    v_after_audit := jsonb_build_object(
-        'assignmentId', v_assignment_id,
-        'job', v_job_no,
-        'employee', v_target_employee_id,
-        'suggestedMinutes', v_minutes,
-        'actor', p_changed_by,
-        'timestamp', extract(epoch from now())::bigint
-    );
-
-    insert into public.qa_timer_audit_records (
-        id, request_id, operation, actor_id,
-        assignment_id, job_no, employee_id, minutes,
-        before_state, after_state,
-        created_at, actor_role
-    ) values (
-        v_audit_id,
-        v_request_id,
-        'ALLOCATE_NEW',
-        p_changed_by,
-        v_assignment_id,
-        v_job_no,
-        v_target_employee_id,
-        v_minutes,
-        v_before_audit,
-        v_after_audit,
-        now(),
-        v_employee_role
-    );
-
-    -- ============================================================
-    -- Return success with before/after information
-    -- ============================================================
-    return jsonb_build_object(
-        'ok', true,
-        'assignment_id', v_assignment_id,
-        'job_no', v_job_no,
-        'employee_id', v_target_employee_id,
-        'minutes', v_minutes,
-        'audit_id', v_audit_id::text,
-        'before', v_before_audit,
-        'after', v_after_audit
-    );
-
-exception
-    when others then
-        -- Complete rollback on any failure
-        return jsonb_build_object(
-            'ok', false,
-            'code', 'atomic_transaction_failed',
-            'detail', sqlerrm
-        );
-end;
-$function$;
-
--- ================================================================
--- Permissions
--- ================================================================
-revoke all on function public.zukait_e1_atomic_supervisor_time_commit(
-    text, text, uuid, jsonb, text
-) from public, anon, authenticated;
-
-grant execute on function public.zukait_e1_atomic_supervisor_time_commit(
-    text, text, uuid, jsonb, text
-) to service_role;
-
+ if p_operation is distinct from 'ALLOCATE_NEW' or p_actor_id is null or p_actor_id is distinct from p_changed_by or p_request_id is null or jsonb_typeof(p_payload) is distinct from 'object' then raise exception 'invalid_input'; end if;
+ emp:=p_payload->>'targetEmployeeId'; job:=p_payload->>'jobCard';
+ if emp is null or emp not like 'qa66-emp-%' or job is null or job not like 'qa66-job-%' then raise exception 'qa66_fixture_only'; end if;
+ if coalesce(p_payload->>'minutes','') !~ '^[0-9]{1,5}$' then raise exception 'invalid_minutes'; end if;
+ mins:=(p_payload->>'minutes')::integer;
+ if mins not between 1 and 60000 then raise exception 'invalid_minutes'; end if;
+ req:='qa66-request-'||p_request_id::text; aid:='qa66-assignment-'||p_request_id::text;
+ perform pg_advisory_xact_lock(hashtextextended('qa_timer_employee:'||emp,0));
+ perform pg_advisory_xact_lock(hashtextextended('qa_timer_request:'||req,0));
+ if not exists(select 1 from public.staff_credentials where user_id=p_actor_id and role='Supervisor' and active is true) then raise exception 'supervisor_required'; end if;
+ select record into prior from private.qa_timer_audit_records where request_id=req;
+ if found then
+  if prior->>'actorId' is distinct from p_actor_id or prior->>'type' is distinct from 'ALLOCATE_NEW' or prior->'payload' is distinct from p_payload then raise exception 'request_conflict'; end if;
+  return prior||jsonb_build_object('duplicate',true);
+ end if;
+ if not exists(select 1 from public.staff_credentials where user_id=emp and role='Employee' and active is true) then raise exception 'invalid_target_employee'; end if;
+ select revision into strict rev from public.workshop_state where id='main' for share;
+ if not exists(select 1 from public.workshop_state w cross join lateral jsonb_array_elements(w.data->'jobs') j where w.id='main' and j->>'no'=job and j->>'delivered' is distinct from 'true' and j->>'archived' is distinct from 'true' and j->>'deleted' is distinct from 'true' and j->>'cancelled' is distinct from 'true') then raise exception 'job_inactive_or_missing'; end if;
+ if exists(select 1 from private.qa_timer_assignment_records where source_revision<>rev) or exists(select 1 from private.qa_timer_session_records where source_revision<>rev) or exists(select 1 from private.qa_timer_audit_records where source_revision<>rev) then raise exception 'stale_snapshot'; end if;
+ if exists(select 1 from private.qa_timer_assignment_records where record->>'emp'=emp and id not like 'qa66-assignment-%') or exists(select 1 from private.qa_timer_session_records where record->>'emp'=emp and id not like 'qa66-session-%') then raise exception 'qa66_fixture_only'; end if;
+ if exists(select 1 from private.qa_timer_assignment_records where record->>'emp'=emp and record->>'job'=job and record->>'completed' is distinct from 'true' and record->>'cancelled' is distinct from 'true') then raise exception 'duplicate_assignment'; end if;
+ -- Serialize assignment position allocation with other candidate allocators.
+ -- Only isolated QA fixtures; never concurrently with legacy snapshot writers.
+ lock table private.qa_timer_assignment_records in share row exclusive mode;
+ select coalesce(max(record_position),0)+1 into pos from private.qa_timer_assignment_records;
+ now_ms:=floor(extract(epoch from clock_timestamp())*1000);
+ a:=jsonb_build_object('id',aid,'emp',emp,'job',job,'suggested',mins,'completed',false,'cancelled',false,'rework',false,'assignedBy',p_actor_id,'assignedAt',now_ms);
+ audit:=jsonb_build_object('id',req,'type','ALLOCATE_NEW','actorId',p_actor_id,'actorRole','Supervisor','emp',emp,'job',job,'assignmentId',aid,'payload',p_payload,'before',null,'after',a,'serverAt',now_ms,'confirmed',true,'ok',true,'duplicate',false);
+ insert into private.qa_timer_assignment_records(id,source_revision,record,record_position) values(aid,rev,a,pos);
+ insert into private.qa_timer_audit_records(request_id,source_revision,record,record_position) values(req,rev,audit,nextval('private.qa_timer_candidate_audit_pos'::regclass));
+ return audit;
+end $fn$;
+revoke all on function private.qa_e1_allocate_candidate(text,text,uuid,jsonb,text) from public,anon,authenticated,service_role;
 commit;
