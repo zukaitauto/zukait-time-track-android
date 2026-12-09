@@ -1,0 +1,23 @@
+name: QC recovery regression
+on:
+  push:
+    branches: [chatgpt-fixes]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.ref == 'refs/heads/chatgpt-fixes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: QC client syntax
+        run: node --input-type=module --check < app/src/main/assets/qc_delivery.js
+      - name: QC authority regression
+        run: node tests/qc-delivery-authority.mjs
+      - name: Dual Supervisor visibility
+        run: node tests/qc-dual-supervisor-visibility.mjs
