@@ -13,6 +13,7 @@ on:
           - coordinated-release
           - accounts-visual-preview
           - accountant-stock-web-repair
+          - paint-web-hotfix
 
 permissions:
   contents: write
@@ -614,3 +615,41 @@ jobs:
           name: accountant-stock-web-repair-evidence
           path: artifacts/accountant-stock-web-repair/
           retention-days: 14
+
+  paint-web-hotfix:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/architecture-v2' && github.actor == 'zukaitauto' && inputs.publication_mode == 'paint-web-hotfix'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: https://zukaitauto.github.io/zukait-time-track-android/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare immutable V440 paint-only overlay
+        run: python3 scripts/paint-web-hotfix.py prepare
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: paint-web-hotfix
+      - name: Publish protected paint-only web hotfix
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: paint-web-hotfix
+      - name: Verify corrected source and all preserved live assets
+        run: python3 scripts/paint-web-hotfix.py verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paint-web-hotfix-evidence
+          path: |
+            paint-baseline-integrity.json
+            _site/release-integrity.json
+          retention-days: 90
