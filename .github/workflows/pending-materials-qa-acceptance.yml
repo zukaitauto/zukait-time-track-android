@@ -4,6 +4,9 @@ on:
     branches: [feature/pending-consumables]
     paths: ['.github/workflows/pending-materials-qa-acceptance.yml']
   workflow_dispatch:
+concurrency:
+  group: pending-materials-qa-fixture
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -27,7 +30,7 @@ jobs:
           import {randomUUID,randomBytes,pbkdf2Sync} from 'node:crypto';
           import {execFileSync} from 'node:child_process';
           const e=process.env;
-          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api';
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-pending-materials-release-qa';
           const missing=['QA_API_KEY','QA_DATABASE_URL','QA_FIXTURE_JC'].filter(k=>!e[k]);
           assert.equal(missing.length,0,'Missing QA-only test configuration: '+missing.join(', '));
           async function call(token,body){
@@ -54,7 +57,7 @@ jobs:
           }
           const sessions=[];
           async function auth(body){
-            const res=await fetch(url.replace('/workshop-api','/staff-auth'),{method:'POST',headers:{'content-type':'application/json',apikey:e.QA_API_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+            const res=await fetch(url.replace('/workshop-api-pending-materials-release-qa','/staff-auth'),{method:'POST',headers:{'content-type':'application/json',apikey:e.QA_API_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
             return res.json();
           }
           async function login(role){
