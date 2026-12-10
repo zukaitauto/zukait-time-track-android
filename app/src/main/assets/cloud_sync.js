@@ -371,6 +371,28 @@
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
+    const independent=['ADD','REDUCE','SPLIT','CANCEL_UNSTARTED'].includes(command.operation);
+    const epoch=sessionEpoch,actor=String(me.id);
+    if(independent){
+      // A cold/offline queue with no proven baseline, or a queue editing the
+      // same authority sections, still needs explicit reconciliation.
+      if(cloudDirty||localStorage.getItem(PENDING_KEY)||cloudPushing){
+        const local=payloadState();
+        const protectedKeys=['assign','sessions','jobs','users','workshopHolidays','additionalActions','suggestedEdits','cancelledAssignments','corrections','reopenLogs','lastActions'];
+        if(!lastSyncedState||permissionBlocked(local)||protectedKeys.some(k=>!same(local[k],lastSyncedState[k])))throw Error('TIME_SYNC_PENDING');
+      }
+      const r=await api({...command,action:'time_management'});
+      if(stale(epoch)||String(me?.id)!==actor)throw Error('STALE_SESSION');
+      if(!r.ok){const e=new Error(r.code||'TIME_CHANGE_FAILED');e.code=r.code||'TIME_CHANGE_FAILED';throw e;}
+      if(r.audit?.id!==command.requestId||String(r.audit?.by)!==actor)throw Error('TIME_CHANGE_UNCONFIRMED');
+      // Leave the original revision and merge baseline intact. Existing
+      // compare-and-swap / three-way merge handles the unrelated pending delta.
+      // Never force a dirty snapshot to save from this confirmation handler.
+      if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY)){
+        Promise.resolve().then(async()=>{if(!stale(epoch)&&!cloudDirty&&!cloudPushing)await pull(true);if(!stale(epoch))await pullLiveStatus()}).catch(()=>{});
+      }
+      return {...r,refreshPending:true};
+    }
     await syncNow();
     if(cloudDirty||cloudPushing||pullInFlight||!initialDone||localStorage.getItem(PENDING_KEY))throw new Error('TIME_SYNC_PENDING');
     const r=await api({...command,action:'time_management'});
@@ -383,169 +405,6 @@
     await syncNow();
     if(cloudDirty||pullInFlight||cloudRevision<Number(r.server_revision||0))throw new Error('TIME_SYNC_PENDING');
     return r;
-  }
-
-  async function v2PilotStatus(deviceId){
-    const r=await api({action:'v2_pilot_status',device_id:String(deviceId||'').trim()});
-    if(!r.ok){const e=new Error(r.code||'V2_PILOT_STATUS_FAILED');e.code=r.code||'V2_PILOT_STATUS_FAILED';throw e;}
-    return r;
-  }
-  async function v2PilotClaim(deviceId){
-    const r=await api({action:'v2_pilot_claim',device_id:String(deviceId||'').trim()});
-    if(!r.ok){const e=new Error(r.code||'V2_PILOT_CLAIM_FAILED');e.code=r.code||'V2_PILOT_CLAIM_FAILED';throw e;}
-    return r;
-  }
-  async function v2AllocateSparePartList(jobCard,clientKey,identityEpoch){
-    const r=await api({action:'v2_allocate_spare_part_list',...(identityEpoch!==undefined?{jobIdentityEpoch:identityEpoch}:{}),job_card:String(jobCard||'').trim().toUpperCase(),client_key:String(clientKey||'').trim()});
-    if(!r.ok){const e=new Error(r.code||'V2_SPARE_LIST_ALLOCATE_FAILED');e.code=r.code||'V2_SPARE_LIST_ALLOCATE_FAILED';throw e;}
-    return r.list;
-  }
-  async function v2AllocateEstimateNo(clientKey){
-    const r=await api({action:'v2_allocate_estimate_no',client_key:String(clientKey||'').trim()});
-    if(!r.ok){const e=new Error(r.code||'V2_ESTIMATE_ALLOCATE_FAILED');e.code=r.code||'V2_ESTIMATE_ALLOCATE_FAILED';throw e;}
-    return r.estimate;
-  }
-  async function v2CommitEvent(event){
-    event=window.zukaitJobIdentity?.stamp(event)||event;
-    const {jobIdentityEpoch,...command}=event;
-    const r=await api({action:'v2_commit_event',event:command,...(window.zukaitJobIdentity?.required?{jobIdentityEpoch:jobIdentityEpoch??0}:{})});
-    if(!r.ok){const e=new Error(r.code||'V2_EVENT_COMMIT_FAILED');e.code=r.code||'V2_EVENT_COMMIT_FAILED';throw e;}
-    return r;
-  }
-  async function flushV2EventQueue(){
-    const q=window.zukaitV2?.queue;if(!q||!sessionToken()||!navigator.onLine)return {synced:0,pending:q?.pending?.().length||0};
-    let synced=0,spareConflict=false;
-    for(const event of q.pending()){
-      try{const replay=window.zukaitJobIdentity?.required?{...event,jobIdentityEpoch:event.jobIdentityEpoch??0}:event;const r=await v2CommitEvent(replay);q.markSynced(event.eventId,{serverTime:r.server_time,serverRevision:r.server_revision});synced++;}
-      catch(e){
-        const code=String(e?.code||e?.message||'V2_EVENT_COMMIT_FAILED');
-        if(code==='NETWORK'||code==='TIMEOUT'||code==='NO_SESSION'){console.warn('V2 event sync deferred',event.eventId,e);break;}
-        q.markConflict?.(event.eventId,code);if(String(event?.type||'').startsWith('SPARE_PART_'))spareConflict=true;console.warn('V2 event quarantined for reconciliation',event.eventId,code);
-      }
-    }
-    if(spareConflict){try{await window.zukaitV2?.sparePartsMain?.hydrateAuthoritativeLists?.()}catch(e){console.warn('Spare Parts conflict refresh deferred',e)}}
-    q.compact();return {synced,pending:q.pending().length};
-  }
-  window.zukaitV2Transport={commitEvent:v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,pilotStatus:v2PilotStatus,pilotClaim:v2PilotClaim,flush:flushV2EventQueue};
-
-  async function v2EventPage({cursor=null,limit=100,filters={}}={}){
-    const r=await api({action:'v2_event_history',before:cursor?.before||cursor||null,before_id:cursor?.before_id||null,limit:Math.max(1,Math.min(Number(limit)||100,500)),entity_id:filters.entityId||filters.entity_id||null,event_type:filters.eventType||filters.event_type||null});
-    if(!r.ok)throw new Error(r.code||'V2_HISTORY_FAILED');
-    const rows=Array.isArray(r.rows)?r.rows:[];
-    return {rows,nextCursor:r.next_cursor||null,hasMore:!!r.next_cursor,source:'server'};
-  }
-  window.zukaitServerHistory={page:v2EventPage};
-  window.zukaitServerRecent={page:opts=>v2EventPage({...opts,cursor:null})};
-
-  async function v2ReportPage({report,cursor=null,limit=100,filters={}}={}){
-    const r=await api({action:'v2_report_page',report:String(report||'').toUpperCase(),before:cursor?.before||cursor||null,before_id:cursor?.before_id||null,limit:Math.max(1,Math.min(Number(limit)||100,500)),filters:filters||{}});
-    if(!r.ok)throw new Error(r.code||'V2_REPORT_FAILED');
-    const rows=Array.isArray(r.rows)?r.rows:[];
-    return {rows,nextCursor:r.next_cursor||null,hasMore:!!r.next_cursor,source:'server'};
-  }
-  async function v2SearchJobCards({query,cursor=null,limit=50}={}){
-    const q=String(query||'').trim();
-    if(!q)return {rows:[],nextCursor:null,hasMore:false,source:'empty-query'};
-    const r=await api({action:'v2_search_jobcards',query:q,before:cursor?.before||cursor||null,before_id:cursor?.before_id||null,limit:Math.max(1,Math.min(Number(limit)||50,500))});
-    if(!r.ok)throw new Error(r.code||'V2_JOB_SEARCH_FAILED');
-    const rows=Array.isArray(r.rows)?r.rows:[];
-    return {rows,nextCursor:r.next_cursor||null,hasMore:!!r.next_cursor,source:'server'};
-  }
-  window.zukaitServerReports={page:v2ReportPage,searchJobCards:v2SearchJobCards};
-
-  function liveRole(){
-    return !!me && (me.role==='Employee'||me.role==='Supervisor'||me.role==='Manager');
-  }
-
-  function publishLiveStatus(fresh){
-    window.zukaitServerLive={
-      rows:clone(liveStatusRows||[]),
-      revision:liveStatusRevision,
-      fetchedAt:liveStatusLastFetchedAt,
-      serverTime:liveStatusServerTime,
-      fresh:!!fresh
-    };
-    try{
-      window.dispatchEvent(new CustomEvent('zukait-live-status',{detail:window.zukaitServerLive}));
-    }catch(_){}
-  }
-
-  async function pullLiveStatus(scheduled=false){
-    // Only scheduled reads may reuse a recently confirmed live projection.
-    // Explicit action, revision and resume refreshes retain their existing behavior.
-    if(scheduled&&liveStatusLastFetchedAt>0&&Date.now()-liveStatusLastFetchedAt<7000)return false;
-    const epoch=sessionEpoch;
-    if(liveInFlight||!sessionToken()||!navigator.onLine||!liveRole())return false;
-    liveInFlight=true;
-    try{
-      const r=await api({action:'live_status'});
-      if(!r.ok)throw new Error(r.code||'LIVE_STATUS_FAILED');
-      // A live-status read started before a confirmed timer action may finish
-      // afterwards. Never overwrite the receipt with an older live revision.
-      if(stale(epoch)||Number(r.revision||0)<liveStatusRevision)return false;
-      liveStatusRows=Array.isArray(r.rows)?r.rows:[];
-      liveStatusRevision=Number(r.revision||0);
-      liveStatusLastFetchedAt=Date.now();
-      liveStatusServerTime=Number(r.server_time||0);
-      pollWarnings.delete('Authoritative live-status refresh failed');
-      publishLiveStatus(true);
-      return true;
-    }catch(e){
-      if(stale(epoch))return false;
-      warnPoll('Authoritative live-status refresh failed',e);
-      publishLiveStatus(false);
-      return false;
-    }finally{
-      if(!stale(epoch))liveInFlight=false;
-    }
-  }
-
-  function payloadState(){
-    const p=JSON.parse(JSON.stringify(state||{}));
-    delete p.passwords;
-    return p;
-  }
-
-  function ensureShape(){
-    state.users=Array.isArray(state.users)?state.users:users;
-    users=state.users;
-    state.jobs=state.jobs||[];
-    state.assign=state.assign||[];
-    state.sessions=state.sessions||[];
-    state.corrections=state.corrections||[];
-    state.jobEdits=state.jobEdits||[];
-    state.suggestedEdits=state.suggestedEdits||[];
-    state.reworks=state.reworks||[];
-    state.requests=state.requests||[];
-    state.additionalActions=state.additionalActions||[];
-    state.attentionDismissed=state.attentionDismissed||[];
-    state.lastActions=state.lastActions||{};
-    state.jobDeletes=state.jobDeletes||[];
-    state.cancelledAssignments=state.cancelledAssignments||[];
-    state.deletedJobAudit=state.deletedJobAudit||[];
-    state.reworkLogs=state.reworkLogs||[];
-    state.notifications=state.notifications||[];
-    state.systemNotifications=state.systemNotifications||[];
-    state.overtimeNotices=state.overtimeNotices||{};
-    state.estimates=state.estimates||[];
-    state.estimateAudit=state.estimateAudit||[];
-    state.incentiveTargetMinutes=state.incentiveTargetMinutes||210*60;
-    if(window.ZukaitConsumables&&typeof window.ZukaitConsumables.ensureState==='function')window.ZukaitConsumables.ensureState(state);
-  }
-
-  function persistLocal(){
-    try{
-      state.users=users;
-      delete state.passwords;
-      localStorage.setItem(KEY,JSON.stringify(state));
-    }catch(e){console.warn('Unable to cache workshop state locally',e)}
-  }
-
-  function normalizeRemote(remoteData,identityMeta){
-    state=remoteData&&typeof remoteData==='object'?remoteData:{};
-    if(window.zukaitJobIdentity?.required)state=window.zukaitJobIdentity.stampSnapshot?window.zukaitJobIdentity.stampSnapshot(state,identityMeta):window.zukaitJobIdentity.stamp(state);
-    ensureShape();
-    persistLocal();
   }
 
   // Recovery planning only: an old full-state save must never be relabelled.
