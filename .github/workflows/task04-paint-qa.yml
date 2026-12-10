@@ -93,10 +93,19 @@ jobs:
           assert.equal(badSupervisor.status,400);
           assert.equal(badSupervisor.json.code,'paint_po_invalid');
           console.log('PASS authenticated Manager and Supervisor route validation, Employee and unauthenticated denial');
-          const jobs=['MAIN','NIL','RACE'].map(x=>'QA-PAINT-'+suffix+'-'+x);
-          const fixtures=jobs.map(no=>({no,status:'Open',vehicle:'QA Test',reg:'QA-'+suffix,jobType:'Cash'}));
+          const claims=['MAIN','NIL','RACE'].map(x=>'QA-PAINT-'+suffix+'-'+x);
           const literal=x=>"'"+JSON.stringify(x).replaceAll("'","''")+"'::jsonb";
-          sql("UPDATE public.workshop_state SET data=jsonb_set(data,'{jobs}',coalesce(data->'jobs','[]'::jsonb)||"+literal(fixtures)+"),revision=revision+1 WHERE id='main';");
+          const query=s=>execFileSync('psql',[e.QA_DATABASE_URL,'-X','-qAt','-v','ON_ERROR_STOP=1'],{input:s,encoding:'utf8',stdio:['pipe','pipe','inherit']}).trim();
+          const jobs=[];
+          for(const claim of claims){
+            const event={type:'JOB_CREATED',eventId:randomUUID(),entityId:claim,actorId:ids[0],deviceId:'QA-PAINT',clientTime:new Date().toISOString(),serverRevision:0,payload:{jobCard:claim,vehicle:'QA Test',status:'Open',jobType:'Cash'}};
+            query("select public.zukait_v2_commit_job_identity('"+ids[0]+"',"+literal(event)+");");
+            const stable=query("select stable_job from public.workshop_job_numbers where current_number='"+claim+"';");
+            assert.match(stable,/^J[A-F0-9]{32}$/);
+            jobs.push(stable);
+          }
+          const fixtures=jobs.map(no=>({no,status:'Open',vehicle:'QA Test',reg:'QA-'+suffix,jobType:'Cash'}));
+          sql("UPDATE public.workshop_state SET data=jsonb_set(data,'{jobs}',coalesce(data->'jobs','[]'::jsonb)||"+literal(fixtures)+"),revision=revision+1 WHERE id='main' AND NOT EXISTS (select 1 from jsonb_array_elements(data->'jobs') j where j->>'no' in ("+jobs.map(x=>"'"+x+"'").join(',')+"));");
           const make=(jobCard,extra={})=>({operation:'CREATE',requestId:randomUUID(),jobCard,orderType:'MAIN',vendor:'QA Vendor',lines:[{paintType:'2K Paint',quantity:1}],...extra});
           const main=make(jobs[0]);
           const result=await send(manager,main);
