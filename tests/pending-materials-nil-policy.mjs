@@ -32,3 +32,13 @@ fail(()=>guard(assigned,marked),'material_nil_assignment_conflict');
 fail(()=>plan(assigned,command,actor,now),'material_nil_conflict');
 assert.doesNotThrow(()=>guard({...assigned}, {...both,...reverse.sections}));
 console.log('NIL policy regression assertions passed (in-memory only)');
+
+// Lost MARK response/refresh, followed by an independently confirmed reversal.
+const reversed={...both,...reverse.sections};
+const recovered=plan(reversed,command,actor,now+2);
+assert.equal(recovered.replay,true);
+assert.deepEqual(recovered.receipt,first.receipt);
+assert.equal(Object.hasOwn(recovered,'sections'),false);
+assert.equal(reversed.pendingMaterialNil.find(x=>x.kind==='consumables').active,false);
+assert.equal(reversed.pendingMaterialNilAudit.length,3);
+console.log('PASS old MARK replay after reversal cannot reactivate NIL');
