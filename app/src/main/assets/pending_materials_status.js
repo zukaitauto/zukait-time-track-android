@@ -32,7 +32,8 @@
  }
  function paintStatus(snapshot,no){
   const orders=list(snapshot?.paintPurchasing?.orders).filter(x=>active(x)&&same(x,no));
-  if(orders.some(x=>!x.nilPaintPurchase&&list(x.lines).length))return 'ASSIGNED';
+  const purchased=orders.filter(x=>!x.nilPaintPurchase&&list(x.lines).length);
+  if(purchased.length)return purchased.every(x=>!!x.receivedAt)?'RECEIVED':'ASSIGNED';
   if(orders.some(x=>x.nilPaintPurchase===true)||nilStatus(snapshot,no,'paint'))return 'NIL PURCHASE';
   return 'PENDING';
  }
@@ -47,7 +48,7 @@
   const rows=[...unique.values()].sort((a,b)=>key(b.no).localeCompare(key(a.no),'en',{numeric:true}));
   const consumables=rows.filter(j=>materialStatus(snapshot,j.no)==='PENDING');
   const paint=rows.filter(j=>paintStatus(snapshot,j.no)==='PENDING');
-  return {consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
+  return {rows,consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
  }
  const colours=Object.freeze({
   SUGGESTED:Object.freeze({background:'#FFF3DA',border:'#E9A32B',text:'#986000'}),

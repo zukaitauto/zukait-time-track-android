@@ -32,7 +32,8 @@
  }
  function paintStatus(snapshot,no){
   const orders=list(snapshot?.paintPurchasing?.orders).filter(x=>active(x)&&same(x,no));
-  if(orders.some(x=>!x.nilPaintPurchase&&list(x.lines).length))return 'ASSIGNED';
+  const purchased=orders.filter(x=>!x.nilPaintPurchase&&list(x.lines).length);
+  if(purchased.length)return purchased.every(x=>!!x.receivedAt)?'RECEIVED':'ASSIGNED';
   if(orders.some(x=>x.nilPaintPurchase===true)||nilStatus(snapshot,no,'paint'))return 'NIL PURCHASE';
   return 'PENDING';
  }
@@ -47,7 +48,7 @@
   const rows=[...unique.values()].sort((a,b)=>key(b.no).localeCompare(key(a.no),'en',{numeric:true}));
   const consumables=rows.filter(j=>materialStatus(snapshot,j.no)==='PENDING');
   const paint=rows.filter(j=>paintStatus(snapshot,j.no)==='PENDING');
-  return {consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
+  return {rows,consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
  }
  const colours=Object.freeze({
   SUGGESTED:Object.freeze({background:'#FFF3DA',border:'#E9A32B',text:'#986000'}),
@@ -127,32 +128,69 @@ function pendingMaterialsProjection(){
  if(!snapshot||!Array.isArray(snapshot.jobs)||!window.ZukaitPendingMaterials)return null;
  return window.ZukaitPendingMaterials.project(snapshot,snapshot.jobs);
 }
+let pendingMaterialsFilter='ALL';
+const pendingMaterialsStyle='<style>'+
+'.cons-department-menu #pendingMaterialsCard{background:linear-gradient(135deg,#eff6ff,#dbeafe)!important;border-top-color:#2563eb!important;color:#1e40af!important}.cons-department-menu #pendingMaterialsCard b,.cons-department-menu #pendingMaterialsCard small{color:#1e40af!important}.cons-department-menu #pendingMaterialsCard .cons-menu-icon{display:inline-grid;place-items:center;background:#dbeafe;color:#2563eb;border-radius:9px;width:32px;height:32px;font-size:19px}.cons-department-menu #pendingMaterialsCard .cons-menu-arrow{color:#2563eb}.pm-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}.pm-tabs button{display:flex!important;align-items:center;gap:8px;text-align:left;padding:10px!important;border:2px solid transparent!important;border-radius:12px;color:#1e40af;background:#e8f2ff!important;min-width:0;width:100%}.pm-tabs button.pm-paint{background:#fff0df!important;color:#9a3412}.pm-tabs button[aria-pressed=true]{border-color:currentColor!important}.pm-tabs b{font-size:12px}.pm-tabs strong{margin-left:auto;font-size:20px}.pm-filter{display:flex;align-items:center;gap:8px;margin:8px 0}.pm-filter select{width:auto;max-width:100%;min-width:120px}.pm-table{display:grid;gap:4px;min-width:0}.pm-row{display:grid;grid-template-columns:65px minmax(0,1fr) 115px 125px 160px;gap:8px;align-items:center;padding:5px 8px;border-left:4px solid var(--pm-border,#94a3b8);border-radius:5px;background:var(--pm-bg,#f1f5f9);color:#172033;min-height:36px;box-sizing:border-box;font-size:12px}.pm-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pm-row .pm-status{font-weight:800;color:var(--pm-text,#475569)}.pm-row .pm-actions{display:flex;align-items:center;gap:4px;white-space:nowrap}.pm-actions button{width:auto!important;min-width:0!important;min-height:30px!important;height:30px!important;padding:3px 7px!important;margin:0!important;font-size:10px!important;white-space:nowrap}.pm-head{font-weight:800;background:#f1f5f9}.pm-mobile-reg{display:none}.pm-short{display:none}.pm-pending{--pm-bg:#fff3df;--pm-border:#f59e0b;--pm-text:#92400e}.pm-assigned{--pm-bg:#f3e8ff;--pm-border:#9333ea;--pm-text:#6b21a8}.pm-done{--pm-bg:#e8f6ec;--pm-border:#16a34a;--pm-text:#166534}.pm-nil{--pm-bg:#e8f1ff;--pm-border:#2563eb;--pm-text:#1e40af}@media(max-width:600px){.pm-row{grid-template-columns:40px minmax(0,1fr) 67px 70px;gap:4px;padding:4px;font-size:10px;min-height:44px}.pm-row .pm-reg{display:none}.pm-mobile-reg{display:block;font-size:9px;color:#475569}.pm-row .pm-vehicle{white-space:normal;line-height:1.2}.pm-row .pm-vehicle b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.pm-row .pm-status{white-space:normal;line-height:1.15}.pm-actions button{padding:3px 5px!important;min-height:32px!important;height:32px!important}.pm-long{display:none}.pm-short{display:inline}.pm-tabs b{font-size:10px}.pm-tabs button{padding:8px!important}.pm-tabs strong{font-size:17px}}'+
+'</style>';
 function pendingMaterialsCard(){
- const p=pendingMaterialsProjection(),n=p?p.counts.consumables+p.counts.paint:null;
- const color=n===null?'#64748b':n?'#b45309':'#18733c';
- return '<button id="pendingMaterialsCard" type="button" class="cons-dept" style="background:'+color+';color:white" onclick="openPendingMaterials()"><b>Pending Consumables</b><small>Consumables: '+(p?p.counts.consumables:'—')+' · Paint: '+(p?p.counts.paint:'—')+'</small></button>';
+ const p=pendingMaterialsProjection();
+ return '<button id="pendingMaterialsCard" type="button" class="cons-dept" onclick="openPendingMaterials()">'+consMenuIcon('pending')+'<b>Pending Consumables</b><small>Consumables: '+(p?p.counts.consumables:'—')+' · Paint: '+(p?p.counts.paint:'—')+'</small>'+consMenuArrow+'</button>';
 }
 window.openPendingMaterials=function(view){
  if(!['Manager','Supervisor'].includes(role()))return;
- pendingMaterialsView=view==='paint'?'paint':'consumables';
- modal('Pending Consumables','<div id="pendingMaterialsRows"></div>','openConsumablesModule()');
+ pendingMaterialsView=view==='paint'?'paint':'consumables';pendingMaterialsFilter='ALL';
+ modal('Pending Consumables',pendingMaterialsStyle+'<div id="pendingMaterialsRows"></div>','openConsumablesModule()');
  renderPendingMaterials();
  void refreshPendingMaterialsConfirmed();
+};
+window.pendingMaterialsSwitch=function(kind){
+ if(!['consumables','paint'].includes(kind))return;
+ pendingMaterialsView=kind;pendingMaterialsFilter='ALL';renderPendingMaterials();
+};
+window.pendingMaterialsSetFilter=function(value){
+ if(!['ALL','PENDING','ASSIGNED','DONE','NIL'].includes(value))return;
+ pendingMaterialsFilter=value;renderPendingMaterials();
 };
 function renderPendingMaterials(){
  const out=document.getElementById('pendingMaterialsRows');if(!out)return;
  const p=pendingMaterialsProjection();
  if(!p){out.innerHTML='<div class="notice">Confirmed server records unavailable. Counts cannot be verified.</div>';return}
- const rows=p[pendingMaterialsView];
- out.innerHTML='<div class="cons-entry-actions"><button class="blue" onclick="openPendingMaterials(\'consumables\')">CONSUMABLES ('+p.counts.consumables+')</button><button class="blue" onclick="openPendingMaterials(\'paint\')">PAINT ('+p.counts.paint+')</button></div>'+ (rows.length?rows.map(j=>{
+ const snapshot=window.zukaitCloud.confirmedState,api=window.ZukaitPendingMaterials,paint=pendingMaterialsView==='paint';
+ const labels={ALL:'All statuses',PENDING:'Pending',ASSIGNED:paint?'PO Issued':'Assigned',DONE:paint?'Paint Received':'Finalised',NIL:'NIL'};
+ const classify=j=>{const raw=paint?api.paintStatus(snapshot,j.no):api.materialStatus(snapshot,j.no);return raw==='NIL PURCHASE'?'NIL':raw==='FINALISED'||raw==='RECEIVED'?'DONE':raw==='SUGGESTED'||raw==='ASSIGNED'?'ASSIGNED':'PENDING'};
+ const rows=p.rows.map(j=>({j,status:classify(j)})).filter(x=>pendingMaterialsFilter==='ALL'||x.status===pendingMaterialsFilter);
+ const tabs='<div class="pm-tabs"><button type="button" aria-pressed="'+(!paint)+'" onclick="pendingMaterialsSwitch(\'consumables\')"><span aria-hidden="true">📦</span><b>CONSUMABLES</b><strong>'+p.counts.consumables+'</strong></button><button type="button" class="pm-paint" aria-pressed="'+paint+'" onclick="pendingMaterialsSwitch(\'paint\')"><span aria-hidden="true">🎨</span><b>PAINT</b><strong>'+p.counts.paint+'</strong></button></div>';
+ const filter='<label class="pm-filter">Status <select aria-label="Material status filter" onchange="pendingMaterialsSetFilter(this.value)">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'"'+(pendingMaterialsFilter===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label>';
+ const header='<div class="pm-row pm-head"><span>JC No.</span><span>Vehicle<span class="pm-mobile-reg"> / Reg.</span></span><span class="pm-reg">Reg. No.</span><span>Status</span><span>Action</span></div>';
+ const btn=(j,label,short,handler,extra='')=>'<button type="button" data-jc="'+esc(j.no)+'" '+extra+' onclick="'+handler+'" aria-label="'+label+'"><span class="pm-long">'+label+'</span><span class="pm-short">'+short+'</span></button>';
+ out.innerHTML=tabs+filter+'<div class="pm-table">'+header+(rows.length?rows.map(({j,status})=>{
  const vehicle=j.vehicle||[j.make,j.model,j.year].filter(Boolean).join(' ')||'Vehicle',reg=j.reg||j.registration||j.registrationNo||'—';
- return '<div class="notice" style="margin:8px 0;border-left:4px solid #E9A32B"><b>JC '+esc(j.no)+'</b><div>'+esc(vehicle)+' · '+esc(reg)+'</div><div>Pending '+(pendingMaterialsView==='paint'?'Paint PO':'Consumables')+'</div><button type="button" class="blue" data-jc="'+esc(j.no)+'" onclick="pendingMaterialsAssign(this.dataset.jc)">ASSIGN</button>'+(window.ZukaitPendingMaterials.canMarkNil(window.zukaitCloud.confirmedState,j.no,pendingMaterialsView)?'<button type="button" data-jc="'+esc(j.no)+'" data-kind="'+pendingMaterialsView+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'MARK\')">MARK NIL</button>':'<small>Existing material record — complete or correct it before marking NIL.</small>')+'</div>';
- }).join(''):'<div class="notice">No pending entries.</div>');
- const snapshot=window.zukaitCloud?.confirmedState;
- const nilRows=(Array.isArray(snapshot?.pendingMaterialNil)?snapshot.pendingMaterialNil:[]).filter(x=>x?.active===true&&x.kind===pendingMaterialsView&&window.ZukaitPendingMaterials.nilStatus(snapshot,x.jobCard,x.kind));
- if(nilRows.length)out.innerHTML+='<h3>Confirmed NIL purchases</h3>'+nilRows.map(x=>'<div class="notice" style="background:#E8F1FF;color:#1957AD;border-left:4px solid #3979D5"><b>JC '+esc(x.jobCard)+' · NIL PURCHASE</b><div>'+esc(x.confirmedBy)+' · '+esc(new Date(x.confirmedAt).toLocaleString())+'</div><button type="button" data-jc="'+esc(x.jobCard)+'" data-kind="'+esc(x.kind)+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'REVERSE\')">REVERSE NIL</button></div>').join('');
-
+ let actions='';
+ if(status==='PENDING'){
+  actions=btn(j,paint?'ISSUE PO':'ASSIGN','+', 'pendingMaterialsAssign(this.dataset.jc)');
+  if(api.canMarkNil(snapshot,j.no,pendingMaterialsView))actions+=btn(j,'MARK NIL','NIL',"pendingMaterialsNil(this.dataset.jc,this.dataset.kind,'MARK')",'data-kind="'+pendingMaterialsView+'"');
+ }else if(status==='ASSIGNED'||status==='DONE'||(status==='NIL'&&paint&&!api.nilStatus(snapshot,j.no,pendingMaterialsView))){
+  actions=btn(j,'VIEW','↗','pendingMaterialsOpenRecord(this.dataset.jc)');
+ }
+ if(status==='NIL'&&api.nilStatus(snapshot,j.no,pendingMaterialsView)){
+  actions+=btn(j,'REVERSE NIL','↶',"pendingMaterialsNil(this.dataset.jc,this.dataset.kind,'REVERSE')",'data-kind="'+pendingMaterialsView+'"');
+ }
+ return '<div class="pm-row pm-'+status.toLowerCase()+'"><span><b>'+esc(j.no)+'</b></span><span class="pm-vehicle"><b title="'+esc(vehicle)+'">'+esc(vehicle)+'</b><small class="pm-mobile-reg">'+esc(reg)+'</small></span><span class="pm-reg">'+esc(reg)+'</span><span class="pm-status">'+labels[status].toUpperCase()+'</span><span class="pm-actions">'+actions+'</span></div>';
+ }).join(''):'<div class="notice">No matching entries.</div>')+'</div>';
 }
+window.pendingMaterialsOpenRecord=function(no){
+ if(!['Manager','Supervisor'].includes(role()))return;
+ const snapshot=window.zukaitCloud?.confirmedState,api=window.ZukaitPendingMaterials,p=pendingMaterialsProjection();
+ if(!p||!p.rows.some(j=>String(j.no)===String(no)))return;
+ if(pendingMaterialsView==='paint'){
+  const orders=(snapshot.paintPurchasing?.orders||[]).filter(o=>o&&!o.voided&&String(o.jobCard).trim().toUpperCase()===String(no).trim().toUpperCase());
+  if(!orders.length)return;
+  window.openPaintSearch();const q=document.getElementById('psQ');if(q){q.value=no;window.paintRunSearch()}
+ }else{
+  const status=api.materialStatus(snapshot,no);
+  if(status==='FINALISED'||status==='SUGGESTED')window.openConsumablesSavedList(status==='FINALISED'?'actual':'issued',no);
+ }
+};
 window.pendingMaterialsAssign=function(no){
  if(!['Manager','Supervisor'].includes(role()))return;
  const p=pendingMaterialsProjection();if(!p||!p[pendingMaterialsView].some(j=>String(j.no)===String(no)))return alert('Refresh confirmed records and select a pending Job Card.');
@@ -169,7 +207,7 @@ if(window.addEventListener)window.addEventListener('zukait-live-status',pendingM
 
 window.openConsumablesModule=function(){
  const r=role();if(r!=='Supervisor'&&r!=='Manager')return;
- modal('Consumables',consDepartmentMenuStyle+'<div class="cons-depts cons-department-menu">'+deptCard('Painting Consumables','🎨',true,'openPaintingConsumables()')+deptCard('PAINT','🖌️',true,"typeof openPaintModule==='function'?openPaintModule():(typeof openPaintPurchaseOrder==='function'?openPaintPurchaseOrder():openPaintingConsumables())")+deptCard('Denting Consumables','🛠️',false,"openConsumablesPlaceholder('Denting')")+deptCard('Mechanical Consumables','⚙️',true,'openMechanicalConsumables()')+deptCard('Stock','📦',true,'openStockManagement()')+pendingMaterialsCard()+'</div>');
+ modal('Consumables',consDepartmentMenuStyle+pendingMaterialsStyle+'<div class="cons-depts cons-department-menu">'+deptCard('Painting Consumables','🎨',true,'openPaintingConsumables()')+deptCard('PAINT','🖌️',true,"typeof openPaintModule==='function'?openPaintModule():(typeof openPaintPurchaseOrder==='function'?openPaintPurchaseOrder():openPaintingConsumables())")+deptCard('Denting Consumables','🛠️',false,"openConsumablesPlaceholder('Denting')")+deptCard('Mechanical Consumables','⚙️',true,'openMechanicalConsumables()')+deptCard('Stock','📦',true,'openStockManagement()')+pendingMaterialsCard()+'</div>');
 };
 
 /* Staged Purchase Entry: local draft only. Do not enable stock or price writes

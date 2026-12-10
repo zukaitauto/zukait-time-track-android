@@ -1,7 +1,7 @@
 name: Pending materials isolated regression
 on:
   push:
-    branches: [feature/pending-consumables, architecture-v2]
+    branches: [feature/pending-consumables, architecture-v2, fix/pending-materials-compact-ui]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,6 +45,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit firefox
+      - name: Compact pending materials responsive acceptance
+        run: node tests/pending-materials-compact-ui.mjs
       - name: Existing application and reception integration
         run: npm run test:reception
       - name: Browser and dashboard responsiveness

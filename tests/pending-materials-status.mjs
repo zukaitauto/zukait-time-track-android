@@ -43,3 +43,13 @@ console.log('PASS NIL eligibility matches server policy for unfinished and voide
 assert.deepEqual(P.colours.SUGGESTED,{background:'#FFF3DA',border:'#E9A32B',text:'#986000'});
 assert.deepEqual(P.colours.FINALISED,{background:'#E8F6EC',border:'#29965B',text:'#18733C'});
 console.log('PASS all three material status colour definitions');
+
+const mixed={paintPurchasing:{orders:[{jobCard:'JC30',lines:[{quantity:1}],receivedAt:1700000000000},{jobCard:'JC30',lines:[{quantity:2}]},{jobCard:'JC31',lines:[{quantity:1}],receivedAt:1700000000000},{jobCard:'JC32',nilPaintPurchase:true}]}};
+assert.equal(P.paintStatus(mixed,'JC30'),'ASSIGNED','additional outstanding PO must prevent received status');
+assert.equal(P.paintStatus(mixed,'JC31'),'RECEIVED');
+assert.equal(P.paintStatus(mixed,'JC32'),'NIL PURCHASE');
+const all=P.project(mixed,[{no:'JC30'},{no:'JC31'},{no:'JC32'},{no:'JC33'},{no:'JC34',delivered:true}]);
+assert.deepEqual(all.rows.map(j=>j.no),['JC33','JC32','JC31','JC30']);
+assert.deepEqual(all.paint.map(j=>j.no),['JC33']);
+assert.equal(all.counts.paint,1);
+console.log('PASS full eligible list, received paint and outstanding additional PO classification');
