@@ -1455,11 +1455,12 @@ Deno.serve(async (req: Request) => {
       const c=body.command;
       if(!c||c.operation!=='CREATE'||typeof c.requestId!=='string'||!/^[a-zA-Z0-9-]{16,100}$/.test(c.requestId)||JSON.stringify(c).length>32000)return reply({ok:false,code:'paint_po_invalid'},400);
       const no=String(c.jobCard||'').trim().toUpperCase(),kind=c.orderType;
-      const vendor=String(c.vendor||'').trim(),reason=String(c.remarks||'').trim(),colorCode=String(c.colorCode||'').trim();
-      if(!no||no==='ID001'||!['MAIN','ADDITIONAL'].includes(kind)||!vendor||vendor.length>200||reason.length>2000||colorCode.length>100||!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||c.nilPaintPurchase===true||kind==='ADDITIONAL'&&!reason)return reply({ok:false,code:'paint_po_invalid'},400);
+      const nil=c.nilPaintPurchase===true;
+      const vendor=nil?'':String(c.vendor||'').trim(),reason=nil?'Leftover Paint':String(c.remarks||'').trim(),colorCode=String(c.colorCode||'').trim();
+      if(!no||no==='ID001'||!['MAIN','ADDITIONAL'].includes(kind)||(!nil&&!vendor)||vendor.length>200||reason.length>2000||colorCode.length>100||!Array.isArray(c.lines)||(!nil&&!c.lines.length)||c.lines.length>100||(nil&&(kind!=='MAIN'||c.lines.length!==0))||kind==='ADDITIONAL'&&!reason)return reply({ok:false,code:'paint_po_invalid'},400);
       const lines=c.lines.map((l:any,i:number)=>({id:'paint-line-'+c.requestId+'-'+i,paintType:String(l?.paintType||''),quantity:Number(l?.quantity),unit:'Liter'}));
       if(lines.some((l:any)=>!['2K Paint','Base Coat','Pearl Coat'].includes(l.paintType)||!Number.isFinite(l.quantity)||l.quantity<=0||l.quantity>10000))return reply({ok:false,code:'paint_po_invalid_lines'},400);
-      const fingerprint=await sha256Hex(JSON.stringify({no,kind,vendor,reason,colorCode,lines,parentOrderId:c.parentOrderId||null}));
+      const fingerprint=await sha256Hex(JSON.stringify({no,kind,nil,vendor,reason,colorCode,lines,parentOrderId:c.parentOrderId||null}));
       for(let attempt=0;attempt<3;attempt++){
         const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
         if(readError)throw readError;
@@ -1478,11 +1479,17 @@ Deno.serve(async (req: Request) => {
         const next=Math.max(0,...orders.map((o:any)=>Number(String(o.poNumber||'').match(/^PO-Zi(\\d+)$/i)?.[1]||0)))+1;
         const at=Date.now(),id='paint-po-'+c.requestId;
         if(orders.some((o:any)=>o.id===id))return reply({ok:false,code:'paint_po_request_conflict'},409);
-        const order={id,orderType:kind,...(parent?{parentOrderId:parent.id,parentPoNumber:parent.poNumber,additionalReason:reason}:{}),poNumber:'PO-Zi'+String(next).padStart(3,'0'),jobCard:job.no,make:job.vehicle||job.make||'',modelYear:job.year||job.modelYear||'',registration:job.reg||job.registration||'',vin:job.vin||'',colorCode,supervisorId:job.supervisorId||'',supervisorName:job.supervisorName||'',vendor,remarks:reason,lines,returns:[],status:'PENDING',nilPaintPurchase:false,nilDescription:'',locked:true,createdAt:at,createdBy:String(user.id),createdByName:user.name||String(user.id),createdByRole:user.role};
+        const order={id,orderType:kind,...(parent?{parentOrderId:parent.id,parentPoNumber:parent.poNumber,additionalReason:reason}:{}),poNumber:'PO-Zi'+String(next).padStart(3,'0'),jobCard:job.no,make:job.vehicle||job.make||'',modelYear:job.year||job.modelYear||'',registration:job.reg||job.registration||'',vin:job.vin||'',colorCode,supervisorId:job.supervisorId||'',supervisorName:job.supervisorName||'',vendor,remarks:reason,lines,returns:[],status:nil?'NIL – No Purchase Required':'PENDING',nilPaintPurchase:nil,nilDescription:nil?'Leftover Paint':'',locked:true,createdAt:at,createdBy:String(user.id),createdByName:user.name||String(user.id),createdByRole:user.role};
         const issue=paintOrderRules.validateNewOrders([...orders,order],orders);
         if(issue)return reply({ok:false,code:'paint_po_invalid',message:issue},409);
-        const receipt={id:'paint-audit-'+c.requestId,requestId:c.requestId,requestFingerprint:fingerprint,type:kind==='MAIN'?'PO_CREATED':'ADDITIONAL_PO_CREATED',orderId:id,poNumber:order.poNumber,jobCard:job.no,by:String(user.id),byName:user.name||String(user.id),at,reason:reason||'Paint Purchase Order finished',before:null,after:order};
-        const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{p_expected_revision:Number(current.revision),p_changed_by:String(user.id),p_live:[],p_sections:{paintPurchasing:{...paint,schemaVersion:Math.max(1,Number(paint.schemaVersion||0)),orders:[...orders,order],audit:[...audit,receipt]}},p_removed:[]});
+        const receipt={id:'paint-audit-'+c.requestId,requestId:c.requestId,requestFingerprint:fingerprint,type:nil?'NIL_PO_CREATED':kind==='MAIN'?'PO_CREATED':'ADDITIONAL_PO_CREATED',orderId:id,poNumber:order.poNumber,jobCard:job.no,by:String(user.id),byName:user.name||String(user.id),at,reason:reason||'Paint Purchase Order finished',before:null,after:order};
+        const sections:any={paintPurchasing:{...paint,schemaVersion:Math.max(1,Number(paint.schemaVersion||0)),orders:[...orders,order],audit:[...audit,receipt]}};
+        if(nil){
+          const cost=paintOrderRules.costForJob(sections.paintPurchasing.orders,job.no);
+          sections.paintCosting={...(state.paintCosting||{}),[job.no]:{...cost,updatedAt:at}};
+          sections.jobs=state.jobs.map((j:any)=>j===job?{...j,paintCost:cost.netPaintCost}:j);
+        }
+        const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{p_expected_revision:Number(current.revision),p_changed_by:String(user.id),p_live:[],p_sections:sections,p_removed:[]});
         if(error)throw error;
         if(committed?.ok)return reply({ok:true,receipt,server_revision:committed.revision});
         if(committed?.code!=='conflict')return reply({ok:false,code:'paint_po_commit_unconfirmed'},503);
