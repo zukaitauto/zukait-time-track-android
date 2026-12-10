@@ -1,115 +1,97 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V441",
-    "versionCode": 404,
-    "sourceCommit": "6041c7fd243dcd789e5132e89f50840b1fd7f646",
-    "signedAcceptanceRun": 48573344709,
-    "signedArtifactId": 16419325996,
-    "signedArtifactDigest": "sha256:c767b38a403fefd87d08688f042da55e1fbc41969f2f41c1b551ce3e496e73ed",
+    "versionName": "V442",
+    "versionCode": 405,
+    "sourceCommit": "a900bd7918d1f495fbd2d18b0222907d6828c618",
+    "signedAcceptanceRun": 48590392719,
+    "signedArtifactId": 16426334323,
+    "signedArtifactDigest": "sha256:0921a6c03267856712fb13a8f2c5c386d1942befb9b31e71acd94ea66cd8778f",
     "workflowRuns": {
-      "build-apk.yml": 48573345008,
-      "accountant-qa.yml": 48573344956,
-      "architecture-v2-android.yml": 48573344636,
-      "stock-live-data-safety.yml": 48573344694,
-      "connection-outage-safety.yml": 48573344959,
-      "mechanical-accounting-contracts.yml": 48573344664,
-      "build-signed-acceptance.yml": 48573344709,
-      "reception-check.yml": 48573344663
+      "build-apk.yml": 48590392801,
+      "accountant-qa.yml": 48590392847,
+      "architecture-v2-android.yml": 48590392688,
+      "stock-live-data-safety.yml": 48590392842,
+      "connection-outage-safety.yml": 48590392664,
+      "mechanical-accounting-contracts.yml": 48590392633,
+      "build-signed-acceptance.yml": 48590392719,
+      "reception-check.yml": 48590392740
     }
   },
   "previous": {
-    "versionName": "V440",
-    "versionCode": 403,
-    "sourceCommit": "f3e22789f34e27cff133199030c0e30cfa079eb9",
-    "releaseTag": "release-V440-architecture-v2",
-    "apkSha256": "1a8cd3a7b7921dd6b2d385931eb6936a4a636be13746b0b4453a199d37477f39"
+    "versionName": "V441",
+    "versionCode": 404,
+    "sourceCommit": "6041c7fd243dcd789e5132e89f50840b1fd7f646",
+    "releaseTag": "release-V441-architecture-v2",
+    "apkSha256": "9eaa1a6bfa596f03e03a2aebf9c11106de255b5e615fd5d0b89b560e5e22faf2"
   },
   "approval": {
-    "approvedForStaff": true,
-    "ownerPublicationRequested": true,
-    "releaseHeldByOwner": false,
+    "approvedForStaff": false,
+    "ownerPublicationRequested": false,
+    "releaseHeldByOwner": true,
     "releaseScope": "standard",
-    "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-10T15:11:36.370Z",
-    "publishNonce": "V441-6041c7fd-16419325996-ownerB",
-    "productionBackendChanges": true,
-    "backendDeploymentRequired": true,
+    "authorizedBy": null,
+    "approvedAt": null,
+    "publishNonce": null,
+    "productionBackendChanges": false,
+    "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
-    "manualDeferral": {
-      "versionName": "V441",
-      "versionCode": 404,
-      "sourceCommit": "6041c7fd243dcd789e5132e89f50840b1fd7f646",
-      "signedAcceptanceRun": 48573344709,
-      "authorizedBy": "zukaitauto",
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
-      "checks": [
-        "client_https_restart",
-        "physical_android",
-        "physical_safari",
-        "full_data_preservation",
-        "fresh_backup_restored",
-        "pc_site_reconciled",
-        "production_authenticated_acceptance",
-        "production_backend_smoke"
-      ]
-    }
+    "manualDeferral": null
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner selected option B: defer outstanding manual checks and proceed through protected coordinated publication; fresh backup restoration and full production acceptance remain unverified.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     }
