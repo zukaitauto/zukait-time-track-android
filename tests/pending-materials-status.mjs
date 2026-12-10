@@ -31,3 +31,11 @@ assert.equal(P.materialStatus(state,'JC2'),'FINALISED');
 state.pendingMaterialNil.push({jobCard:'JC10',kind:'consumables',active:true,confirmedBy:'',confirmedAt:1700000000000});
 assert.equal(P.materialStatus(state,'JC10'),'PENDING','incomplete receipt must not clear pending');
 console.log('PASS independent NIL recognition, reversal and incomplete receipt exclusion');
+
+const draft={consumables:{issues:[{jobCard:'JC20',department:'Painting',locked:false,type:'issued'},{jobCard:'JC21',department:'Mechanical'}]},paintPurchasing:{orders:[{jobCard:'JC20',lines:[]},{jobCard:'JC21',voided:true}]}};
+assert.equal(P.materialStatus(draft,'JC20'),'PENDING');
+assert.equal(P.canMarkNil(draft,'JC20','consumables'),false);
+assert.equal(P.canMarkNil(draft,'JC21','consumables'),true);
+assert.equal(P.canMarkNil(draft,'JC20','paint'),false);
+assert.equal(P.canMarkNil(draft,'JC21','paint'),true);
+console.log('PASS NIL eligibility matches server policy for unfinished and voided records');
