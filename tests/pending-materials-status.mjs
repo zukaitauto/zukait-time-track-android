@@ -39,3 +39,7 @@ assert.equal(P.canMarkNil(draft,'JC21','consumables'),true);
 assert.equal(P.canMarkNil(draft,'JC20','paint'),false);
 assert.equal(P.canMarkNil(draft,'JC21','paint'),true);
 console.log('PASS NIL eligibility matches server policy for unfinished and voided records');
+
+assert.deepEqual(P.colours.SUGGESTED,{background:'#FFF3DA',border:'#E9A32B',text:'#986000'});
+assert.deepEqual(P.colours.FINALISED,{background:'#E8F6EC',border:'#29965B',text:'#18733C'});
+console.log('PASS all three material status colour definitions');
