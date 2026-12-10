@@ -43,7 +43,7 @@ jobs:
             const a=accounts[role];
             assert.ok(a?.user_id&&a?.password,'Missing dedicated QA account for '+role);
             const result=await auth({action:'login',user_id:a.user_id,password:a.password});
-            assert.equal(result.ok,true,'QA login failed for '+role);
+            assert.equal(result.ok,true,'QA login failed for '+role+'; code='+String(result.code||'unknown').replace(/[^a-zA-Z0-9_-]/g,''));
             assert.ok(typeof result.session_token==='string'&&result.session_token,'No session returned for '+role);
             sessions.push(result.session_token);
             assert.equal(result.user?.role,role,'Unexpected QA role');
