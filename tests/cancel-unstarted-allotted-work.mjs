@@ -12,7 +12,7 @@ for(const flag of ['delivered','archived','deleted','cancelled']){const d=fixtur
 for(const role of ['Supervisor','Manager']){
  const dom=new JSDOM('<div id="modal"></div>',{url:'https://test.invalid',runScripts:'outside-only'}),w=dom.window;Object.assign(w,rules);w.me={id:'AUTH',role};w.state=fixture();w.users=w.state.users;w.crypto.randomUUID=randomUUID;w.alert=()=>{};
  w.openModal=html=>{w.document.getElementById('modal').innerHTML=html};w.closeModal=()=>{};
- let calls=0;w.zukaitCloud={syncHealth:{ready:true},syncNow:async()=>{},timeManagement:async request=>{calls++;const result=rules.timeManagementTransition(w.state,w.me,request);if(!result.ok)throw Object.assign(Error(result.code),{code:result.code});w.state=result.data;return result}};
+ let calls=0;w.zukaitCloud={syncHealth:{ready:true},syncNow:async()=>{throw Error('allocation editor must not force global sync')},readLatest:async()=>({revision:10,data:structuredClone(w.state)}),timeManagement:async request=>{calls++;const result=rules.timeManagementTransition(w.state,w.me,request);if(!result.ok)throw Object.assign(Error(result.code),{code:result.code});w.state=result.data;return result}};
  w.eval(fs.readFileSync('app/src/main/assets/time_management.js','utf8').replace(/^import[^\n]+\n/,''));
  await w.zukaitOpenTimeManagement('JC1');const get=id=>w.document.getElementById(id);assert.ok(get('tmMode').querySelector('option[value="CANCEL_UNSTARTED"]'));
  get('tmMode').value='CANCEL_UNSTARTED';w.zukaitTimeChanged();assert.equal(w.document.querySelector('.tm-duration').hidden,true);get('tmReason').value='Wrong employee';await w.zukaitTimeReview();assert.equal(calls,0);assert.match(get('tmReview').textContent,/Cancel Allotted Work/);
