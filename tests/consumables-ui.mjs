@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const C=require('../app/src/main/assets/consumables.js');
@@ -10,7 +11,7 @@ let tile=null;
 const parent={classList:{add(){}}};
 const available={textContent:'AVAILABLE WORKERS',parentElement:parent,closest(){return this},insertAdjacentElement(position,card){tile=card}};
 const host={querySelector(){return tile},querySelectorAll(selector){return selector.startsWith('.cons-launch')?[]:[available]}};
-const state={jobs:[{no:'JC1',vehicle:'Toyota Camry',make:'Toyota',model:'Camry',year:2020,reg:'REG1',status:'Open'},{no:'JC2',vehicle:'Lexus LX',make:'Lexus',model:'LX',year:2021,reg:'REG2',status:'Open'},{no:'ID001'}],assign:[{job:'JC1',emp:'P1',assignedBy:'S1'}]};
+const state={jobs:[{no:'JC1',vehicle:'Toyota Camry',make:'Toyota',model:'Camry',year:2020,reg:'REG1',colorCode:'040',status:'Open'},{no:'JC2',vehicle:'Lexus LX',make:'Lexus',model:'LX',year:2021,reg:'REG2',status:'Open'},{no:'ID001'}],assign:[{job:'JC1',emp:'P1',assignedBy:'S1'}]};
 const ctx={state,navigator:{onLine:false},users:[{id:'P1',name:'Painter',department:'Painter'},{id:'S1',name:'Supervisor',role:'Supervisor'}],me:{id:'M1',role:'Manager'},ZukaitConsumables:C,console,
  document:{head:{appendChild(){}},createElement(){return {}},getElementById(id){if(id==='supervisorView')return host;if(id==='managerView')return null;return element(id)},querySelectorAll(selector){if(selector==='.cons-search-tabs button'||selector==='.cons-price-choice button')return [];return element('consActualRows').innerHTML.match(/value="([^"]*)"/g)?.map(x=>({value:x.slice(7,-1)}))||[]}},
  alert:x=>alerts.push(x),prompt:()=>prompts.length?prompts.shift():'Verified correction',confirm:()=>true,setTimeout:fn=>fn(),render(){},save(){ctx.saved=JSON.stringify(state)},closeModal(){},openModal(html){ctx.modal=html}};
@@ -21,6 +22,14 @@ const vehicleFormatter=html.slice(html.indexOf('function formatVehicleName('),ht
 vm.runInContext(vehicleFormatter,ctx);
 vm.runInContext(fs.readFileSync('app/src/main/assets/consumables_stock_core.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('app/src/main/assets/consumables_ui.js','utf8'),ctx);
+const storage=new Map();
+ctx.localStorage={getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
+ctx.crypto={randomUUID};
+ctx.zukaitCloud={
+ consumablesIssueCommand:async command=>({ok:true,receipt:C.issue(state,{...command,colourCode:state.jobs.find(job=>job.no===command.jobCard)?.colorCode},vm.runInContext('me',ctx),command.operation==='ADDITIONAL'?C.TYPES.ADDITIONAL:C.TYPES.ISSUED)}),
+ paintingActualCommand:async command=>({ok:true,receipt:C.finishActual(state,command,vm.runInContext('me',ctx))}),
+ readLatest:async()=>({data:state}),pull:async()=>{}
+};
 const fill=values=>Object.entries(values).forEach(([id,value])=>element(id).value=value);
 fill({cmNewMaterial:'Primer',cmNewUnit:'Liter',cmNewCategory:'Consumable',cmNewDepartment:'Painting'});
 ctx.consCreateMaterial();assert.equal(state.consumables.materials.length,1);
@@ -31,12 +40,12 @@ assert.equal(m.department,'Painting','New painting Master item must retain selec
 vm.runInContext("me={id:'S1',role:'Supervisor'}",ctx);ctx.render();assert.equal(tile.className,'cons-supervisor-tile');ctx.render();assert.ok(tile);
 ctx.openConsumablesEntry('issued');fill({consJc:'REG1'});ctx.consFindJC('issued');assert.match(element('consJcResults').innerHTML,/JC1/);assert.match(element('consJcResults').innerHTML,/REG1/);ctx.consSelectJC('JC1');assert.match(element('consVehicleDetails').innerHTML,/Toyota Camry/);assert.match(element('consVehicleDetails').innerHTML,/REG1/);assert.match(element('consVehicleDetails').innerHTML,/2020/);
 assert.equal(element('consFinishBtn').disabled,true,'FINISH must remain disabled before a material line is added');
-ctx.openConsumablesEntry('issued');fill({consJc:'JC1'});ctx.consLoadJC('issued');fill({consMaterial:m.id,consBrand:b.id,consQty:'2',consPainter:'P1',consColour:'040'});ctx.consAddLine();assert.equal(element('consFinishBtn').disabled,false,'FINISH must enable after valid JC, painter and material line');ctx.consFinishIssue();
+ctx.openConsumablesEntry('issued');fill({consJc:'JC1'});ctx.consLoadJC('issued');fill({consMaterial:m.id,consBrand:b.id,consQty:'2',consPainter:'P1',consColour:'040'});ctx.consAddLine();assert.equal(element('consFinishBtn').disabled,false,'FINISH must enable after valid JC, painter and material line');await ctx.consFinishIssue();
 assert.equal(state.consumables.issues.length,1);
-ctx.openConsumablesEntry('additional');assert.match(ctx.modal,/consAdditionalWorkspace/);assert.doesNotMatch(ctx.modal,/id="consPainter"/);assert.doesNotMatch(ctx.modal,/id="consColour"/);fill({consJc:''});ctx.consFindJC('additional',true);assert.match(element('consJcResults').innerHTML,/JC1/);assert.doesNotMatch(element('consJcResults').innerHTML,/JC2/);ctx.consSelectJC('JC1');assert.match(element('consAdditionalContext').innerHTML,/ADDING EXTRA MATERIALS TO JC JC1/);assert.match(element('consAdditionalContext').innerHTML,/Painter/);fill({consMaterial:m.id,consBrand:b.id,consQty:'0.5'});ctx.consAddLine();assert.equal(element('consFinishBtn').disabled,false,'Additional FINISH must enable without re-entering painter/supervisor/colour');ctx.consFinishIssue();
+ctx.openConsumablesEntry('additional');assert.match(ctx.modal,/consAdditionalWorkspace/);assert.doesNotMatch(ctx.modal,/id="consPainter"/);assert.doesNotMatch(ctx.modal,/id="consColour"/);fill({consJc:''});ctx.consFindJC('additional',true);assert.match(element('consJcResults').innerHTML,/JC1/);assert.doesNotMatch(element('consJcResults').innerHTML,/JC2/);ctx.consSelectJC('JC1');assert.match(element('consAdditionalContext').innerHTML,/ADDING EXTRA MATERIALS TO JC JC1/);assert.match(element('consAdditionalContext').innerHTML,/Painter/);fill({consMaterial:m.id,consBrand:b.id,consQty:'0.5'});ctx.consAddLine();assert.equal(element('consFinishBtn').disabled,false,'Additional FINISH must enable without re-entering painter/supervisor/colour');await ctx.consFinishIssue();
 assert.equal(state.consumables.issues.length,2);const additional=state.consumables.issues.find(x=>x.type===C.TYPES.ADDITIONAL);assert.ok(additional);assert.equal(additional.mainPainterId,'P1');assert.equal(additional.allottedSupervisorId,'S1');assert.equal(additional.colourCode,'040');
 await ctx.openConsumablesActual();fill({consActualJc:'JC1'});ctx.consLoadActual();assert.match(element('consActualRows').innerHTML,/Primer/);assert.doesNotMatch(element('consActualRows').innerHTML,/max="2.5"/,'Actual Qty must not be capped to issued quantity');assert.match(element('consActualRows').innerHTML,/value="2.5"/);
-element('consActualRows').innerHTML=element('consActualRows').innerHTML.replace('value="2.5"','value="2.25"');ctx.consFinishActual();assert.equal(state.consumables.actuals.length,0);assert.match(ctx.modal,/FINAL CHECK BEFORE LOCKING/);assert.match(ctx.modal,/OMR 7.875/);ctx.consConfirmFinishActual();assert.equal(state.consumables.actuals.length,1);assert.equal(state.consumables.actuals[0].totalCost,7.875);assert.equal(state.consumables.actuals[0].createdBy,'S1');
+element('consActualRows').innerHTML=element('consActualRows').innerHTML.replace('value="2.5"','value="2.25"');ctx.consFinishActual();assert.equal(state.consumables.actuals.length,0);assert.match(ctx.modal,/FINAL CHECK BEFORE LOCKING/);assert.match(ctx.modal,/OMR 7.875/);await ctx.consConfirmFinishActual();assert.equal(state.consumables.actuals.length,1);assert.equal(state.consumables.actuals[0].totalCost,7.875);assert.equal(state.consumables.actuals[0].createdBy,'S1');
 fill({consSearchJc:'JC1'});ctx.consShowSearch();let searchHtml=element('consSearchResult').innerHTML;
 assert.match(searchHtml,/SUGGESTED \/ ISSUED/);assert.match(searchHtml,/2 Liter/,'Base Suggested / Issued quantity must remain its own row');assert.match(searchHtml,/0.5 Liter/,'Additional material quantity must appear in the same list');assert.match(searchHtml,/cons-add-badge[^>]*>ADD</,'Additional material row must carry the ADD badge');assert.match(searchHtml,/Price \(OMR\)/);assert.match(searchHtml,/Material Cost \(OMR\)/);assert.match(searchHtml,/8\.750/,'Suggested / Issued total must include base and Additional material costs');assert.match(searchHtml,/Total Material Cost \(OMR\)/);assert.doesNotMatch(searchHtml,/Based on current material price/);assert.doesNotMatch(searchHtml,/Actual Quantity/);assert.doesNotMatch(searchHtml,/Approx\./);
 ctx.consSetSearchView('actual');ctx.consShowSearch();searchHtml=element('consSearchResult').innerHTML;
@@ -214,13 +223,13 @@ C.managerReopenActual(state,originalFinalId,{id:'M1',role:'Manager'},'Late verif
 ctx.openConsumablesEntry('additional');ctx.consSelectJC('JC1');
 fill({consMaterial:m.id,consBrand:b.id,consQty:'0.25'});ctx.consAddLine();
 assert.equal(element('consFinishBtn').disabled,false,'Manager-reopened final Actual permits a controlled Additional issue');
-ctx.consFinishIssue();
+await ctx.consFinishIssue();
 const lateIssue=state.consumables.issues.at(-1);assert.equal(lateIssue.type,C.TYPES.ADDITIONAL);assert.equal(lateIssue.lines[0].quantity,0.25);
 await ctx.openConsumablesActual();fill({consActualJc:'JC1'});ctx.consLoadActual();
 assert.match(element('consActualRows').innerHTML,new RegExp('value="'+originalFinalQty+'"'),'Reopened Actual must preload prior actual quantity, not new issued allowance');
 assert.equal(element('consFinishActualBtn').disabled,false,'Manager can re-finalize a reopened Actual');
 element('consActualRows').innerHTML=element('consActualRows').innerHTML.replace('value="'+originalFinalQty+'"','value="2.5"');
-ctx.consFinishActual();ctx.consConfirmFinishActual();
+ctx.consFinishActual();await ctx.consConfirmFinishActual();
 assert.equal(state.consumables.actuals.length,1,'Reopened Actual must update in place, never double count');
 assert.equal(state.consumables.actuals[0].id,originalFinalId);
 assert.equal(state.consumables.actuals[0].actualAt,originalActualAt,'Original financial period must remain unchanged');

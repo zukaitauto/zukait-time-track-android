@@ -1,3 +1,4 @@
+import { paintingActualApi } from "./extensions/painting_actual_api.js";
 import { rowAuthorityPreview } from "./extensions/row_authority_preview.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
@@ -503,8 +504,15 @@ function validateConsumablesManagerCorrections(candidate,current,user) {
   const invoiceIssue=validateInvoicePriceAuthority(candidate,current);if(invoiceIssue)return invoiceIssue;
   const oldActuals=new Map((current?.consumables?.actuals||[]).filter((x:any)=>x?.id).map((x:any)=>[String(x.id),x]));
   const newActuals=new Map((candidate?.consumables?.actuals||[]).filter((x:any)=>x?.id).map((x:any)=>[String(x.id),x]));
+  const stockQuantities=(row:any)=>(row?.lines||[]).map(({materialId,brandId,actualQuantity}:any)=>({materialId,brandId,actualQuantity}));
+  for(const [id,after] of newActuals){
+    if((after as any)?.stockReceipts&&!((oldActuals.get(id) as any)?.stockReceipts))return 'actual_stock_server_owned';
+  }
   for(const [id,before] of oldActuals){
     const after:any=newActuals.get(id);
+    if((before as any)?.stockReceipts&&(!after||!same((before as any).stockReceipts,after.stockReceipts)||
+      !same(stockQuantities(before),stockQuantities(after))||(before as any).locked!==after.locked||
+      (before as any).voided!==after.voided||(before as any).nilActual!==after.nilActual))return 'actual_stock_reconciliation_required';
     if(!after || same(before,after)) continue;
     const protectedChange=!same(before?.lines,after?.lines)||Number(before?.totalCost||0)!==Number(after?.totalCost||0)||before?.voided!==after?.voided;
     if(!protectedChange) continue;
@@ -1450,6 +1458,13 @@ Deno.serve(async (req: Request) => {
     }
 
     // Task 04.3: server-owned creation; CAS retries never overwrite a newer section.
+    if(action==='painting_actual_command'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+      if(!body.command||JSON.stringify(body.command).length>32000)return reply({ok:false,code:'INVALID_ACTUAL'},400);
+      const result=await paintingActualApi(admin,user,body.command,await sha256Hex(token),sha256Hex);
+      return reply(result.body,result.status);
+    }
+
     if(action==='consumables_issue_command'){
       if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
       const c=body.command;
