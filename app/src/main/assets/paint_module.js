@@ -216,6 +216,12 @@ window.paintFinishPO=async function(){
   alert(o.poNumber+(o.nilPaintPurchase?' saved as NIL · OMR 0.000.':' saved.'));
   window.openPaintSearch();setTimeout(()=>{const q=document.getElementById('psQ');if(q){q.value=o.jobCard;window.paintRunSearch?.()}},0);
  }catch(e){
+  const code=String(e?.code||e?.message||'');
+  if(code==='paint_po_invalid_lines'||code==='paint_po_invalid'){
+   try{if(storage)storage.removeItem(recoveryKey);draft.pendingCommand=null;draft.pendingSignature=null;draft.pendingActor=null;}catch(_){return alert('Cannot clear rejected Paint PO recovery.');}
+   if(pd===draft&&document.getElementById('ppJc')===host)alert('Paint PO rejected. Correct the details and press Finish again.');
+   return;
+  }
   if(pd===draft&&document.getElementById('ppJc')===host)alert('Paint PO not confirmed: '+(e?.message||'Network error')+'. Keep this form open and retry.');
  }finally{draft.saving=false;}
 };
