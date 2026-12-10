@@ -154,7 +154,7 @@ begin
     elsif v_op='RESERVE' then
       if v_jc='' or length(v_jc)>36 then raise exception 'JOB_CARD_REQUIRED' using errcode='22023'; end if;
       -- NS2: reservations may exceed available stock.
-      v_price:=case when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end;
+      v_price:=case when v_item.physical<=0 or v_item.stock_value<=0 then public.zukait_stock_assignment_price(v_material,v_brand,v_item.unit) else v_item.stock_value/v_item.physical end;
       insert into public.zukait_stock_reservations(material_id,brand_id,job_card,reserved_qty,created_by)
         values(v_material,v_brand,v_jc,v_qty,v_actor) returning * into v_res;
       v_resid:=v_res.id;
@@ -170,7 +170,7 @@ begin
       v_delta:=v_qty-v_res.reserved_qty;
       -- NS2: additional reservations may exceed available stock.
       if v_delta>0 then
-        v_price:=case when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end;
+        v_price:=case when v_item.physical<=0 or v_item.stock_value<=0 then public.zukait_stock_assignment_price(v_material,v_brand,v_item.unit) else v_item.stock_value/v_item.physical end;
         insert into public.zukait_stock_reservation_lots(reservation_id,quantity,unit_cost)
           values(v_resid,v_delta,v_price);
       elsif v_delta<0 then
