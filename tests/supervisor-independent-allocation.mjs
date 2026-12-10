@@ -33,3 +33,15 @@ f=fixture();f.ctx.api=async()=>({ok:false,code:'time_allocation_changed'});await
 f=fixture();f.ctx.me.role='Purchaser';await assert.rejects(f.ctx.timeManagement(req),/time_permission_denied/);
 f=fixture();f.ctx.navigator.onLine=false;await assert.rejects(f.ctx.timeManagement(req),/NETWORK/);
 console.log('PASS independent allocation confirmation, preserved queue/baseline, related conflicts, actor and receipt checks');
+
+for(const operation of ['CORRECT_SESSION','ADD_SESSION','CANCEL_SESSION','SET_ALLOCATION','REOPEN','REASSIGN']){
+ const command={...req,operation,workStatus:'FINISHED'};
+ f=fixture();f.ctx.me.role='Manager';
+ const saved=await f.ctx.timeManagement(command);
+ assert.equal(saved.ok,true);assert.equal(f.calls.length,1);
+ assert.equal(f.storage.get('pending'),'original pending payload');
+ f=fixture();f.ctx.me.role='Manager';f.local.sessions.push({id:'conflict'});
+ await assert.rejects(f.ctx.timeManagement(command),/TIME_SYNC_PENDING/);assert.equal(f.calls.length,0);
+ f=fixture();await assert.rejects(f.ctx.timeManagement(command),/global synchronization must not run/);assert.equal(f.calls.length,0);
+}
+console.log('PASS Manager independent corrections and protected conflicts');
