@@ -1,0 +1,37 @@
+name: Paint-only staging verification
+on:
+  push:
+    branches: [hotfix/paint-confirmed-orders-20261210]
+    paths: ['.github/workflows/paint-staging-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify immutable overlay and stage complete site
+        run: |
+          python3 scripts/paint-web-hotfix.py prepare
+          node tests/paint-safety.mjs
+      - name: Compare staged assets with immutable release
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, hashlib, json
+          root=pathlib.Path('_site')
+          record=json.loads((root/'release-integrity.json').read_text())
+          for name, digest in record['files'].items():
+              actual=(root/name).read_bytes()
+              assert hashlib.sha256(actual).hexdigest()==digest, name
+              source=record['sourceCommit'] if name=='paint_module.js' else record['apkSourceCommit']
+              path='offline_test.html' if name=='index.html' else name
+              expected=subprocess.check_output(['git','show',source+':app/src/main/assets/'+path])
+              assert actual==expected, name
+          print('Verified',len(record['files']),'staged assets against pinned source; only Paint overlay allowed')
+          PY
