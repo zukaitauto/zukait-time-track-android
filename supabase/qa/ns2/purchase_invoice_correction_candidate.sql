@@ -163,7 +163,10 @@ begin
   if not found or v_item.unit is distinct from v_line->>'unit' then raise exception 'STOCK_UNIT_CONFLICT';end if;
   select request_id into v_last from public.zukait_stock_movements where material_id=v_m and brand_id=v_b order by id desc limit 1;
   if v_last is distinct from coalesce(v_line->>'lastStockMovementRequestId',v_line->>'stockReceiptId') then raise exception 'INVOICE_STOCK_USED_OR_CHANGED';end if;
-  if v_item.physical-v_q<v_item.reserved or v_item.stock_value-v_cost<0 or (v_item.physical-v_q=0 and v_item.stock_value-v_cost<>0) then raise exception 'INVOICE_STOCK_CORRECTION_UNSAFE';end if;
+  -- Reverse only inventory value actually credited by this invoice and its corrections.
+  select coalesce(sum(cost_delta),0) into v_cost from public.zukait_stock_movements
+   where material_id=v_m and brand_id=v_b and (request_id=v_line->>'stockReceiptId' or request_id like 'invoice-correction:'||v_id::text||':%');
+  if v_item.stock_value-v_cost<0 then raise exception 'INVOICE_STOCK_CORRECTION_UNSAFE';end if;
   update public.zukait_stock_balances set physical=physical-v_q,stock_value=stock_value-v_cost,updated_at=now() where material_id=v_m and brand_id=v_b;
   insert into public.zukait_stock_movements(material_id,brand_id,action,physical_delta,reserved_delta,cost_delta,actor_id,request_id,note)
   values(v_m,v_b,'ADJUST',-v_q,0,-v_cost,v_actor,'invoice-cancel:'||v_id::text||':'||v_idx::text,'Invoice cancellation '||v_id::text||': '||left(v_reason,160));
