@@ -1493,6 +1493,11 @@ Deno.serve(async (req: Request) => {
           sections.paintCosting={...(state.paintCosting||{}),[job.no]:{...cost,updatedAt:at}};
           sections.jobs=state.jobs.map((j:any)=>j===job?{...j,paintCost:cost.netPaintCost}:j);
         }
+        if(colorCode){
+          const before=job.colorCode;
+          sections.jobs=(sections.jobs||state.jobs).map((j:any)=>j.no===job.no?{...j,colorCode,colourCode:colorCode}:j);
+          if(String(before??'')!==colorCode)sections.jobIdentityAudit=[...(Array.isArray(state.jobIdentityAudit)?state.jobIdentityAudit:[]),{id:'paint-color-'+c.requestId,job:job.no,fields:['colorCode'],before:{colorCode:before??null},after:{colorCode},source:'PAINT_PURCHASE_ORDER',by:String(user.id),at}];
+        }
         const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{p_expected_revision:Number(current.revision),p_changed_by:String(user.id),p_live:[],p_sections:sections,p_removed:[]});
         if(error)throw error;
         if(committed?.ok)return reply({ok:true,receipt,server_revision:committed.revision});
