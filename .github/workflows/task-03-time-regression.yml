@@ -1,0 +1,30 @@
+name: Task 03 time management regression
+on:
+  push:
+    branches: ['optimisation/integration-task-03']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check app/src/main/assets/cloud_sync.js
+          node --check app/src/main/assets/time_management.js
+          node --check app/src/main/assets/qc_delivery.js
+          node tests/supervisor-independent-allocation.mjs
+          node tests/time-management.mjs
+      - name: QC and adjacent workflow regression
+        run: |
+          npm ci --ignore-scripts --include=dev
+          node tests/qc-delivery-authority.mjs
+          node tests/jobcard-reopen-authority.mjs
+          node tests/jobcard-additional-repeat-cycles.mjs
+          node tests/cancel-unstarted-allotted-work.mjs
+          node tests/independent-qc-sync.mjs
