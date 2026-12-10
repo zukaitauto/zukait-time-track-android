@@ -113,8 +113,11 @@ window.pendingMaterialsNil=async function(no,kind,operation){
    if(result?._status>=400&&result._status<500&&result._status!==429&&result.code!=='material_nil_retry_required')localStorage.removeItem(k);
    throw Error(result?.code||'material_nil_unconfirmed');
   }
+  const latest=await window.zukaitCloud.readLatest();
+  const receipt=latest?.data?.pendingMaterialNilAudit?.find(x=>x.requestId===command.requestId&&x.by===owner&&x.kind===kind&&x.operation===operation&&String(x.jobCard).trim().toUpperCase()===String(no).trim().toUpperCase());
+  if(!receipt)throw Error('material_nil_refresh_unconfirmed');
   localStorage.removeItem(k);
-  await refreshPendingMaterialsConfirmed();
+  pendingMaterialsRefresh();
  }catch(e){alert('NIL request not confirmed: '+(e?.message||'Connection unavailable')+'. Refresh before retrying.')}
  finally{pendingNilBusy=false;renderPendingMaterials()}
 };
