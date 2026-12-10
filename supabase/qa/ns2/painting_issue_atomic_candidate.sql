@@ -8,7 +8,7 @@ BEGIN
  IF p_request_id IS NULL OR p_request_id !~ '^[a-zA-Z0-9-]{16,100}$' OR jsonb_typeof(p_lines) IS DISTINCT FROM 'array' OR jsonb_array_length(p_lines) NOT BETWEEN 1 AND 100 OR jsonb_typeof(p_row) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'INVALID_ISSUE'; END IF;
  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zukait-painting-issue:'||p_request_id,0));
  SELECT * INTO w FROM public.workshop_state WHERE id='main' FOR UPDATE;
- c:=coalesce(w.data->'consumables','{}'::jsonb);
+ c:=case when jsonb_typeof(w.data->'consumables')='object' then w.data->'consumables' else '{}'::jsonb end;
  SELECT x INTO old FROM jsonb_array_elements(coalesce(c->'issues','[]'::jsonb)) x WHERE x->>'clientRequestId'=p_request_id;
  IF FOUND THEN
  IF old->>'createdBy' IS DISTINCT FROM a OR old->>'requestFingerprint' IS DISTINCT FROM p_row->>'requestFingerprint' OR old->>'jobCard' IS DISTINCT FROM p_job_card OR old->'lines' IS DISTINCT FROM p_row->'lines' THEN RAISE EXCEPTION 'REQUEST_CONFLICT'; END IF;
@@ -23,7 +23,7 @@ BEGIN
  IF p_row->'lines' IS DISTINCT FROM p_lines THEN RAISE EXCEPTION 'ISSUE_LINES_MISMATCH'; END IF;
  receipts:=public.zukait_stock_painting_reserve_batch(p_session_hash,p_request_id,p_job_card,p_lines);
  row_data:=p_row||jsonb_build_object('id','issued-'||p_request_id,'clientRequestId',p_request_id,'jobCard',p_job_card,'department','Painting','type','issued','locked',true,'createdBy',a,'createdAt',floor(extract(epoch from now())*1000),'stockReceipts',receipts);
- result:=public.zukait_commit_workshop_state_sections(w.revision,a,'[]'::jsonb,jsonb_build_object('consumables',c||jsonb_build_object('issues',coalesce(c->'issues','[]'::jsonb)||jsonb_build_array(row_data))),'[]'::jsonb);
+ result:=public.zukait_commit_workshop_state_sections(p_expected_revision=>w.revision,p_changed_by=>a,p_live=>'[]'::jsonb,p_sections=>jsonb_build_object('consumables',c||jsonb_build_object('issues',coalesce(c->'issues','[]'::jsonb)||jsonb_build_array(row_data))),p_removed=>ARRAY[]::text[]);
  IF result->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'ISSUE_COMMIT_UNCONFIRMED'; END IF;
  RETURN jsonb_build_object('ok',true,'receipt',row_data,'revision',result->'revision');
 END $$;
