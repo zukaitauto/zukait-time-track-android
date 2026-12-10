@@ -177,12 +177,18 @@ window.paintFinishPO=async function(){
  if(draft.additional&&!parent)return alert('Original PO not available. Reload the Job Card.');
  const fields={operation:'CREATE',jobCard:j.no,orderType:draft.additional?'ADDITIONAL':'MAIN',parentOrderId:draft.additional?parent.id:null,vendor,remarks,colorCode:(document.getElementById('ppColor')?.value||'').trim(),nilPaintPurchase:nil,lines:nil?[]:draft.lines.map(l=>({paintType:l.paintType,quantity:Number(l.quantity)}))};
  const signature=JSON.stringify(fields),actorId=actor().id;
+ const recoveryKey='zukait.paint.pending.v1:'+encodeURIComponent(String(actorId))+':'+encodeURIComponent(String(j.no))+':'+fields.orderType;
+ const storage=globalThis.localStorage;
+ if(!draft.pendingCommand&&storage){
+  try{const saved=JSON.parse(storage.getItem(recoveryKey)||'null');if(saved?.command?.requestId&&saved.actor===actorId){draft.pendingCommand=saved.command;draft.pendingSignature=saved.signature;draft.pendingActor=saved.actor;}}catch(e){return alert('Cannot read pending Paint PO recovery. Do not submit another order.');}
+ }
  if(draft.pendingCommand&&(draft.pendingSignature!==signature||draft.pendingActor!==actorId))return alert('Previous save is unconfirmed. Restore the original details and retry before changing this order.');
  if(!draft.pendingCommand){
   if(!confirm(nil?'Confirm NIL Paint Purchase?':'Finish this Paint Purchase Order?'))return;
   draft.pendingCommand={...fields,requestId:globalThis.crypto?.randomUUID?.()||uid('paint-request')};
   draft.pendingSignature=signature;draft.pendingActor=actorId;
  }
+ if(storage){try{storage.setItem(recoveryKey,JSON.stringify({command:draft.pendingCommand,signature:draft.pendingSignature,actor:actorId}));}catch(e){return alert('Cannot store Paint PO recovery. Saving stopped to prevent duplicate orders.');}}
  draft.saving=true;
  try{
   const result=await window.zukaitCloud.paintPoCommand(draft.pendingCommand);
@@ -193,6 +199,7 @@ window.paintFinishPO=async function(){
   if(!p.orders.some(x=>x.id===o.id))p.orders.push(o);
   if(!p.audit.some(x=>x.id===receipt.id))p.audit.push(receipt);
   if(o.nilPaintPurchase)syncCost(o);
+  if(storage)storage.removeItem(recoveryKey);
   draft.pendingCommand=null;
   if(pd!==draft||document.getElementById('ppJc')!==host)return;
   alert(o.poNumber+(o.nilPaintPurchase?' saved as NIL · OMR 0.000.':' saved.'));
