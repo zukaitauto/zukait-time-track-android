@@ -18,6 +18,7 @@
   let sessionEpoch=0;
   const requestControllers=new Set();
   const stale=epoch=>epoch!==sessionEpoch;
+  let paintConfirmedRevision=0;
   let cloudRevision=Number(localStorage.getItem(REV_KEY)||0)||0;
   let cloudDirty=localStorage.getItem(DIRTY_KEY)==='1';
   let cloudApplying=false;
@@ -856,6 +857,7 @@
     // replace that newer local save (or a newer push acknowledgement) with the
     // older response. The queued push/subsequent poll will reconcile it.
     if(cloudDirty||dirtyGeneration!==pullGeneration||cloudRevision!==pullRevision)return false;
+    if(remoteRev<paintConfirmedRevision)return false;
     if(r.not_modified===true){
       if(!pullBaseline||remoteRev!==pullRevision)throw new Error('INVALID_NOT_MODIFIED');
       r.data=pullBaseline;
@@ -1695,6 +1697,9 @@
     // Let the identity protocol bind the request ID to its original epoch.
     const result=await api({action:'paint_po_command',command});
     if(!result?.ok||!result.receipt?.after)throw Error(result?.code||'paint_po_commit_unconfirmed');
+    const revision=Number(result.server_revision);
+    if(!Number.isSafeInteger(revision)||revision<0)throw Error('paint_po_commit_unconfirmed');
+    paintConfirmedRevision=Math.max(paintConfirmedRevision,revision);
     return result;
   }
   async function materialNilCommand(command){
