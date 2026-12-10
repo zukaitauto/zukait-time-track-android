@@ -93,6 +93,29 @@ jobs:
           assert.equal(badSupervisor.status,400);
           assert.equal(badSupervisor.json.code,'paint_po_invalid');
           console.log('PASS authenticated Manager and Supervisor route validation, Employee and unauthenticated denial');
+          const jobs=['MAIN','NIL','RACE'].map(x=>'QA-PAINT-'+suffix+'-'+x);
+          const fixtures=jobs.map(no=>({no,status:'Open',vehicle:'QA Test',reg:'QA-'+suffix,jobType:'Cash'}));
+          const literal=x=>"'"+JSON.stringify(x).replaceAll("'","''")+"'::jsonb";
+          sql("UPDATE public.workshop_state SET data=jsonb_set(data,'{jobs}',coalesce(data->'jobs','[]'::jsonb)||"+literal(fixtures)+"),revision=revision+1 WHERE id='main';");
+          const make=(jobCard,extra={})=>({operation:'CREATE',requestId:randomUUID(),jobCard,orderType:'MAIN',vendor:'QA Vendor',lines:[{paintType:'2K Paint',quantity:1}],...extra});
+          const main=make(jobs[0]);
+          const result=await send(manager,main);
+          assert.equal(result.json.ok,true,'Main: '+result.json.code);
+          const po=result.json.receipt.after;
+          const replay=await send(manager,main);
+          assert.equal(replay.json.replayed,true);
+          assert.equal(replay.json.receipt.after.id,po.id);
+          const duplicate=await send(supervisor,make(jobs[0]));
+          assert.equal(duplicate.status,409);
+          const additional=await send(supervisor,make(jobs[0],{orderType:'ADDITIONAL',parentOrderId:po.id,remarks:'QA additional'}));
+          assert.equal(additional.json.ok,true,'Additional: '+additional.json.code);
+          const nil=await send(manager,make(jobs[1],{nilPaintPurchase:true,vendor:'',lines:[]}));
+          assert.equal(nil.json.ok,true,'NIL: '+nil.json.code);
+          assert.equal(nil.json.receipt.after.nilPaintPurchase,true);
+          const race=await Promise.all([send(manager,make(jobs[2])),send(supervisor,make(jobs[2]))]);
+          assert.equal(race.filter(x=>x.json.ok).length,1);
+          assert.equal(race.filter(x=>x.status===409).length,1);
+          console.log('PASS main, additional, NIL, replay, duplicate and concurrent main creation; disposable fixtures retained for audit');
           }finally{
             const outcomes=await Promise.allSettled(sessions.map(async token=>{
               const result=await auth({action:'logout',session_token:token});
