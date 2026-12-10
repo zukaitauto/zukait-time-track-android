@@ -104,13 +104,24 @@ jobs:
             assert.match(stable,/^J[A-F0-9]{32}$/);
             jobs.push(stable);
           }
-          const fixtures=jobs.map(no=>({no,status:'Open',vehicle:'QA Test',reg:'QA-'+suffix,jobType:'Cash'}));
+          const fixtures=jobs.map(no=>({no,status:'Open',vehicle:'QA Test 2018',reg:'QA-'+suffix,vin:'QA-VIN-'+suffix,colorCode:'OLD',jobType:'Cash'}));
           sql("UPDATE public.workshop_state SET data=jsonb_set(data,'{jobs}',coalesce(data->'jobs','[]'::jsonb)||"+literal(fixtures)+"),revision=revision+1 WHERE id='main' AND NOT EXISTS (select 1 from jsonb_array_elements(data->'jobs') j where j->>'no' in ("+jobs.map(x=>"'"+x+"'").join(',')+"));");
           const make=(jobCard,extra={})=>({operation:'CREATE',requestId:randomUUID(),jobCard,orderType:'MAIN',vendor:'QA Vendor',lines:[{paintType:'2K Paint',quantity:1}],...extra});
-          const main=make(claims[0]);
+          const main=make(claims[0],{colorCode:'QA-NEW'});
           const result=await send(manager,main);
           assert.equal(result.json.ok,true,'Main: '+result.json.code);
           const po=result.json.receipt.after;
+          assert.equal(po.modelYear,'2018');
+          assert.equal(po.registration,'QA-'+suffix);
+          assert.equal(po.vin,'QA-VIN-'+suffix);
+          assert.equal(po.colorCode,'QA-NEW');
+          const savedJob=JSON.parse(query("select j from public.workshop_state cross join lateral jsonb_array_elements(data->'jobs') j where id='main' and j->>'no'='"+jobs[0]+"';"));
+          assert.equal(savedJob.colorCode,'QA-NEW');
+          assert.equal(savedJob.colourCode,'QA-NEW');
+          const colorAudit=JSON.parse(query("select a from public.workshop_state cross join lateral jsonb_array_elements(data->'jobIdentityAudit') a where id='main' and a->>'id'='paint-color-"+main.requestId+"';"));
+          assert.equal(colorAudit.before.colorCode,'OLD');
+          assert.equal(colorAudit.after.colorCode,'QA-NEW');
+          console.log('PASS vehicle metadata and persisted colour audit');
           const replay=await send(manager,main);
           assert.equal(replay.json.replayed,true);
           assert.equal(replay.json.receipt.after.id,po.id);
