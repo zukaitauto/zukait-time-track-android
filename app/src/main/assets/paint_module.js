@@ -162,7 +162,45 @@ window.paintToggleNil=function(){if(pd.additional)return;const checked=!!documen
 window.paintAddPOLine=function(){if(pd.nil)return alert('NIL Paint Purchase is selected. Untick NIL to add paint.');if(!pd.job)return alert('Load a valid Job Card first.');const type=document.getElementById('ppType')?.value,q=Number(document.getElementById('ppQty')?.value);if(!type||!(q>0))return alert('Select Paint Type and enter quantity in Liter.');pd.lines.push({id:uid('paint-line'),paintType:type,quantity:q,unit:'Liter',pricePerLitre:null,lineTotal:null});paintRenderPOLines();document.getElementById('ppQty').value=''};
 window.paintRemovePOLine=i=>{pd.lines.splice(i,1);paintRenderPOLines()};
 window.paintRenderPOLines=function(){const e=document.getElementById('ppRows');if(!e)return;e.innerHTML=pd.lines.length?'<div class="paint-po-line-cards">'+pd.lines.map((l,i)=>'<div class="paint-po-line-card"><div><small>PAINT TYPE</small><b>'+esc(l.paintType)+'</b></div><div><small>QUANTITY</small><b>'+formatPaintQuantity(l.quantity)+' Liter</b></div><button class="secondary" onclick="paintRemovePOLine('+i+')">REMOVE</button></div>').join('')+'</div>':'<div class="notice">Add paint lines.</div>'};
-window.paintFinishPO=async function(){if(pd.refreshing)return alert('Checking latest paint orders. Please wait.');{const draft=pd,host=document.getElementById('ppJc');if(!await paintRefreshNewPODraft(draft,host))return alert('Latest paint orders could not be confirmed. Keep this form open and try Finish again.');if(pd!==draft||document.getElementById('ppJc')!==host)return;}const nil=!pd.additional&&(pd.nil||!!document.getElementById('ppNil')?.checked);if(!pd.job||(!nil&&!pd.lines.length))return alert(nil?'Load a valid Job Card first.':'Load Job Card and add at least one paint line.');const vendor=nil?'':(document.getElementById('ppVendor')?.value||'').trim();if(!nil&&!vendor)return alert('Enter Vendor Name.');const j=pd.job.job,parent=window.zukaitPaintOrderRules.primaryOrder(paintCombinedOrders(pd),j.no),reason=nil?'Leftover Paint':(document.getElementById('ppRemarks')?.value||'').trim();if(!pd.additional&&parent)return alert('Main Paint PO '+parent.poNumber+' already exists. Use Additional Paint Order.');if(pd.additional&&!parent)return alert('Create the main Paint Purchase Order first.');if(pd.additional&&!reason)return alert('Enter a reason for the additional paint order.');if(!confirm(nil?'Confirm NIL Paint Purchase? Paint cost will be OMR 0.000 and description will be Leftover Paint.':'Are you sure this Paint Purchase Order is finished?'))return;const o={id:uid('paint-po'),orderType:pd.additional?'ADDITIONAL':'MAIN',...(pd.additional?{parentOrderId:parent.id,parentPoNumber:parent.poNumber,additionalReason:reason}:{}),poNumber:document.getElementById('ppPo').value,jobCard:j.no,make:(window.zukaitJobCardMaster?.display?.(j.no,j)?.vehicle||[window.zukaitJobCardMaster?.display?.(j.no,j)?.make,window.zukaitJobCardMaster?.display?.(j.no,j)?.model].filter(Boolean).join(' ')||j.make||j.vehicle||''),modelYear:(j.receptionNo?(window.zukaitJobCardMaster?.display?.(j.no,j)?.year||''):(window.zukaitJobCardMaster?.display?.(j.no,j)?.year||pd.job.modelYear||modelYearOf(j))),registration:pd.job.registration||'',vin:pd.job.vin||'',colorCode:(document.getElementById('ppColor')?.value||'').trim(),supervisorId:pd.job.supervisorId||me?.id||'',supervisorName:pd.job.supervisor||me?.name||'',vendor,remarks:reason,lines:nil?[]:pd.lines.map(x=>({...x,unit:'Liter'})),returns:[],status:nil?'NIL – No Purchase Required':'PENDING',nilPaintPurchase:nil,nilDescription:nil?'Leftover Paint':'',locked:true,createdAt:Date.now(),createdBy:actor().id,createdByName:actor().name,createdByRole:actor().role};const combined=paintCombinedOrders(pd);const invalid=window.zukaitPaintOrderRules.validateNewOrders([...combined,o],combined);if(invalid)return alert(invalid);root().orders.push(o);if(nil)syncCost(o);audit(nil?'NIL_PO_CREATED':(pd.additional?'ADDITIONAL_PO_CREATED':'PO_CREATED'),o,null,nil?'Leftover Paint':'Paint Purchase Order finished');if(o.colorCode&&window.zukaitJobCardMaster?.patchIdentity)window.zukaitJobCardMaster.patchIdentity(j.no,{colorCode:o.colorCode},{source:'PAINT_PURCHASE_ORDER',by:actor().id});saveNow();alert(nil?o.poNumber+' saved as NIL · OMR 0.000.':o.poNumber+' saved.');window.openPaintSearch();setTimeout(()=>{const q=document.getElementById('psQ');if(q){q.value=o.jobCard;window.paintRunSearch?.()}},0)};
+window.paintFinishPO=async function(){
+ const draft=pd,host=document.getElementById('ppJc');
+ if(draft.saving)return;
+ if(!['Manager','Supervisor'].includes(r()))return;
+ if(typeof window.zukaitCloud?.paintPoCommand!=='function')return alert('Paint saving service unavailable. Keep this form open.');
+ const nil=!draft.additional&&(draft.nil||!!document.getElementById('ppNil')?.checked);
+ if(!draft.job||(!nil&&!draft.lines.length))return alert('Load Job Card and add paint lines, or select NIL.');
+ const vendor=nil?'':(document.getElementById('ppVendor')?.value||'').trim();
+ const remarks=nil?'Leftover Paint':(document.getElementById('ppRemarks')?.value||'').trim();
+ if(!nil&&!vendor)return alert('Enter Vendor Name.');
+ if(draft.additional&&!remarks)return alert('Enter a reason for the additional paint order.');
+ const j=draft.job.job,parent=window.zukaitPaintOrderRules.primaryOrder(paintCombinedOrders(draft),j.no);
+ if(draft.additional&&!parent)return alert('Original PO not available. Reload the Job Card.');
+ const fields={operation:'CREATE',jobCard:j.no,orderType:draft.additional?'ADDITIONAL':'MAIN',parentOrderId:draft.additional?parent.id:null,vendor,remarks,colorCode:(document.getElementById('ppColor')?.value||'').trim(),nilPaintPurchase:nil,lines:nil?[]:draft.lines.map(l=>({paintType:l.paintType,quantity:Number(l.quantity)}))};
+ const signature=JSON.stringify(fields),actorId=actor().id;
+ if(draft.pendingCommand&&(draft.pendingSignature!==signature||draft.pendingActor!==actorId))return alert('Previous save is unconfirmed. Restore the original details and retry before changing this order.');
+ if(!draft.pendingCommand){
+  if(!confirm(nil?'Confirm NIL Paint Purchase?':'Finish this Paint Purchase Order?'))return;
+  draft.pendingCommand={...fields,requestId:globalThis.crypto?.randomUUID?.()||uid('paint-request')};
+  draft.pendingSignature=signature;draft.pendingActor=actorId;
+ }
+ draft.saving=true;
+ try{
+  const result=await window.zukaitCloud.paintPoCommand(draft.pendingCommand);
+  const receipt=result.receipt,o=receipt.after;
+  if(receipt.requestId!==draft.pendingCommand.requestId||String(receipt.by)!==String(actorId)||String(o.jobCard).toUpperCase()!==String(j.no).toUpperCase())throw Error('paint_po_commit_unconfirmed');
+  if(actor().id!==actorId)return;
+  const p=root();
+  if(!p.orders.some(x=>x.id===o.id))p.orders.push(o);
+  if(!p.audit.some(x=>x.id===receipt.id))p.audit.push(receipt);
+  if(o.nilPaintPurchase)syncCost(o);
+  draft.pendingCommand=null;
+  if(pd!==draft||document.getElementById('ppJc')!==host)return;
+  alert(o.poNumber+(o.nilPaintPurchase?' saved as NIL · OMR 0.000.':' saved.'));
+  window.openPaintSearch();setTimeout(()=>{const q=document.getElementById('psQ');if(q){q.value=o.jobCard;window.paintRunSearch?.()}},0);
+ }catch(e){
+  if(pd===draft&&document.getElementById('ppJc')===host)alert('Paint PO not confirmed: '+(e?.message||'Network error')+'. Keep this form open and retry.');
+ }finally{draft.saving=false;}
+};
 function searchBox(id,fn,msg){return '<div class="cons-searchbar"><input id="'+id+'" placeholder="Job Card / PO number" oninput="'+fn+'"><button class="blue" onclick="'+fn+'">SEARCH</button></div><div id="'+id+'Out" class="notice">'+msg+'</div>'}
 function paintInvoiceOrders(){return (state.paintPurchasing?.orders||[]).filter(o=>o&&paintOrderStatus(o)==='INVOICE PENDING')}
 function paintOrderStatus(o){if(o.voided)return 'CANCELLED';if(o.nilPaintPurchase)return o.status||'NIL – No Purchase Required';if(o.receivedAt)return 'RECEIVED';const job=(state.jobs||[]).find(j=>String(j.no||'').trim().toUpperCase()===String(o.jobCard||'').trim().toUpperCase());return job&&(job.delivered===true||String(job.status||'').trim().toUpperCase()==='DELIVERED')?'INVOICE PENDING':'PENDING'}
