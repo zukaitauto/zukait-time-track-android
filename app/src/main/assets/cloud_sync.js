@@ -407,6 +407,32 @@
     return r;
   }
 
+  // QC must not flush unrelated local edits. The server still owns the
+  // revision-checked QC transaction, work completion and stage permissions.
+  async function checkIndependentQc(no,expectedQcRevision){
+    if(me?.role!=='Supervisor'||!sessionToken())throw Error('qc_permission_denied');
+    const epoch=sessionEpoch,actor=String(me.id);
+    const keys=['jobs','assign','sessions','users','workshopHolidays','reworks','reworkLogs','reopenLogs'];
+    const safeQueue=()=>{
+      if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY))return true;
+      const local=payloadState();
+      return !!lastSyncedState&&!permissionBlocked(local)&&keys.every(k=>same(local[k],lastSyncedState[k]));
+    };
+    if(!safeQueue())throw Error('TIME_SYNC_PENDING');
+    const latest=await readLatest();
+    if(stale(epoch)||String(me?.id)!==actor)throw Error('STALE_SESSION');
+    if(!safeQueue())throw Error('TIME_SYNC_PENDING');
+    const job=latest.data.jobs?.find(j=>String(j.no)===String(no));
+    if(!job||job.delivered||job.deleted||job.archived||job.cancelled||Number(job.qcWorkflow?.revision||0)!==expectedQcRevision)throw Error('QC records changed. Reopen and review this Job Card.');
+    // The server checks the current work fingerprint/approval state at commit.
+    return true;
+  }
+  async function refreshIndependentQc(){
+    const epoch=sessionEpoch;
+    if(!cloudDirty&&!cloudPushing&&!localStorage.getItem(PENDING_KEY))await pull(true);
+    if(!stale(epoch))await pullLiveStatus();
+  }
+
   // Recovery planning only: an old full-state save must never be relabelled.
   // Only exact, already-present leave records can be recognized without a
   // Job Card directory. A plan is not a receipt and must not clear a queue.
@@ -1500,7 +1526,7 @@
     return api(command);
   }
   window.zukaitCloud={
-    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,checkIndependentQc,refreshIndependentQc,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
