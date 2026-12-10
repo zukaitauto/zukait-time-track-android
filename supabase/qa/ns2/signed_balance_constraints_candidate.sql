@@ -3,7 +3,8 @@
 BEGIN;
 ALTER TABLE public.zukait_stock_balances
   DROP CONSTRAINT IF EXISTS zukait_stock_balances_physical_check,
-  DROP CONSTRAINT IF EXISTS zukait_stock_balances_reserved_check;
+  DROP CONSTRAINT IF EXISTS zukait_stock_balances_reserved_check,
+  DROP CONSTRAINT IF EXISTS zukait_stock_balances_check;
 ALTER TABLE public.zukait_stock_balances
   ADD CONSTRAINT zukait_stock_balances_reserved_nonnegative CHECK (reserved >= 0);
 DO $$
