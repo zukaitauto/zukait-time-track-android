@@ -1,0 +1,18 @@
+name: Paint confirmed orders verification
+on:
+  push:
+    branches: [hotfix/paint-confirmed-orders-20261210]
+permissions:
+  contents: read
+jobs:
+  paint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app/src/main/assets/paint_module.js
+      - run: node tests/paint-safety.mjs
