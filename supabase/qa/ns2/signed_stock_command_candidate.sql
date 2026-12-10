@@ -249,10 +249,13 @@ begin
       update public.zukait_stock_reservations
         set returned_qty=returned_qty+v_qty,return_credit=return_credit+v_cost
         where id=v_resid returning * into v_res;
+      -- Credit inventory only for units remaining above zero after the return.
+      -- Job return credit remains based on the original locked lot cost.
+      v_cdelta := round(v_cost * least(v_qty,greatest(0,v_item.physical+v_qty))/v_qty,8);
       update public.zukait_stock_balances
-        set physical=physical+v_qty,stock_value=stock_value+v_cost,updated_at=now()
+        set physical=physical+v_qty,stock_value=stock_value+v_cdelta,updated_at=now()
         where material_id=v_material and brand_id=v_brand returning * into v_item;
-      v_pdelta:=v_qty; v_cdelta:=v_cost;
+      v_pdelta:=v_qty;
     elsif v_op='ADJUST' then
       if v_note='' then raise exception 'REASON_REQUIRED' using errcode='22023'; end if;
       v_qty:=nullif(p_data->>'countedQuantity','')::numeric;
