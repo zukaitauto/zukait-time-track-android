@@ -1692,7 +1692,8 @@
     if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('paint_po_forbidden');
     const identity=window.zukaitJobIdentity;
     if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
-    const result=await api({action:'paint_po_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
+    // Let the identity protocol bind the request ID to its original epoch.
+    const result=await api({action:'paint_po_command',command});
     if(!result?.ok||!result.receipt?.after)throw Error(result?.code||'paint_po_commit_unconfirmed');
     return result;
   }
