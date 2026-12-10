@@ -1,8 +1,16 @@
 import {allocationToken,workedMinutes,employeeTimeToken,assignmentHasStarted} from './time_management_rules.js?v=2026102701';
-const displayWorkedMinutes=(s,a)=>window.zukaitJobCardMaster?.actualMinutes?.(a)??workedMinutes(s,a);
+const displayWorkedMinutes=(s,a)=>workedMinutes(s,a);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allowed=()=>typeof me!=='undefined'&&me&&['Supervisor','Manager'].includes(me.role);
-const data=()=>({...state,users:typeof users!=='undefined'?users:state.users||[]});
+let allocationView=null;
+const data=()=>allocationView?.actor===String(me?.id)&&allocationView?.role===me?.role?allocationView.data:{jobs:[],assign:[],sessions:[],users:[]};
+async function readAllocationView(){
+ const actor=String(me?.id||''),role=me?.role;
+ const result=await window.zukaitCloud.readLatest();
+ if(!allowed()||String(me?.id)!==actor||me?.role!==role)throw Error('STALE_SESSION');
+ if(!['jobs','assign','sessions','users'].every(k=>Array.isArray(result?.data?.[k])))throw Error('INVALID_SERVER_RECORDS');
+ return {actor,role,data:result.data};
+}
 const staff=id=>data().users.find(u=>String(u.id)===String(id));
 const vehicle=j=>[j.vehicle||j.make||'',j.model||'',j.year||''].filter(Boolean).join(' ');
 const fmtTime=m=>{const n=Math.max(0,Math.floor(Number(m)||0));return Math.floor(n/60)+'h '+String(n%60).padStart(2,'0')+'m'};
@@ -10,8 +18,8 @@ const get=id=>document.getElementById(id),active=a=>a&&!a.completed&&!a.cancelle
 let selectedJob='',request=null,busy=false,opening=0;
 const errors={time_work_already_started:'This work has already started and cannot be cancelled.',time_sessions_changed:'Work records changed on another phone. Reload and review the assignment.',time_permission_denied:'Your login cannot change allocated time.',time_allocation_changed:'The first allocation changed on another device. Review the updated values.',time_target_changed:'The second allocation changed on another device. Review the updated values.',split_exceeds_remaining:'Only the remaining unworked time can be split. Reduce the transfer and review again.',time_assignment_inactive:'This assignment is no longer active. Select another assignment.',time_job_inactive:'This job card is no longer active.',split_technician_invalid:'Select a different technician.',split_target_ambiguous:'This technician has a repeat or duplicate assignment. Use the assignment controls to resolve it first.',time_reason_required:'Enter the reason for this time change.',invalid_time_change:'Enter valid hours and minutes. The new allocation cannot be negative.',TIME_SYNC_PENDING:'Workshop changes are still syncing. Try again after sync finishes.',NETWORK:'Connection unavailable. Reconnect and retry the same confirmation.',TIMEOUT:'The response timed out. Retry the same confirmation to check its result safely.',time_conflict:'The workshop is busy syncing. Retry the same confirmation.'};
 function notice(text){const el=get('tmNotice');if(el)el.textContent=text}
-function source(){return (state.assign||[]).find(a=>String(a.id)===get('tmSource')?.value)}
-function target(){const a=source(),emp=get('tmTarget')?.value;return (state.assign||[]).find(x=>active(x)&&String(x.job)===String(a?.job)&&String(x.emp)===String(emp))||null}
+function source(){return (data().assign||[]).find(a=>String(a.id)===get('tmSource')?.value)}
+function target(){const a=source(),emp=get('tmTarget')?.value;return (data().assign||[]).find(x=>active(x)&&String(x.job)===String(a?.job)&&String(x.emp)===String(emp))||null}
 function clearReview(){request=null;const el=get('tmReview');if(el){el.hidden=true;el.innerHTML=''}notice('')}
 function setControlsDisabled(value){const fs=get('tmInputs');if(fs)fs.disabled=value;const confirm=get('tmConfirm');if(confirm)confirm.disabled=value}
 function values(){const h=Number(get('tmHours')?.value),m=Number(get('tmMinutes')?.value);return Number.isInteger(h)&&h>=0&&Number.isInteger(m)&&m>=0&&m<60?h*60+m:NaN}
@@ -36,28 +44,29 @@ window.zukaitTimeSourceChanged=function(){
 };
 window.zukaitTimeSearch=function(){
  if(busy||!allowed())return;clearReview();const q=String(get('tmSearch')?.value||'').trim().toLowerCase(),norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
- const matches=q?(state.jobs||[]).filter(j=>j&&j.no!=='ID001'&&!j.delivered&&!j.archived&&!j.deleted&&[j.no,j.reg,vehicle(j)].some(v=>String(v||'').toLowerCase().includes(q)||(norm(q)&&norm(v).includes(norm(q))))).sort((a,b)=>Number(String(b.no).toLowerCase()===q)-Number(String(a.no).toLowerCase()===q)):[];
+ const matches=q?(data().jobs||[]).filter(j=>j&&j.no!=='ID001'&&!j.delivered&&!j.archived&&!j.deleted&&[j.no,j.reg,vehicle(j)].some(v=>String(v||'').toLowerCase().includes(q)||(norm(q)&&norm(v).includes(norm(q))))).sort((a,b)=>Number(String(b.no).toLowerCase()===q)-Number(String(a.no).toLowerCase()===q)):[];
  get('tmSearchResults').innerHTML=matches.length?matches.slice(0,30).map(j=>'<button type="button" data-jc="'+esc(j.no)+'" onclick="zukaitTimeSelectJob(this.dataset.jc)"><b>JC '+esc(j.no)+'</b><span>'+esc(vehicle(j))+' · '+esc(j.reg||'—')+'</span></button>').join(''):'<p>'+(q?'No active job cards match.':'Enter a job card or registration.')+'</p>';
 };
 window.zukaitTimeSelectJob=function(no){
- if(busy||!allowed())return;const j=(state.jobs||[]).find(j=>String(j.no)===String(no));if(!j)return;selectedJob=String(no);clearReview();get('tmSearchResults').innerHTML='';
+ if(busy||!allowed())return;const j=(data().jobs||[]).find(j=>String(j.no)===String(no));if(!j)return;selectedJob=String(no);clearReview();get('tmSearchResults').innerHTML='';
  get('tmJob').innerHTML='<b>JC '+esc(j.no)+' · '+esc(vehicle(j))+'</b><span>Registration: '+esc(j.reg||'—')+'</span>';
- const rows=(state.assign||[]).filter(a=>active(a)&&String(a.job)===selectedJob),sel=get('tmSource');sel.innerHTML=rows.map(a=>'<option value="'+esc(a.id)+'">'+esc(staff(a.emp)?.name||a.emp)+' · '+esc(staff(a.emp)?.department||'Technician')+'</option>').join('');
+ const rows=(data().assign||[]).filter(a=>active(a)&&String(a.job)===selectedJob),sel=get('tmSource');sel.innerHTML=rows.map(a=>'<option value="'+esc(a.id)+'">'+esc(staff(a.emp)?.name||a.emp)+' · '+esc(staff(a.emp)?.department||'Technician')+'</option>').join('');
  get('tmEditor').hidden=!rows.length;if(!rows.length)notice('No unfinished normal assignments. Assign a technician first. ID001 and repeat work use their own controls.');else window.zukaitTimeSourceChanged();
 };
 window.zukaitTimeReview=async function(){
  if(busy||!allowed())return;const a=source();if(!active(a))return notice('Select an active technician assignment.');
- const op=get('tmMode').value,minutes=values(),reason=String(get('tmReason').value||'').trim(),recipient=get('tmTarget').value;
+ const op=get('tmMode').value,minutes=values(),reason=String(get('tmReason').value||'').trim(),recipient=get('tmTarget').value,reviewedTarget=target();
  if(op==='CANCEL_UNSTARTED'&&assignmentHasStarted(data(),a))return notice(errors.time_work_already_started);
  if(op!=='CANCEL_UNSTARTED'&&(!Number.isSafeInteger(minutes)||minutes<1||minutes>60000))return notice(errors.invalid_time_change);
  if(!reason||reason.length>500)return notice(errors.time_reason_required);
  if(op==='SPLIT'&&(!recipient||recipient===String(a.emp)))return notice(errors.split_technician_invalid);
  busy=true;setControlsDisabled(true);const host=get('tmPage');
  try{
-  await window.zukaitCloud.syncNow();const health=window.zukaitCloud.syncHealth;
-  if(!navigator.onLine||!health?.ready||health.dirty||health.pushing||health.pulling||health.pendingConflict||health.lastError)throw Error('TIME_SYNC_PENDING');
+  const latest=await readAllocationView();
   if(get('tmPage')!==host||!allowed())return;
-  const fresh=source();if(!active(fresh))throw Error('time_assignment_inactive');
+  allocationView=latest;
+  const fresh=source();if(!active(fresh)||String(fresh.id)!==String(a.id)||String(fresh.job)!==selectedJob)throw Error('time_assignment_inactive');
+  if(allocationToken(fresh)!==allocationToken(a)){preview();throw Error('time_allocation_changed');}
   if(op==='CANCEL_UNSTARTED'){
    if(assignmentHasStarted(data(),fresh))throw Error('time_work_already_started');
    request={requestId:'tm-'+crypto.randomUUID(),operation:op,assignmentId:String(fresh.id),reason,expectedSource:allocationToken(fresh),expectedSessions:employeeTimeToken(data(),fresh.emp)};
@@ -65,23 +74,26 @@ window.zukaitTimeReview=async function(){
   }
   const worked=displayWorkedMinutes(data(),fresh),old=Number(fresh.suggested)||0,next=op==='ADD'?old+minutes:old-minutes;
   if(next<0)throw Error('invalid_time_change');if(op==='SPLIT'&&minutes>Math.max(0,old-worked)+0.000001)throw Error('split_exceeds_remaining');
-  const targetRow=target();request={requestId:'tm-'+crypto.randomUUID(),operation:op,assignmentId:String(fresh.id),targetEmployeeId:op==='SPLIT'?recipient:'',minutes,reason,expectedSource:allocationToken(fresh),expectedTarget:allocationToken(targetRow)};
+  const targetRow=target();if(op==='SPLIT'&&allocationToken(targetRow)!==allocationToken(reviewedTarget)){preview();throw Error('time_target_changed');}request={requestId:'tm-'+crypto.randomUUID(),operation:op,assignmentId:String(fresh.id),targetEmployeeId:op==='SPLIT'?recipient:'',minutes,reason,expectedSource:allocationToken(fresh),expectedTarget:allocationToken(targetRow)};
   preview();get('tmReview').hidden=false;get('tmReview').innerHTML='<h3>Review '+(op==='SPLIT'?'Split Time':op==='REDUCE'?'Reduce Time':'Add Time')+'</h3><p>'+esc(staff(fresh.emp)?.name||fresh.emp)+': '+fmtTime(old)+' → <b>'+fmtTime(next)+'</b></p>'+(op==='SPLIT'?'<p>'+esc(staff(recipient)?.name||recipient)+': '+fmtTime(Number(targetRow?.suggested)||0)+' → <b>'+fmtTime((Number(targetRow?.suggested)||0)+minutes)+'</b></p>':'')+'<p><b>Reason:</b> '+esc(reason)+'</p><p>Recorded worked time stays unchanged.</p><div class="tm-actions"><button type="button" class="tm-back" onclick="zukaitTimeEdit()">← Edit</button><button id="tmConfirm" type="button" class="tm-save" onclick="zukaitTimeConfirm()">✓ Confirm Save</button></div>';
   notice('Review the allocations and confirm to save.');
- }catch(e){notice(errors[e.message]||'Could not load the latest workshop data. Please sync and try again.')}finally{busy=false;setControlsDisabled(false)}
+ }catch(e){notice(errors[e.message]||'Could not read current server allocations. Please try again.')}finally{busy=false;setControlsDisabled(false)}
 };
 window.zukaitTimeEdit=function(){if(!busy)clearReview()};
 window.zukaitTimeConfirm=async function(){
  if(busy||!request||!allowed())return;busy=true;setControlsDisabled(true);const host=get('tmPage');
- try{const result=await window.zukaitCloud.timeManagement(request);if(get('tmPage')!==host||!allowed())return;busy=false;clearReview();window.zukaitTimeSelectJob(selectedJob);notice(result.duplicate?'This time change was already saved. Latest data loaded.':'Time change saved and synchronized.');}
+ try{const result=await window.zukaitCloud.timeManagement(request);if(get('tmPage')!==host||!allowed())return;clearReview();notice(result.duplicate?'This time change was already saved.':'Time change saved on server.');
+  // Do not keep a confirmed request pending while a refresh is unavailable.
+  get('tmEditor').hidden=true;
+  const job=selectedJob,actor=String(me.id);Promise.resolve().then(async()=>{const latest=await readAllocationView();if(get('tmPage')!==host||String(me?.id)!==actor||busy||selectedJob!==job||request)return;allocationView=latest;window.zukaitTimeSelectJob(job);notice('Time change saved on server.');}).catch(()=>{});}
  catch(e){if(get('tmPage')!==host)return;notice(errors[e.code||e.message]||'Could not confirm this time change. Retry the same confirmation.');if(['time_id001_conflict','time_employee_invalid','time_work_already_started','time_sessions_changed','time_allocation_changed','time_target_changed','split_exceeds_remaining','time_assignment_inactive','time_job_inactive'].includes(e.code||e.message)){request=null;get('tmReview').hidden=true;preview();}}
  finally{busy=false;setControlsDisabled(false)}
 };
 window.zukaitOpenTimeManagement=async function(initialJob=''){
- if(!allowed()||busy)return;const health=window.zukaitCloud.syncHealth;if(health?.dirty||health?.pendingConflict||health?.lastError)return alert('Pending workshop changes are preserved. Resolve the pending save using Sync before editing time.');const token=++opening;
- try{if(!navigator.onLine)throw Error('NETWORK');await window.zukaitCloud.syncNow();const h=window.zukaitCloud.syncHealth;if(!h?.ready||h.dirty||h.pendingConflict||h.lastError)throw Error('TIME_SYNC_PENDING');}
- catch(e){return alert(errors[e.message]||'Sync the workshop before opening Time Management.')}
- if(token!==opening||!allowed())return;request=null;selectedJob='';
+ if(!allowed()||busy)return;const token=++opening;let latest;
+ try{if(!navigator.onLine)throw Error('NETWORK');latest=await readAllocationView();}
+ catch(e){return alert(errors[e.message]||'Could not read current server allocations. Retry when connected.')}
+ if(token!==opening||!allowed())return;allocationView=latest;request=null;selectedJob='';
  openModal('<section id="tmPage" class="tm-page"><div class="tm-header"><h2>⏱ Time Management</h2><button type="button" class="tm-close" onclick="closeModal()">✕ Close</button></div><button type="button" class="tm-back" onclick="closeModal()">← Back</button><p>Add, reduce or split allotted time, or cancel work that has not started.</p><button type="button" class="tm-back" onclick="zukaitOpenJobTimeInspection()">🔎 Job Card Time Inspection · JC / Registration</button><fieldset id="tmInputs"><label>Search JC / registration<div class="tm-search"><input id="tmSearch" type="search" oninput="zukaitTimeSearch()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();zukaitTimeSearch()}"><button type="button" class="tm-back" onclick="zukaitTimeSearch()">Search</button></div></label><div id="tmSearchResults" class="tm-results"></div><div id="tmJob" class="tm-job"></div><div id="tmEditor" hidden><label>Currently assigned technician<select id="tmSource" onchange="zukaitTimeSourceChanged()"></select></label><div id="tmMetrics" class="tm-metrics"></div><label>Action<select id="tmMode" onchange="zukaitTimeChanged()"><option value="ADD">＋ Add Time</option><option value="REDUCE">− Reduce Time</option><option value="SPLIT">⇄ Split / Transfer Time</option><option value="CANCEL_UNSTARTED">✕ Cancel Allotted Work (not started)</option></select></label><label id="tmTargetLabel" hidden>Assign time to technician<select id="tmTarget" onchange="zukaitTimeChanged()"></select></label><div class="tm-duration"><label>Hours<input id="tmHours" type="number" min="0" max="1000" step="1" inputmode="numeric" value="0" oninput="zukaitTimeChanged()"></label><label>Minutes<input id="tmMinutes" type="number" min="0" max="59" step="1" inputmode="numeric" value="30" oninput="zukaitTimeChanged()"></label></div><div id="tmPreview" class="tm-preview"></div><label><span id="tmReasonLabel">Reason (required)</span><textarea id="tmReason" maxlength="500" rows="3" oninput="zukaitTimeChanged()"></textarea></label><button type="button" class="tm-save" onclick="zukaitTimeReview()">Review & Confirm</button></div></fieldset><div id="tmNotice" class="tm-notice" role="status" aria-live="polite"></div><div id="tmReview" class="tm-review" hidden></div></section>');
  if(initialJob){get('tmSearch').value=String(initialJob);window.zukaitTimeSelectJob(String(initialJob))}else get('tmSearch').focus();
 };
