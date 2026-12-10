@@ -17,6 +17,12 @@
   const records=list(snapshot?.pendingMaterialNil);
   return records.some(x=>x&&same(x,no)&&x.kind===kind&&x.active===true&&typeof x.confirmedBy==='string'&&x.confirmedBy.trim()&&Number.isFinite(x.confirmedAt)&&x.confirmedAt>0);
  }
+ function canMarkNil(snapshot,no,kind){
+  if(!['consumables','paint'].includes(kind)||nilStatus(snapshot,no,kind))return false;
+  const c=snapshot?.consumables||{};
+  return kind==='paint'?!list(snapshot?.paintPurchasing?.orders).some(x=>active(x)&&same(x,no)):
+   ![...list(c.issues),...list(c.actuals)].some(x=>active(x)&&painting(x)&&same(x,no));
+ }
  function materialStatus(snapshot,no){
   const c=snapshot?.consumables||{};
   if(list(c.actuals).some(x=>active(x)&&painting(x)&&same(x,no)&&x.locked===true))return 'FINALISED';
@@ -48,7 +54,7 @@
   FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
   'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
  });
- return Object.freeze({materialStatus,paintStatus,nilStatus,project,colours});
+ return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,colours});
 });
 
 (function(){
@@ -135,7 +141,7 @@ function renderPendingMaterials(){
  const rows=p[pendingMaterialsView];
  out.innerHTML='<div class="cons-entry-actions"><button class="blue" onclick="openPendingMaterials(\'consumables\')">CONSUMABLES ('+p.counts.consumables+')</button><button class="blue" onclick="openPendingMaterials(\'paint\')">PAINT ('+p.counts.paint+')</button></div>'+ (rows.length?rows.map(j=>{
  const vehicle=j.vehicle||[j.make,j.model,j.year].filter(Boolean).join(' ')||'Vehicle',reg=j.reg||j.registration||j.registrationNo||'—';
- return '<div class="notice" style="margin:8px 0;border-left:4px solid #E9A32B"><b>JC '+esc(j.no)+'</b><div>'+esc(vehicle)+' · '+esc(reg)+'</div><div>Pending '+(pendingMaterialsView==='paint'?'Paint PO':'Consumables')+'</div><button type="button" class="blue" data-jc="'+esc(j.no)+'" onclick="pendingMaterialsAssign(this.dataset.jc)">ASSIGN</button><button type="button" data-jc="'+esc(j.no)+'" data-kind="'+pendingMaterialsView+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'MARK\')">MARK NIL</button></div>';
+ return '<div class="notice" style="margin:8px 0;border-left:4px solid #E9A32B"><b>JC '+esc(j.no)+'</b><div>'+esc(vehicle)+' · '+esc(reg)+'</div><div>Pending '+(pendingMaterialsView==='paint'?'Paint PO':'Consumables')+'</div><button type="button" class="blue" data-jc="'+esc(j.no)+'" onclick="pendingMaterialsAssign(this.dataset.jc)">ASSIGN</button>'+(window.ZukaitPendingMaterials.canMarkNil(window.zukaitCloud.confirmedState,j.no,pendingMaterialsView)?'<button type="button" data-jc="'+esc(j.no)+'" data-kind="'+pendingMaterialsView+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'MARK\')">MARK NIL</button>':'<small>Existing material record — complete or correct it before marking NIL.</small>')+'</div>';
  }).join(''):'<div class="notice">No pending entries.</div>');
  const snapshot=window.zukaitCloud?.confirmedState;
  const nilRows=(Array.isArray(snapshot?.pendingMaterialNil)?snapshot.pendingMaterialNil:[]).filter(x=>x?.active===true&&x.kind===pendingMaterialsView&&window.ZukaitPendingMaterials.nilStatus(snapshot,x.jobCard,x.kind));
