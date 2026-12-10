@@ -1,0 +1,108 @@
+name: Task 04 Paint PO authenticated QA probes
+on:
+  push:
+    branches: [optimisation/integration-task-04]
+    paths: ['.github/workflows/task04-paint-qa.yml']
+  workflow_dispatch:
+concurrency:
+  group: task04-paint-qa
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      QA_API_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Authenticated QA route probes (disposable accounts only)
+        shell: bash
+        env:
+          QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {randomUUID,randomBytes,pbkdf2Sync} from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const e=process.env;
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-task04-qa';
+          const missing=['QA_API_KEY','QA_DATABASE_URL'].filter(k=>!e[k]);
+          assert.equal(missing.length,0,'Missing QA-only test configuration: '+missing.join(', '));
+          async function call(token,body){
+            const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json',apikey:e.QA_API_KEY,'x-zukait-session':token},body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+            const json=await res.json();
+            return {status:res.status,json};
+          }
+          const db=new URL(e.QA_DATABASE_URL),ref='omqgkqknbdcnotabffek';
+          assert.ok(['postgres:','postgresql:'].includes(db.protocol)&&((db.hostname==='db.'+ref+'.supabase.co'&&db.username==='postgres')||(db.hostname.endsWith('.pooler.supabase.com')&&db.username==='postgres.'+ref))&&db.pathname==='/postgres'&&db.searchParams.get('sslmode')==='require','QA database target required');
+          const sql=s=>execFileSync('psql',[e.QA_DATABASE_URL,'-X','-q','-v','ON_ERROR_STOP=1'],{input:s,stdio:['pipe','ignore','ignore']});
+          const accounts={};
+          const roles=['Manager','Supervisor','Employee'];
+          const suffix=randomBytes(12).toString('hex').toUpperCase();
+          const ids=roles.map((role,i)=>'QA_NIL_'+suffix+'_'+i);
+          const quoted=ids.map(id=>"'"+id+"'").join(',');
+          const values=roles.map((role,i)=>{
+            const password=randomBytes(32).toString('hex'),salt=randomBytes(16);
+            const hash=pbkdf2Sync(password,salt,210000,32,'sha256').toString('base64');
+            accounts[role]={user_id:ids[i],password};
+            return "('"+ids[i]+"','Disposable NIL QA','"+role+"','Painting','"+hash+"','"+salt.toString('base64')+"',210000,true,false)";
+          });
+          function cleanupAccounts(){
+            sql("BEGIN; UPDATE public.staff_sessions SET revoked_at=now() WHERE user_id IN ("+quoted+") AND revoked_at IS NULL; UPDATE public.staff_credentials SET active=false WHERE user_id IN ("+quoted+"); COMMIT;");
+          }
+          const sessions=[];
+          async function auth(body){
+            const res=await fetch(url.replace('/workshop-api-task04-qa','/staff-auth'),{method:'POST',headers:{'content-type':'application/json',apikey:e.QA_API_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+            return res.json();
+          }
+          async function login(role){
+            const a=accounts[role];
+            assert.ok(a?.user_id&&a?.password,'Missing dedicated QA account for '+role);
+            const result=await auth({action:'login',user_id:a.user_id,password:a.password});
+            assert.equal(result.ok,true,'QA login failed for '+role+'; code='+String(result.code||'unknown').replace(/[^a-zA-Z0-9_-]/g,''));
+            assert.ok(typeof result.session_token==='string'&&result.session_token,'No session returned for '+role);
+            sessions.push(result.session_token);
+            assert.equal(result.user?.role,role,'Unexpected QA role');
+            return result.session_token;
+          }
+          try{
+          sql("INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,password_iterations,active,must_change) VALUES "+values.join(',')+";");
+          const manager=await login('Manager'), supervisor=await login('Supervisor'), employee=await login('Employee');
+          const command=()=>({operation:'CREATE',jobCard:'ID001',requestId:randomUUID()});
+          async function send(token,c){
+            const probe=await call(token,{action:'revision'});
+            assert.equal(probe.json.ok,true,'QA session revision check failed: '+probe.json.code);
+            const epoch=probe.json.job_identity?.epoch;
+            return call(token,{action:'paint_po_command',command:c,...(Number.isSafeInteger(epoch)?{jobIdentityEpoch:epoch}:{})});
+          }
+          const unauth=await call('',{action:'paint_po_command',command:command('paint','MARK')});
+          assert.equal(unauth.status,401,'Unauthenticated access must be rejected');
+          const denied=await send(employee,command('paint','MARK'));
+          assert.equal(denied.status,403,'Employee must be denied');
+          assert.equal(denied.json.code,'paint_po_forbidden','Feature must be enabled; employee role must be denied');
+          // Read-only acceptance probes: do not mutate shared QA job cards.
+          const invalid={operation:'CREATE',requestId:randomUUID(),jobCard:'ID001',orderType:'MAIN',vendor:'QA',lines:[{paintType:'2K Paint',quantity:1}]};
+          const bad=await send(manager,invalid);
+          assert.equal(bad.status,400);
+          assert.equal(bad.json.code,'paint_po_invalid');
+          const badSupervisor=await send(supervisor,invalid);
+          assert.equal(badSupervisor.status,400);
+          assert.equal(badSupervisor.json.code,'paint_po_invalid');
+          console.log('PASS authenticated Manager and Supervisor route validation, Employee and unauthenticated denial');
+          }finally{
+            const outcomes=await Promise.allSettled(sessions.map(async token=>{
+              const result=await auth({action:'logout',session_token:token});
+              assert.equal(result.ok,true,'QA logout failed');
+            }));
+            cleanupAccounts();
+            assert.ok(outcomes.every(r=>r.status==='fulfilled'),'One or more QA session cleanup requests failed');
+          }
+          NODE
+
+# Fresh acceptance run after QA repository configuration update.
+
+# Recheck acceptance after both QA secrets were added.
