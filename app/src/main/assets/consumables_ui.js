@@ -89,29 +89,31 @@ function deptCard(title,icon,enabled,fn){
 }
 
 let pendingMaterialsView='consumables';
-const pendingNilRequests=new Map();
+const pendingNilStorageKey=(owner,kind,no,operation)=>'zukait.pendingMaterialNil.v1:'+JSON.stringify([owner,kind,String(no).trim().toUpperCase(),operation]);
 let pendingNilBusy=false;
 async function refreshPendingMaterialsConfirmed(){
  try{await window.zukaitCloud.readLatest();pendingMaterialsRefresh()}catch(e){console.warn('Pending materials read unavailable',e)}
 }
 window.pendingMaterialsNil=async function(no,kind,operation){
  if(!['Manager','Supervisor'].includes(role())||pendingNilBusy||!['paint','consumables'].includes(kind)||!['MARK','REVERSE'].includes(operation))return;
- const k=JSON.stringify([kind,no,operation]);
- let command=pendingNilRequests.get(k);
+ const owner=consPurchaseStaffId();if(!owner)return alert('Staff identity unavailable. Reopen the app.');
+ const k=pendingNilStorageKey(owner,kind,no,operation);
+ let command;
+ try{command=JSON.parse(localStorage.getItem(k)||'null');if(command&&(command.kind!==kind||command.operation!==operation||String(command.jobCard)!==String(no)||typeof command.requestId!=='string'))throw Error('INVALID_PENDING_REQUEST');}catch(e){return alert('Cannot recover pending NIL request. Do not retry until storage is available.');}
  if(!command){
   if(!confirm((operation==='MARK'?'Mark NIL purchase':'Reverse NIL purchase')+' for JC '+no+'?'))return;
   if(!globalThis.crypto?.randomUUID)return alert('Secure request ID unavailable. Reopen the app.');
   command={jobCard:no,kind,operation,requestId:crypto.randomUUID()};
-  pendingNilRequests.set(k,command);
+  try{localStorage.setItem(k,JSON.stringify(command));}catch(e){return alert('Cannot safely store request. No NIL change sent.');}
  }
  pendingNilBusy=true;
  try{
   const result=await window.zukaitCloud.materialNilCommand(command);
   if(!result?.ok){
-   if(result?._status>=400&&result._status<500&&result._status!==429&&result.code!=='material_nil_retry_required')pendingNilRequests.delete(k);
+   if(result?._status>=400&&result._status<500&&result._status!==429&&result.code!=='material_nil_retry_required')localStorage.removeItem(k);
    throw Error(result?.code||'material_nil_unconfirmed');
   }
-  pendingNilRequests.delete(k);
+  localStorage.removeItem(k);
   await refreshPendingMaterialsConfirmed();
  }catch(e){alert('NIL request not confirmed: '+(e?.message||'Connection unavailable')+'. Refresh before retrying.')}
  finally{pendingNilBusy=false;renderPendingMaterials()}
