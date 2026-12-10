@@ -28,6 +28,13 @@
       if(confirmed<=revision)continue;
       if(!p.orders.some(o=>o.id===receipt.after.id))p.orders.push(clone(receipt.after));
       if(!p.audit.some(a=>a.id===receipt.id))p.audit.push(clone(receipt));
+      if(receipt.after.nilPaintPurchase){
+        const no=receipt.after.jobCard;
+        const job=(snapshot.jobs||[]).find(j=>String(j.no)===String(no));
+        if(job)job.paintCost=0;
+        const costing=snapshot.paintCosting||(snapshot.paintCosting={});
+        costing[no]={...(costing[no]||{}),grossPaintCost:0,netPaintCost:0,updatedAt:receipt.at};
+      }
     }
     return snapshot;
   }
