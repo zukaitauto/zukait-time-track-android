@@ -29,6 +29,8 @@ declare
   v_pdelta numeric := 0;
   v_rdelta numeric := 0;
   v_eligible_before numeric := 0;
+  v_eligible_actual numeric := 0;
+  v_eligible_cost numeric := 0;
   v_cdelta numeric := 0;
   v_note text := trim(coalesce(p_data->>'reason',''));
   v_result jsonb;
@@ -207,44 +209,52 @@ begin
       if v_qty is null or v_qty<0 or v_qty>v_res.reserved_qty
         then raise exception 'INVALID_ACTUAL_QUANTITY' using errcode='22023'; end if;
       v_left:=v_qty;
-      for v_lot in select id,quantity,unit_cost from public.zukait_stock_reservation_lots
-          where reservation_id=v_resid order by id asc for update
+      for v_lot in select id,quantity,unit_cost,assigned_at from public.zukait_stock_reservation_lots
+          where reservation_id=v_resid order by assigned_at asc nulls first,id asc for update
       loop
         v_part:=least(v_left,v_lot.quantity);
         update public.zukait_stock_reservation_lots
           set used_qty=v_part where id=v_lot.id;
         v_cost:=v_cost+v_part*v_lot.unit_cost;
+        if public.zukait_stock_cutoff_eligible(v_lot.assigned_at) then
+          v_eligible_actual:=v_eligible_actual+v_part;
+          v_eligible_cost:=v_eligible_cost+v_part*v_lot.unit_cost;
+        end if;
         v_left:=v_left-v_part;
         exit when v_left=0;
       end loop;
       if v_left>0 then raise exception 'LOT_BALANCE_MISMATCH' using errcode='23514'; end if;
       -- Preserve locked job cost; inventory cannot consume more value than it holds.
-      v_cdelta := -case when v_qty=0 then 0 when v_item.physical<=v_qty then v_item.stock_value else least(v_item.stock_value,v_cost) end;
-      v_rdelta:=-v_res.reserved_qty;
+      v_cdelta := -case when v_eligible_actual=0 then 0 when v_item.physical<=v_eligible_actual then v_item.stock_value else least(v_item.stock_value,v_eligible_cost) end;
+      v_rdelta:=-public.zukait_stock_eligible_reserved(v_resid);
       update public.zukait_stock_reservations
         set status='finalised',reserved_qty=0,actual_qty=v_qty,final_cost=v_cost,finalised_at=now()
         where id=v_resid returning * into v_res;
       update public.zukait_stock_balances set
-        physical=physical-v_qty, reserved=reserved+v_rdelta,
+        physical=physical-v_eligible_actual, reserved=reserved+v_rdelta,
         stock_value=stock_value+v_cdelta,
         updated_at=now() where material_id=v_material and brand_id=v_brand
         returning * into v_item;
-      v_pdelta:=-v_qty;
+      v_pdelta:=-v_eligible_actual;
       v_note:='Actual finalisation; unused reservation released';
     elsif v_op='RETURN' then
       v_qty:=nullif(p_data->>'quantity','')::numeric;
       if v_qty is null or v_qty<=0 or v_qty>v_res.actual_qty-v_res.returned_qty
         then raise exception 'RETURN_EXCEEDS_ACTUAL' using errcode='22023'; end if;
       v_left:=v_qty;
-      for v_lot in select id,used_qty,returned_qty,unit_cost
+      for v_lot in select id,used_qty,returned_qty,unit_cost,assigned_at
         from public.zukait_stock_reservation_lots
-        where reservation_id=v_resid order by id desc for update
+        where reservation_id=v_resid order by assigned_at desc nulls last,id desc for update
       loop
         v_part:=least(v_left,v_lot.used_qty-v_lot.returned_qty);
         if v_part>0 then
           update public.zukait_stock_reservation_lots set returned_qty=returned_qty+v_part
             where id=v_lot.id;
           v_cost:=v_cost+v_part*v_lot.unit_cost;
+        if public.zukait_stock_cutoff_eligible(v_lot.assigned_at) then
+          v_eligible_actual:=v_eligible_actual+v_part;
+          v_eligible_cost:=v_eligible_cost+v_part*v_lot.unit_cost;
+        end if;
           v_left:=v_left-v_part;
         end if;
         exit when v_left=0;
@@ -255,11 +265,11 @@ begin
         where id=v_resid returning * into v_res;
       -- Credit inventory only for units remaining above zero after the return.
       -- Job return credit remains based on the original locked lot cost.
-      v_cdelta := round(v_cost * least(v_qty,greatest(0,v_item.physical+v_qty))/v_qty,8);
+      v_cdelta := case when v_eligible_actual=0 then 0 else round(v_eligible_cost * least(v_eligible_actual,greatest(0,v_item.physical+v_eligible_actual))/v_eligible_actual,8) end;
       update public.zukait_stock_balances
-        set physical=physical+v_qty,stock_value=stock_value+v_cdelta,updated_at=now()
+        set physical=physical+v_eligible_actual,stock_value=stock_value+v_cdelta,updated_at=now()
         where material_id=v_material and brand_id=v_brand returning * into v_item;
-      v_pdelta:=v_qty;
+      v_pdelta:=v_eligible_actual;
     elsif v_op='ADJUST' then
       if v_note='' then raise exception 'REASON_REQUIRED' using errcode='22023'; end if;
       v_qty:=nullif(p_data->>'countedQuantity','')::numeric;
