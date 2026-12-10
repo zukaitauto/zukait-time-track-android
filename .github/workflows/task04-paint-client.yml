@@ -2,7 +2,7 @@ name: Task 04 Paint client regression
 on:
   push:
     branches: [optimisation/integration-task-04]
-    paths: ['tests/paint-safety.mjs','app/src/main/assets/paint_module.js','.github/workflows/task04-paint-client.yml']
+    paths: ['tests/paint-safety.mjs','app/src/main/assets/paint_module.js','app/src/main/assets/cloud_sync.js','.github/workflows/task04-paint-client.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,4 +15,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --check app/src/main/assets/cloud_sync.js
       - run: node tests/paint-safety.mjs
