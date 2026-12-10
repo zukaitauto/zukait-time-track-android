@@ -1480,10 +1480,13 @@ Deno.serve(async (req: Request) => {
           lines.push({no:lines.length+1,materialId:m.id,brandId:b.id,unit:m.unit,quantity:l.quantity});
         }
         const row={id:'issued-'+c.clientRequestId,type:'issued',department:'Painting',jobCard:job.no,vehicle:String(job.vehicle||job.make||''),colourCode:String(job.colorCode||job.colourCode||''),mainPainterId:String(c.mainPainterId||''),allottedSupervisorId:String(c.allottedSupervisorId||user.id),lines,clientRequestId:c.clientRequestId,requestFingerprint:fingerprint,locked:true,createdAt:Date.now(),createdBy:user.id,createdByName:String(user.name||user.id),createdByRole:user.role};
-        const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{p_expected_revision:Number(current.revision),p_changed_by:String(user.id),p_live:[],p_sections:{consumables:{...cons,issues:[...issues,row]}},p_removed:[]});
-        if(error)throw error;
-        if(committed?.ok)return reply({ok:true,receipt:row,server_revision:committed.revision});
-        if(committed?.code!=='conflict')return reply({ok:false,code:'ISSUE_COMMIT_UNCONFIRMED'},503);
+        const {data:committed,error}=await admin.rpc('zukait_stock_painting_issue_atomic',{p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_job_card:job.no,p_lines:lines,p_row:row,p_expected_revision:Number(current.revision)});
+        if(error){
+          if(error.code==='40001')continue;
+          throw error;
+        }
+        if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,server_revision:committed.revision,replayed:committed.replayed===true});
+        return reply({ok:false,code:'ISSUE_COMMIT_UNCONFIRMED'},503);
       }
       return reply({ok:false,code:'ISSUE_RETRY_REQUIRED'},409);
     }
