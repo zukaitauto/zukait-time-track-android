@@ -214,18 +214,18 @@ begin
         exit when v_left=0;
       end loop;
       if v_left>0 then raise exception 'LOT_BALANCE_MISMATCH' using errcode='23514'; end if;
-      if v_item.physical>v_qty and v_item.stock_value<v_cost
-        then raise exception 'STOCK_VALUATION_CONFLICT' using errcode='23514'; end if;
+      -- Preserve locked job cost; inventory cannot consume more value than it holds.
+      v_cdelta := -case when v_qty=0 then 0 when v_item.physical<=v_qty then v_item.stock_value else least(v_item.stock_value,v_cost) end;
       v_rdelta:=-v_res.reserved_qty;
       update public.zukait_stock_reservations
         set status='finalised',reserved_qty=0,actual_qty=v_qty,final_cost=v_cost,finalised_at=now()
         where id=v_resid returning * into v_res;
       update public.zukait_stock_balances set
         physical=physical-v_qty, reserved=reserved+v_rdelta,
-        stock_value=case when physical=v_qty then 0 else stock_value-v_cost end,
+        stock_value=stock_value+v_cdelta,
         updated_at=now() where material_id=v_material and brand_id=v_brand
         returning * into v_item;
-      v_pdelta:=-v_qty; v_cdelta:=-v_cost;
+      v_pdelta:=-v_qty;
       v_note:='Actual finalisation; unused reservation released';
     elsif v_op='RETURN' then
       v_qty:=nullif(p_data->>'quantity','')::numeric;
