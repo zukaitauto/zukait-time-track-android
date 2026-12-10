@@ -206,8 +206,16 @@ begin
         where material_id=v_material and brand_id=v_brand returning * into v_item;
     elsif v_op='FINALISE' then
       v_qty:=nullif(p_data->>'actualQuantity','')::numeric;
-      if v_qty is null or v_qty<0 or v_qty>v_res.reserved_qty
+      if v_qty is null or v_qty<0 or v_qty::text in ('NaN','Infinity','-Infinity')
         then raise exception 'INVALID_ACTUAL_QUANTITY' using errcode='22023'; end if;
+      -- Actual excess is a new eligible lot, not a historical assignment.
+      -- Capture the original eligible reservation before adding the excess.
+      v_eligible_before:=public.zukait_stock_eligible_reserved(v_resid);
+      if v_qty>v_res.reserved_qty then
+        v_price:=case when v_item.physical<=0 or v_item.stock_value<=0 then public.zukait_stock_assignment_price(v_material,v_brand,v_item.unit) else v_item.stock_value/v_item.physical end;
+        insert into public.zukait_stock_reservation_lots(reservation_id,quantity,unit_cost)
+          values(v_resid,v_qty-v_res.reserved_qty,v_price);
+      end if;
       v_left:=v_qty;
       for v_lot in select id,quantity,unit_cost,assigned_at from public.zukait_stock_reservation_lots
           where reservation_id=v_resid order by assigned_at asc nulls first,id asc for update
@@ -226,7 +234,7 @@ begin
       if v_left>0 then raise exception 'LOT_BALANCE_MISMATCH' using errcode='23514'; end if;
       -- Preserve locked job cost; inventory cannot consume more value than it holds.
       v_cdelta := -case when v_eligible_actual=0 then 0 when v_item.physical<=v_eligible_actual then v_item.stock_value else least(v_item.stock_value,v_eligible_cost) end;
-      v_rdelta:=-public.zukait_stock_eligible_reserved(v_resid);
+      v_rdelta:=-v_eligible_before;
       update public.zukait_stock_reservations
         set status='finalised',reserved_qty=0,actual_qty=v_qty,final_cost=v_cost,finalised_at=now()
         where id=v_resid returning * into v_res;
