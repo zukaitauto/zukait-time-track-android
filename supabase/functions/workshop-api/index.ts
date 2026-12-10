@@ -1467,6 +1467,13 @@ Deno.serve(async (req: Request) => {
         enabled:Deno.env.get('ZUKAIT_STOCK_ENABLED')==='true',
         writesEnabled:Deno.env.get('ZUKAIT_STOCK_WRITES_ENABLED')==='true',
         mechanicalWritesEnabled:false,
+        // Fail closed: only the existing isolated stock pilot project is eligible.
+        suggestionDraftsEnabled:Deno.env.get('ZUKAIT_STOCK_SUGGESTION_DRAFT_QA_ENABLED')==='true'&&
+          Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"")==="https://wilbkrwbeptpgubxkxau.supabase.co",
+        suggestionLifecycleEnabled:Deno.env.get('ZUKAIT_STOCK_SUGGESTION_LIFECYCLE_QA_ENABLED')==='true',
+        suggestionIssueEnabled:Deno.env.get('ZUKAIT_STOCK_SUGGESTION_ISSUE_QA_ENABLED')==='true',
+        suggestionActualEnabled:Deno.env.get('ZUKAIT_STOCK_SUGGESTION_ACTUAL_QA_ENABLED')==='true',
+        computeLiveStatus,
         masterLinkEnabled:Deno.env.get('ZUKAIT_STOCK_MASTER_LINK_ENABLED')==='true',
         invoiceEnabled:Deno.env.get('ZUKAIT_PURCHASE_INVOICE_ENABLED')==='true',
         countedReads:Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co",
