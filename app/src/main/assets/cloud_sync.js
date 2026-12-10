@@ -1688,13 +1688,21 @@
     else if(me.role!=='Manager')throw Error('MANAGER_ONLY');
     return api(command);
   }
+  async function paintPoCommand(command){
+    if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('paint_po_forbidden');
+    const identity=window.zukaitJobIdentity;
+    if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
+    const result=await api({action:'paint_po_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
+    if(!result?.ok||!result.receipt?.after)throw Error(result?.code||'paint_po_commit_unconfirmed');
+    return result;
+  }
   async function materialNilCommand(command){
     const identity=window.zukaitJobIdentity;
     if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
     return api({action:'material_nil_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
   }
   window.zukaitCloud={
-    materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,checkIndependentQc,refreshIndependentQc,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    paintPoCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,checkIndependentQc,refreshIndependentQc,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
