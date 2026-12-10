@@ -24,6 +24,7 @@ jobs:
         run: |
           node tests/pending-materials-status.mjs
           node tests/pending-materials-nil-policy.mjs
+          node tests/pending-materials-recovery.mjs
       - name: Existing paint and consumables regressions
         run: |
           node tests/paint-invoice-pending.mjs
