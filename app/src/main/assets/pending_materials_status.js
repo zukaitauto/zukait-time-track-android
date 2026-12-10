@@ -17,6 +17,12 @@
   const records=list(snapshot?.pendingMaterialNil);
   return records.some(x=>x&&same(x,no)&&x.kind===kind&&x.active===true&&typeof x.confirmedBy==='string'&&x.confirmedBy.trim()&&Number.isFinite(x.confirmedAt)&&x.confirmedAt>0);
  }
+ function canMarkNil(snapshot,no,kind){
+  if(!['consumables','paint'].includes(kind)||nilStatus(snapshot,no,kind))return false;
+  const c=snapshot?.consumables||{};
+  return kind==='paint'?!list(snapshot?.paintPurchasing?.orders).some(x=>active(x)&&same(x,no)):
+   ![...list(c.issues),...list(c.actuals)].some(x=>active(x)&&painting(x)&&same(x,no));
+ }
  function materialStatus(snapshot,no){
   const c=snapshot?.consumables||{};
   if(list(c.actuals).some(x=>active(x)&&painting(x)&&same(x,no)&&x.locked===true))return 'FINALISED';
@@ -48,5 +54,5 @@
   FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
   'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
  });
- return Object.freeze({materialStatus,paintStatus,nilStatus,project,colours});
+ return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,colours});
 });
