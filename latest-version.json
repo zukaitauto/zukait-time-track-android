@@ -1,9 +1,9 @@
 {
-  "versionCode": 403,
-  "versionName": "V440",
+  "versionCode": 404,
+  "versionName": "V441",
   "status": "current",
   "package": "com.zukait.timetrack",
-  "sourceCommit": "f3e22789f34e27cff133199030c0e30cfa079eb9",
-  "apkSha256": "1a8cd3a7b7921dd6b2d385931eb6936a4a636be13746b0b4453a199d37477f39",
-  "releaseTag": "release-V440-architecture-v2"
+  "sourceCommit": "6041c7fd243dcd789e5132e89f50840b1fd7f646",
+  "apkSha256": "9eaa1a6bfa596f03e03a2aebf9c11106de255b5e615fd5d0b89b560e5e22faf2",
+  "releaseTag": "release-V441-architecture-v2"
 }
