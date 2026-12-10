@@ -273,8 +273,9 @@ begin
     elsif v_op='ADJUST' then
       if v_note='' then raise exception 'REASON_REQUIRED' using errcode='22023'; end if;
       v_qty:=nullif(p_data->>'countedQuantity','')::numeric;
-      if v_qty is null or v_qty<v_item.reserved
-        then raise exception 'COUNT_BELOW_RESERVED' using errcode='22023'; end if;
+      -- Physical count cannot be negative; outstanding reservations may exceed it.
+      if v_qty is null or v_qty<0 or v_qty::text in ('NaN','Infinity','-Infinity')
+        then raise exception 'INVALID_COUNTED_QUANTITY' using errcode='22023'; end if;
       v_delta:=v_qty-v_item.physical;
       v_price:=case when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end;
       v_total:=v_delta*v_price;
