@@ -39,7 +39,7 @@ jobs:
           }
           const db=new URL(e.QA_DATABASE_URL),ref='omqgkqknbdcnotabffek';
           assert.ok(['postgres:','postgresql:'].includes(db.protocol)&&((db.hostname==='db.'+ref+'.supabase.co'&&db.username==='postgres')||(db.hostname.endsWith('.pooler.supabase.com')&&db.username==='postgres.'+ref))&&db.pathname==='/postgres'&&db.searchParams.get('sslmode')==='require','QA database target required');
-          const sql=s=>execFileSync('psql',[e.QA_DATABASE_URL,'-X','-q','-v','ON_ERROR_STOP=1'],{input:s,stdio:['pipe','ignore','ignore']});
+          const sql=s=>execFileSync('psql',[e.QA_DATABASE_URL,'-X','-q','-v','ON_ERROR_STOP=1'],{input:s,stdio:['pipe','ignore','inherit']});
           const accounts={};
           const roles=['Manager','Supervisor','Employee'];
           const suffix=randomBytes(12).toString('hex').toUpperCase();
