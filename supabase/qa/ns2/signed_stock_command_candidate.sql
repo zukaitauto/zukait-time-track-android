@@ -149,7 +149,7 @@ begin
     elsif v_op='RESERVE' then
       if v_jc='' or length(v_jc)>36 then raise exception 'JOB_CARD_REQUIRED' using errcode='22023'; end if;
       -- NS2: reservations may exceed available stock.
-      v_price:=case when v_item.physical=0 then 0 else v_item.stock_value/v_item.physical end;
+      v_price:=case when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end;
       insert into public.zukait_stock_reservations(material_id,brand_id,job_card,reserved_qty,created_by)
         values(v_material,v_brand,v_jc,v_qty,v_actor) returning * into v_res;
       v_resid:=v_res.id;
@@ -164,7 +164,7 @@ begin
       v_delta:=v_qty-v_res.reserved_qty;
       -- NS2: additional reservations may exceed available stock.
       if v_delta>0 then
-        v_price:=case when v_item.physical=0 then 0 else v_item.stock_value/v_item.physical end;
+        v_price:=case when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end;
         insert into public.zukait_stock_reservation_lots(reservation_id,quantity,unit_cost)
           values(v_resid,v_delta,v_price);
       elsif v_delta<0 then
@@ -259,7 +259,7 @@ begin
       if v_qty is null or v_qty<v_item.reserved
         then raise exception 'COUNT_BELOW_RESERVED' using errcode='22023'; end if;
       v_delta:=v_qty-v_item.physical;
-      v_price:=case when v_item.physical=0 then 0 else v_item.stock_value/v_item.physical end;
+      v_price:=case when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end;
       v_total:=v_delta*v_price;
       update public.zukait_stock_balances
         set physical=v_qty, stock_value=case when v_qty=0 then 0 else stock_value+v_total end,
@@ -284,7 +284,7 @@ begin
     'physical',v_item.physical,'reserved',v_item.reserved,
     'available',v_item.physical-v_item.reserved,'unit',v_item.unit,
     'stockValue',v_item.stock_value,'averageCost',
-       case when v_item.physical=0 then 0 else v_item.stock_value/v_item.physical end,
+       case when v_item.physical<=0 then 0 else v_item.stock_value/v_item.physical end,
     'minimum',v_item.minimum,'reservationId',v_resid,
     'costDelta',v_cdelta,'physicalDelta',v_pdelta,'reservedDelta',v_rdelta
   );
