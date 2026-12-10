@@ -27,6 +27,7 @@ jobs:
           node tests/pending-materials-recovery.mjs
       - name: Existing paint and consumables regressions
         run: |
+          node tests/paint-safety.mjs
           node tests/paint-invoice-pending.mjs
           node tests/consumables-correction-attribution.mjs
           node tests/consumables-stock-core.mjs
