@@ -32,6 +32,8 @@ const ctx={
  },
  open(){return null}
 };
+let serverOverride=null;
+ctx.zukaitCloud={async readLatest(){return {revision:1,data:structuredClone(serverOverride||state)}},async pull(){throw Error('Global pull must not be used')}};
 ctx.window=ctx;vm.createContext(ctx);
 vm.runInContext('let me=window.me; delete window.me;',ctx);
 vm.runInContext(fs.readFileSync('app/src/main/assets/paint_order_rules.js','utf8'),ctx);
@@ -40,7 +42,7 @@ ctx.paintPrintOrder=()=>{};
 
 Object.assign(el('ppJc'),{value:'JC1'});ctx.paintLoadPOJob();assert.equal(el('ppYear').value,'2020','Model Year must auto-fill from the selected Job Card');assert.equal(el('ppColor').value,'040','Colour Code should load from the selected Job Card');
 Object.assign(el('ppPo'),{value:'PO-Zi001'});Object.assign(el('ppVendor'),{value:'Paint Vendor'});Object.assign(el('ppType'),{value:'2K Paint'});Object.assign(el('ppQty'),{value:'0.600'});
-ctx.paintAddPOLine();ctx.paintFinishPO();
+ctx.paintAddPOLine();await ctx.paintFinishPO();
 assert.equal(state.paintPurchasing.orders.length,1);
 const o=state.paintPurchasing.orders[0];
 assert.equal(o.createdBy,'S1');
@@ -104,6 +106,16 @@ assert.match(src,/syncCost\(o\)/,'Manager Paint correction must recalculate Job 
 console.log('Paint safety tests passed: auto Model Year, bold colour authority, two-way litre price/actual cost, actor audit and finalized costing');
 
 vm.runInContext('me={id:"S1",name:"Supervisor One",role:"Supervisor"}',ctx);
-ctx.openPaintPO();el('ppJc').value='JC1';ctx.paintLoadPOJob();el('ppPo').value='PO-Zi002';el('ppVendor').value='Paint Vendor';el('ppType').value='Base Coat';el('ppQty').value='0.200';ctx.paintAddPOLine();const previous=state.paintPurchasing.orders.length;ctx.paintFinishPO();assert.equal(state.paintPurchasing.orders.length,previous);assert.ok(alerts.at(-1).includes('already exists'));
-ctx.openPaintAdditionalPO();el('ppJc').value='JC1';ctx.paintLoadPOJob();assert.equal(el('ppParentPO').value,state.paintPurchasing.orders[0].poNumber);el('ppPo').value='PO-Zi002';el('ppVendor').value='Paint Vendor';el('ppType').value='Base Coat';el('ppQty').value='0.200';el('ppRemarks').value='';ctx.paintAddPOLine();ctx.paintFinishPO();assert.equal(state.paintPurchasing.orders.length,previous);el('ppRemarks').value='Extra matching paint';ctx.paintFinishPO();assert.equal(state.paintPurchasing.orders.length,previous+1);assert.equal(state.paintPurchasing.orders.at(-1).parentOrderId,state.paintPurchasing.orders[0].id);assert.equal(state.paintPurchasing.orders.at(-1).additionalReason,'Extra matching paint');
+ctx.openPaintPO();await new Promise(resolve=>setImmediate(resolve));el('ppJc').value='JC1';ctx.paintLoadPOJob();el('ppPo').value='PO-Zi002';el('ppVendor').value='Paint Vendor';el('ppType').value='Base Coat';el('ppQty').value='0.200';ctx.paintAddPOLine();const previous=state.paintPurchasing.orders.length;await ctx.paintFinishPO();assert.equal(state.paintPurchasing.orders.length,previous);assert.ok(alerts.at(-1).includes('already exists'));
+ctx.openPaintAdditionalPO();await new Promise(resolve=>setImmediate(resolve));el('ppJc').value='JC1';ctx.paintLoadPOJob();assert.equal(el('ppParentPO').value,state.paintPurchasing.orders[0].poNumber);el('ppPo').value='PO-Zi002';el('ppVendor').value='Paint Vendor';el('ppType').value='Base Coat';el('ppQty').value='0.200';el('ppRemarks').value='';ctx.paintAddPOLine();await ctx.paintFinishPO();assert.equal(state.paintPurchasing.orders.length,previous);el('ppRemarks').value='Extra matching paint';await ctx.paintFinishPO();assert.equal(state.paintPurchasing.orders.length,previous+1);assert.equal(state.paintPurchasing.orders.at(-1).parentOrderId,state.paintPurchasing.orders[0].id);assert.equal(state.paintPurchasing.orders.at(-1).additionalReason,'Extra matching paint');
 console.log('Paint UI: second main blocked, additional order requires reason and preserves original PO reference');
+
+// Server-only main order must block a stale local draft.
+serverOverride=structuredClone(state);
+const localOrders=state.paintPurchasing.orders;
+state.paintPurchasing.orders=[];
+ctx.openPaintPO();await new Promise(resolve=>setImmediate(resolve));
+el('ppJc').value='JC1';ctx.paintLoadPOJob();el('ppVendor').value='Paint Vendor';el('ppType').value='Base Coat';el('ppQty').value='0.200';ctx.paintAddPOLine();
+await ctx.paintFinishPO();assert.equal(state.paintPurchasing.orders.length,0);assert.match(alerts.at(-1),/already exists/);
+state.paintPurchasing.orders=localOrders;
+console.log('Server-only duplicate blocked without global pull');
