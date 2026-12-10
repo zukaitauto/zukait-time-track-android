@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      QA_API_KEY: ${{ secrets.QA_MATERIAL_NIL_API_KEY }}
+      QA_API_KEY: ${{ secrets.QA_MATERIAL_NIL_API_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9tcWdrcWtuYmRjbm90YWJmZmVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE1Njg5NzMsImV4cCI6MjEwNzE0NDk3M30.I-FvaG57ANyh0UCpbuipQMr5M6RizAnqkmShlXgCJHQ' }}
       QA_TEST_ACCOUNTS: ${{ secrets.QA_MATERIAL_NIL_TEST_ACCOUNTS }}
       QA_FIXTURE_JC: ${{ vars.QA_MATERIAL_NIL_FIXTURE_JC }}
     steps:
