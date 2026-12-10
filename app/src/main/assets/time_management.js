@@ -119,7 +119,7 @@ function keepManagerTimeJournal(command){const prior=managerTimeJournal();if(pri
 window.zukaitManagerTimeRetry=function(){
  if(!manager()||managerBusy)return;
  try{const command=managerTimeJournal();if(!command)return;managerRequest=command;managerAssignment=command.assignmentId;
- openModal(managerHead('Confirm pending time change')+'<p>A previous save is unconfirmed. Retry the same command to reconcile its server receipt.</p><p>'+esc(managerLabels[command.operation]||command.operation)+' · '+esc(command.assignmentId)</p><p>Reason: '+esc(command.reason)+'</p><div id="mtNotice" role="status"></div><div id="mtReview"><button id="mtConfirm" type="button" onclick="zukaitManagerTimeConfirm()">Retry same confirmation</button></div></section>');
+ openModal(managerHead('Confirm pending time change')+'<p>A previous save is unconfirmed. Retry the same command to reconcile its server receipt.</p><p>'+esc(managerLabels[command.operation]||command.operation)+' · '+esc(command.assignmentId)+'</p><p>Reason: '+esc(command.reason)+'</p><div id="mtNotice" role="status"></div><div id="mtReview"><button id="mtConfirm" type="button" onclick="zukaitManagerTimeConfirm()">Retry same confirmation</button></div></section>');
  }catch{alert('The pending time change could not be read. Preserve device data and ask the Manager to reconcile it.');}
 };
 const managerData=()=>managerView&&managerViewer===String(me?.id||'')?managerView:{users:[],jobs:[],assign:[],sessions:[]};
