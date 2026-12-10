@@ -142,10 +142,12 @@ begin
       if p_data->>'priceMethod'='total' then v_total:=v_price;
       elsif p_data->>'priceMethod'='unit' then v_total:=v_price*v_qty;
       else raise exception 'PRICE_METHOD_REQUIRED' using errcode='22023'; end if;
+      -- NS2: purchases first cover the quantity deficit; only remaining units enter inventory valuation.
+      v_cdelta := round(v_total * least(v_qty,greatest(0,v_item.physical+v_qty))/v_qty,8);
       update public.zukait_stock_balances
-        set physical=physical+v_qty, stock_value=stock_value+v_total, updated_at=now()
+        set physical=physical+v_qty, stock_value=stock_value+v_cdelta, updated_at=now()
         where material_id=v_material and brand_id=v_brand returning * into v_item;
-      v_pdelta:=v_qty; v_cdelta:=v_total;
+      v_pdelta:=v_qty;
     elsif v_op='RESERVE' then
       if v_jc='' or length(v_jc)>36 then raise exception 'JOB_CARD_REQUIRED' using errcode='22023'; end if;
       -- NS2: reservations may exceed available stock.
