@@ -19,6 +19,18 @@
   const requestControllers=new Set();
   const stale=epoch=>epoch!==sessionEpoch;
   let paintConfirmedRevision=0;
+  const paintConfirmedReceipts=new Map();
+  function preserveConfirmedPaint(snapshot,revision){
+    if(!snapshot||revision>=paintConfirmedRevision)return snapshot;
+    const p=snapshot.paintPurchasing||(snapshot.paintPurchasing={});
+    p.orders=Array.isArray(p.orders)?p.orders:[];p.audit=Array.isArray(p.audit)?p.audit:[];
+    for(const {receipt,revision:confirmed} of paintConfirmedReceipts.values()){
+      if(confirmed<=revision)continue;
+      if(!p.orders.some(o=>o.id===receipt.after.id))p.orders.push(clone(receipt.after));
+      if(!p.audit.some(a=>a.id===receipt.id))p.audit.push(clone(receipt));
+    }
+    return snapshot;
+  }
   let cloudRevision=Number(localStorage.getItem(REV_KEY)||0)||0;
   let cloudDirty=localStorage.getItem(DIRTY_KEY)==='1';
   let cloudApplying=false;
@@ -988,7 +1000,7 @@
             ? mergeEmployeeConflict(authoritativeSnapshot,pendingSnapshot,me.id)
             : threeWayMerge(localSnapshot,authoritativeSnapshot,pendingSnapshot);
           cloudApplying=true;
-          try{state=reconcileConsumablesDuplicates(mergedPending);ensureShape();persistLocal()}finally{cloudApplying=false}
+          try{state=reconcileConsumablesDuplicates(mergedPending);preserveConfirmedPaint(state,cloudRevision);ensureShape();persistLocal()}finally{cloudApplying=false}
           cloudDirty=true;
           localStorage.setItem(DIRTY_KEY,'1');
           try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:payloadState()}))}catch(_){}
@@ -1002,7 +1014,7 @@
           if(r.data&&typeof r.data==='object'){
             const beforeAckRender=clone(state||{});
             cloudApplying=true;
-            try{normalizeRemote(r.data,r.job_identity);reconcileConsumablesDuplicates(state);persistLocal()}finally{cloudApplying=false}
+            try{normalizeRemote(r.data,r.job_identity);preserveConfirmedPaint(state,cloudRevision);reconcileConsumablesDuplicates(state);persistLocal()}finally{cloudApplying=false}
             if(me?.role==='Employee')finalizeEmployeeOfflineMarkers(state,me.id);
             lastSyncedState=clone(state||{});
             scheduleDashboardRender(beforeAckRender,state);
@@ -1616,7 +1628,7 @@
 
   function resetForSession(){
     stop();cloudDirty=false;cloudPushing=false;managerEditInFlight=false;cloudApplying=false;pullInFlight=false;liveInFlight=false;revisionProbeInFlight=false;
-    cloudRevision=0;dirtyGeneration=0;initialDone=false;lastSyncedState=null;deniedSnapshot=null;
+    cloudRevision=0;paintConfirmedRevision=0;paintConfirmedReceipts.clear();dirtyGeneration=0;initialDone=false;lastSyncedState=null;deniedSnapshot=null;
     lastSuccessfulSyncAt=0;lastRevisionProbeAt=0;lastProbedRevision=-1;lastSyncError='';consecutiveSyncErrors=0;
     liveStatusRows=[];liveStatusRevision=0;liveStatusLastFetchedAt=0;liveStatusServerTime=0;
     readLatestInFlight=null;monthlyReadInFlight=null;confirmedReadState=null;confirmedReadRevision=-1;confirmedReadIdentityEpoch=null;syncRecovery.clear();
@@ -1694,12 +1706,15 @@
     if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('paint_po_forbidden');
     const identity=window.zukaitJobIdentity;
     if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
+    const epoch=sessionEpoch;
     // Let the identity protocol bind the request ID to its original epoch.
     const result=await api({action:'paint_po_command',command});
     if(!result?.ok||!result.receipt?.after)throw Error(result?.code||'paint_po_commit_unconfirmed');
     const revision=Number(result.server_revision);
     if(!Number.isSafeInteger(revision)||revision<0)throw Error('paint_po_commit_unconfirmed');
+    if(stale(epoch))throw Error('STALE_SESSION');
     paintConfirmedRevision=Math.max(paintConfirmedRevision,revision);
+    paintConfirmedReceipts.set(result.receipt.id,{receipt:clone(result.receipt),revision});
     return result;
   }
   async function materialNilCommand(command){
