@@ -120,7 +120,7 @@ begin
    select * into v_item from public.zukait_stock_balances
      where material_id=v_line.material_id and brand_id=v_line.brand_id for update;
    v_qty:=v_line.qty;
-   v_price:=case when v_item.physical<=0 then 0 else pg_catalog.round(v_item.stock_value/v_item.physical,8) end;
+   v_price:=case when v_item.physical<=0 or v_item.stock_value<=0 then public.zukait_stock_assignment_price(v_item.material_id,v_item.brand_id,v_item.unit) else pg_catalog.round(v_item.stock_value/v_item.physical,8) end;
    v_cost:=pg_catalog.round(v_price*v_qty,8);
    v_inventory_cost:=case when v_item.physical<=v_qty then v_item.stock_value else least(v_item.stock_value,v_cost) end;
    update public.zukait_stock_balances set
