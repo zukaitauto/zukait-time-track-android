@@ -1,0 +1,20 @@
+name: Verify live Paint hotfix
+on:
+  push:
+    branches: [hotfix/paint-confirmed-orders-20261210]
+    paths: ['.github/workflows/verify-live-paint-hotfix.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/paint-web-hotfix.py prepare
+      - run: python3 scripts/paint-web-hotfix.py verify
