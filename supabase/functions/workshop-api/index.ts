@@ -1453,12 +1453,13 @@ Deno.serve(async (req: Request) => {
     if(action==='consumables_issue_command'){
       if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
       const c=body.command;
-      if(!c||c.operation!=='ISSUE'||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,100}$/.test(c.clientRequestId)||!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ISSUE'},400);
+      if(!c||!['ISSUE','ADDITIONAL'].includes(c.operation)||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,100}$/.test(c.clientRequestId)||!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ISSUE'},400);
+      const kind=c.operation==='ADDITIONAL'?'additional':'issued';
       const no=String(c.jobCard||'').trim().toUpperCase();
       if(!no||no==='ID001')return reply({ok:false,code:'JOB_CARD_REQUIRED'},400);
       const requested=c.lines.map((l:any)=>({materialId:String(l?.materialId||''),brandId:String(l?.brandId||''),quantity:Number(l?.quantity)}));
       if(requested.some((l:any)=>!Number.isFinite(l.quantity)||l.quantity<=0))return reply({ok:false,code:'INVALID_QUANTITY'},400);
-      const fingerprint=await sha256Hex(JSON.stringify({no,requested}));
+      const fingerprint=await sha256Hex(JSON.stringify({no,requested,...(kind==='additional'?{kind}:{})}));
       for(let attempt=0;attempt<3;attempt++){
         const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
         if(readError)throw readError;
@@ -1470,7 +1471,7 @@ Deno.serve(async (req: Request) => {
         }
         const job=(state.jobs||[]).find((j:any)=>String(j.no).toUpperCase()===no);
         if(!job||job.deleted||job.archived||job.cancelled||job.delivered||['CANCELLED','ARCHIVED','DELETED','DELIVERED'].includes(String(job.status||'').toUpperCase()))return reply({ok:false,code:'JOB_CARD_INELIGIBLE'},409);
-        if(issues.some((x:any)=>!x.voided&&x.type==='issued'&&x.department==='Painting'&&x.jobCard===no))return reply({ok:false,code:'ISSUED_ALREADY_FINISHED'},409);
+        if(kind==='issued'&&issues.some((x:any)=>!x.voided&&x.type==='issued'&&x.department==='Painting'&&x.jobCard===no))return reply({ok:false,code:'ISSUED_ALREADY_FINISHED'},409);
         if(actuals.some((x:any)=>!x.voided&&x.locked&&x.department==='Painting'&&x.jobCard===no))return reply({ok:false,code:'ACTUAL_ALREADY_FINISHED'},409);
         const lines=[];
         for(const l of requested){
@@ -1479,7 +1480,7 @@ Deno.serve(async (req: Request) => {
           if(m.department&&!['Unassigned','Painting','Both'].includes(m.department))return reply({ok:false,code:'MATERIAL_DEPARTMENT_FORBIDDEN'},400);
           lines.push({no:lines.length+1,materialId:m.id,brandId:b.id,unit:m.unit,quantity:l.quantity});
         }
-        const row={id:'issued-'+c.clientRequestId,type:'issued',department:'Painting',jobCard:job.no,vehicle:String(job.vehicle||job.make||''),colourCode:String(job.colorCode||job.colourCode||''),mainPainterId:String(c.mainPainterId||''),allottedSupervisorId:String(c.allottedSupervisorId||user.id),lines,clientRequestId:c.clientRequestId,requestFingerprint:fingerprint,locked:true,createdAt:Date.now(),createdBy:user.id,createdByName:String(user.name||user.id),createdByRole:user.role};
+        const row={id:kind+'-'+c.clientRequestId,type:kind,department:'Painting',jobCard:job.no,vehicle:String(job.vehicle||job.make||''),colourCode:String(job.colorCode||job.colourCode||''),mainPainterId:String(c.mainPainterId||''),allottedSupervisorId:String(c.allottedSupervisorId||user.id),lines,clientRequestId:c.clientRequestId,requestFingerprint:fingerprint,locked:true,createdAt:Date.now(),createdBy:user.id,createdByName:String(user.name||user.id),createdByRole:user.role};
         const {data:committed,error}=await admin.rpc('zukait_stock_painting_issue_atomic',{p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_job_card:job.no,p_lines:lines,p_row:row,p_expected_revision:Number(current.revision)});
         if(error){
           if(error.code==='40001')continue;
