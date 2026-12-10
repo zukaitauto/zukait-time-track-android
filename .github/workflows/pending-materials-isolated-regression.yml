@@ -1,7 +1,7 @@
 name: Pending materials isolated regression
 on:
   push:
-    branches: [feature/pending-consumables]
+    branches: [feature/pending-consumables, architecture-v2]
   workflow_dispatch:
 permissions:
   contents: read
