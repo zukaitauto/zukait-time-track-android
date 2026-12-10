@@ -79,6 +79,18 @@ if (latest.versionCode < current.versionCode) {
  assert.equal(latest.sourceCommit,current.sourceCommit);
  assert.match(latest.apkSha256,/^[a-f0-9]{64}$/);
  assert.equal(latest.releaseTag,'release-'+current.versionName+'-architecture-v2');
+} else if(current.releaseScope==='standard' && current.releasePreparation?.manifest==='release-manifest.json') {
+ const manifest=JSON.parse(fs.readFileSync('release-manifest.json','utf8'));
+ require('../scripts/reusable-release-manifest.cjs').validateManifest(manifest);
+ assert.equal(manifest.approval.approvedForStaff,true);
+ assert.equal(manifest.approval.ownerPublicationRequested,true);
+ assert.equal(manifest.approval.releaseHeldByOwner,false);
+ for(const key of ['versionName','versionCode','sourceCommit']) assert.equal(latest[key],manifest.candidate[key]);
+ assert.equal(latest.versionName,current.versionName);
+ assert.equal(latest.versionCode,current.versionCode);
+ assert.equal(latest.status,'current');
+ assert.match(latest.apkSha256,/^[a-f0-9]{64}$/);
+ assert.equal(latest.releaseTag,'release-'+latest.versionName+'-architecture-v2');
 } else if(current.releaseScope==='standard') {
  assert.equal(validate(current,latest,branch).sha,current.sourceCommit);
  require('../scripts/verify-v305-acceptance.cjs').validate(current,JSON.parse(fs.readFileSync('docs/INSURANCE_V305_ACCEPTANCE_GATE.json','utf8')));
