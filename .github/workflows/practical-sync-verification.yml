@@ -27,3 +27,4 @@ jobs:
           node tests/jobcard-reopen-authority.mjs
           node tests/jobcard-additional-repeat-cycles.mjs
           node tests/cancel-unstarted-allotted-work.mjs
+          node tests/independent-qc-sync.mjs
