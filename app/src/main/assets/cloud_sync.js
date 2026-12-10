@@ -371,7 +371,7 @@
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
-    const independent=['ADD','REDUCE','SPLIT','CANCEL_UNSTARTED'].includes(command.operation);
+    const independent=['ADD','REDUCE','SPLIT','CANCEL_UNSTARTED'].includes(command.operation)||(me.role==='Manager'&&['CORRECT_SESSION','ADD_SESSION','CANCEL_SESSION','SET_ALLOCATION','REOPEN','REASSIGN'].includes(command.operation));
     const epoch=sessionEpoch,actor=String(me.id);
     if(independent){
       // A cold/offline queue with no proven baseline, or a queue editing the
