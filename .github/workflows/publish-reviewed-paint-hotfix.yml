@@ -1,0 +1,58 @@
+name: Publish reviewed Paint-only web hotfix
+on:
+  push:
+    branches: [hotfix/paint-confirmed-orders-20261210]
+    paths: ['.github/workflows/publish-reviewed-paint-hotfix.yml']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce verified staging
+        run: |
+          test "$(git rev-parse HEAD:scripts/paint-web-hotfix.py)" = "$(git rev-parse 9e18f94411052484d5440d604628d48da438600c:scripts/paint-web-hotfix.py)"
+          python3 scripts/paint-web-hotfix.py prepare
+          node tests/paint-safety.mjs
+      - name: Require current live non-Paint assets to match staged assets
+        run: |
+          python3 - <<'PY'
+          import sys,json,pathlib,concurrent.futures
+          sys.path.insert(0,'scripts')
+          import importlib
+          p=importlib.import_module('paint-web-hotfix')
+          record=json.loads(pathlib.Path('_site/release-integrity.json').read_text())
+          live=json.loads(p.fetch('release-integrity.json'))
+          assert set(live['files'])==set(record['files']), 'Live asset inventory differs'
+          def check(item):
+              name,digest=item
+              if name!='paint_module.js':
+                  assert p.sha(p.fetch(name))==digest, 'Live asset differs: '+name
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              list(pool.map(check,record['files'].items()))
+          print('All non-Paint live assets match')
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: stage
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
