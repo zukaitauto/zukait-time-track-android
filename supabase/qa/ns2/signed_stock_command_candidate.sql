@@ -28,6 +28,7 @@ declare
   v_part numeric := 0;
   v_pdelta numeric := 0;
   v_rdelta numeric := 0;
+  v_eligible_before numeric := 0;
   v_cdelta numeric := 0;
   v_note text := trim(coalesce(p_data->>'reason',''));
   v_result jsonb;
@@ -163,6 +164,7 @@ begin
     elsif v_op='CHANGE' then
       v_qty:=nullif(p_data->>'quantity','')::numeric;
       if v_qty is null or v_qty<0 then raise exception 'INVALID_QUANTITY' using errcode='22023'; end if;
+      v_eligible_before:=public.zukait_stock_eligible_reserved(v_resid);
       v_delta:=v_qty-v_res.reserved_qty;
       -- NS2: additional reservations may exceed available stock.
       if v_delta>0 then
@@ -190,11 +192,11 @@ begin
       update public.zukait_stock_reservations set reserved_qty=v_qty,
         status=case when v_qty=0 then 'cancelled' else 'reserved' end
         where id=v_resid returning * into v_res;
-      update public.zukait_stock_balances set reserved=reserved+v_delta,updated_at=now()
+      v_rdelta:=public.zukait_stock_eligible_reserved(v_resid)-v_eligible_before;
+      update public.zukait_stock_balances set reserved=reserved+v_rdelta,updated_at=now()
         where material_id=v_material and brand_id=v_brand returning * into v_item;
-      v_rdelta:=v_delta;
     elsif v_op='CANCEL' then
-      v_rdelta:=-v_res.reserved_qty;
+      v_rdelta:=-public.zukait_stock_eligible_reserved(v_resid);
       delete from public.zukait_stock_reservation_lots where reservation_id=v_resid;
       update public.zukait_stock_reservations set status='cancelled',reserved_qty=0
         where id=v_resid returning * into v_res;
