@@ -1,6 +1,7 @@
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
+import { preserveMaterialNilAuthority, planMaterialNil } from "./extensions/material_nil_policy.js";
 import { employeeTimeSections } from "./extensions/employee_time_sections.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
@@ -1400,6 +1401,36 @@ Deno.serve(async (req: Request) => {
     }
     if(body.newJobNumber !== undefined && action !== "manager_job_full_edit") return reply({ok:false,code:"job_edit_invalid_fields"},400);
 
+    // Default-off until the database writer inventory and QA concurrency tests pass.
+    if(action==='material_nil_command'){
+      if(Deno.env.get('ZUKAIT_MATERIAL_NIL_ENABLED')!=='true')return reply({ok:false,code:'material_nil_disabled'},403);
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'material_nil_forbidden'},403);
+      for(let attempt=0;attempt<3;attempt++){
+        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+        if(readError)throw readError;
+        let plan;
+        try{plan=planMaterialNil(current.data,body.command,{id:String(user.id),role:String(user.role)},Date.now());}
+        catch(error){
+          const code=error instanceof Error?error.message:'material_nil_invalid';
+          if(!/^material_nil_[a-z_]+$/.test(code))throw error;
+          return reply({ok:false,code},code==='material_nil_forbidden'?403:code==='material_nil_job_not_found'?404:code==='material_nil_invalid'?400:409);
+        }
+        if(plan.replay)return reply({ok:true,receipt:plan.receipt,server_revision:current.revision,replayed:true});
+        // NIL changes no employee, assignment or timer fields. The existing
+        // section RPC preserves the revision and history; an empty live array
+        // deliberately skips all live-status inserts, updates and deletes.
+        const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{
+          p_expected_revision:Number(current.revision),p_changed_by:String(user.id),
+          p_live:[],
+          p_sections:plan.sections,p_removed:[]
+        });
+        if(error)throw error;
+        if(committed?.ok)return reply({ok:true,receipt:plan.receipt,server_revision:committed.revision});
+        if(committed?.code!=='conflict')return reply({ok:false,code:'material_nil_commit_unconfirmed'},503);
+      }
+      return reply({ok:false,code:'material_nil_retry_required'},409);
+    }
+
     // Separate, default-off audited costing route. Never route this through
     // the stock ledger write API or accept browser-supplied workshop state.
     if(action==='consumables_invoice_price_reconcile') {
@@ -2601,6 +2632,12 @@ Deno.serve(async (req: Request) => {
 
         candidate = preservePaintPurchasingHistory(preserveConsumablesHistory(preserveOperationalHistory(reconcileAutoOvertime(preserveClosedSessions(candidate, current.data), current.data), current.data, user), current.data), current.data);
         // Sublets are append-only through the authenticated command; old full-state clients cannot erase or forge them.
+        try { candidate = preserveMaterialNilAuthority(candidate,current.data); }
+        catch (error) {
+          if (error instanceof Error && error.message === "material_nil_assignment_conflict")
+            return reply({ok:false,code:"material_nil_assignment_conflict",message:"Reverse the confirmed NIL status before assigning materials.",revision:current.revision,data:current.data},409);
+          throw error;
+        }
         candidate.sublets = cloneValue(current.data?.sublets || []);
         candidate.subletAudit = cloneValue(current.data?.subletAudit || []);
         const consumablesCorrectionIssue=validateConsumablesManagerCorrections(candidate,current.data,user);

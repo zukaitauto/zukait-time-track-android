@@ -1,0 +1,64 @@
+name: Pending materials isolated regression
+on:
+  push:
+    branches: [feature/pending-consumables]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          node --check app/src/main/assets/consumables_ui.js
+          node --check app/src/main/assets/cloud_sync.js
+          node --check app/src/main/assets/pending_materials_status.js
+          node --experimental-default-type=module --check supabase/functions/workshop-api/extensions/material_nil_policy.js
+      - name: Pending material regressions
+        run: |
+          node tests/pending-materials-status.mjs
+          node tests/pending-materials-nil-policy.mjs
+          node tests/pending-materials-recovery.mjs
+      - name: Existing paint and consumables regressions
+        run: |
+          node tests/paint-safety.mjs
+          node tests/paint-invoice-pending.mjs
+          node tests/consumables-correction-attribution.mjs
+          node tests/consumables-stock-core.mjs
+          node tests/cloud-permission-retry-barrier.mjs
+  dashboard-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit firefox
+      - name: Existing application and reception integration
+        run: npm run test:reception
+      - name: Browser and dashboard responsiveness
+        if: success() || failure()
+        run: npm run test:reception:browser
+      - name: Manager and insurance regression
+        if: success() || failure()
+        run: npm run test:management
+      - name: Mechanical regression
+        if: success() || failure()
+        run: npm run test:mechanical:inspection
+      - name: Stock and costing regression
+        if: success() || failure()
+        run: npm run test:consumables:stock
+      - name: Synchronization regression
+        if: success() || failure()
+        run: npm run test:traffic

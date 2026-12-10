@@ -1,3 +1,62 @@
+// Read-only material status projection. Pass a confirmed server state, never an optimistic draft.
+(function(root,factory){
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ if(root)root.ZukaitPendingMaterials=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const key=v=>String(v??'').trim().toUpperCase();
+ const list=v=>Array.isArray(v)?v:[];
+ const active=x=>x&&!x.voided;
+ const same=(x,no)=>key(x.jobCard)===key(no);
+ const painting=x=>!x.department||x.department==='Painting';
+ // Explicit NIL receipts are independent of financial records. Only consume
+ // server-confirmed receipts, never optimistic client commands.
+ function nilStatus(snapshot,no,kind){
+  if(!['consumables','paint'].includes(kind))return false;
+  const records=list(snapshot?.pendingMaterialNil);
+  return records.some(x=>x&&same(x,no)&&x.kind===kind&&x.active===true&&typeof x.confirmedBy==='string'&&x.confirmedBy.trim()&&Number.isFinite(x.confirmedAt)&&x.confirmedAt>0);
+ }
+ function canMarkNil(snapshot,no,kind){
+  if(!['consumables','paint'].includes(kind)||nilStatus(snapshot,no,kind))return false;
+  const c=snapshot?.consumables||{};
+  return kind==='paint'?!list(snapshot?.paintPurchasing?.orders).some(x=>active(x)&&same(x,no)):
+   ![...list(c.issues),...list(c.actuals)].some(x=>active(x)&&painting(x)&&same(x,no));
+ }
+ function materialStatus(snapshot,no){
+  const c=snapshot?.consumables||{};
+  if(list(c.actuals).some(x=>active(x)&&painting(x)&&same(x,no)&&x.locked===true))return 'FINALISED';
+  if(list(c.issues).some(x=>active(x)&&painting(x)&&same(x,no)&&x.type==='issued'&&x.locked===true))return 'SUGGESTED';
+  if(nilStatus(snapshot,no,'consumables'))return 'NIL PURCHASE';
+  return 'PENDING';
+ }
+ function paintStatus(snapshot,no){
+  const orders=list(snapshot?.paintPurchasing?.orders).filter(x=>active(x)&&same(x,no));
+  if(orders.some(x=>!x.nilPaintPurchase&&list(x.lines).length))return 'ASSIGNED';
+  if(orders.some(x=>x.nilPaintPurchase===true)||nilStatus(snapshot,no,'paint'))return 'NIL PURCHASE';
+  return 'PENDING';
+ }
+ function project(snapshot,eligibleJobs){
+  if(!snapshot||!Array.isArray(eligibleJobs))throw new Error('CONFIRMED_STATE_AND_ELIGIBLE_JOBS_REQUIRED');
+  const unique=new Map();
+  for(const j of eligibleJobs){
+   const no=key(j?.no);
+   if(!no||no==='ID001'||j.deleted||j.archived||j.delivered||j.cancelled||['CANCELLED','DELIVERED','ARCHIVED','DELETED'].includes(key(j.status)))continue;
+   if(!unique.has(no))unique.set(no,j);
+  }
+  const rows=[...unique.values()].sort((a,b)=>key(b.no).localeCompare(key(a.no),'en',{numeric:true}));
+  const consumables=rows.filter(j=>materialStatus(snapshot,j.no)==='PENDING');
+  const paint=rows.filter(j=>paintStatus(snapshot,j.no)==='PENDING');
+  return {consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
+ }
+ const colours=Object.freeze({
+  SUGGESTED:Object.freeze({background:'#FFF3DA',border:'#E9A32B',text:'#986000'}),
+  FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
+  'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
+ });
+ return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,colours});
+});
+
 (function(){
 'use strict';
 const C=()=>window.ZukaitConsumables;
@@ -28,9 +87,89 @@ function deptCard(title,icon,enabled,fn){
  const key=({'Painting Consumables':'painting','PAINT':'paint','Denting Consumables':'denting','Mechanical Consumables':'mechanical','Stock':'stock'})[title];
  return '<button class="cons-dept '+(enabled?'':'disabled')+'" '+(enabled?'onclick="'+fn+'"':'disabled')+'>'+consMenuIcon(key)+'<b>'+title+'</b>'+(!enabled?'<small>Coming soon</small>':'')+(enabled?consMenuArrow:'')+'</button>';
 }
+
+let pendingMaterialsView='consumables';
+const pendingNilStorageKey=(owner,kind,no,operation)=>'zukait.pendingMaterialNil.v1:'+JSON.stringify([owner,kind,String(no).trim().toUpperCase(),operation]);
+let pendingNilBusy=false;
+async function refreshPendingMaterialsConfirmed(){
+ try{await window.zukaitCloud.readLatest();pendingMaterialsRefresh()}catch(e){console.warn('Pending materials read unavailable',e)}
+}
+window.pendingMaterialsNil=async function(no,kind,operation){
+ if(!['Manager','Supervisor'].includes(role())||pendingNilBusy||!['paint','consumables'].includes(kind)||!['MARK','REVERSE'].includes(operation))return;
+ const owner=consPurchaseStaffId();if(!owner)return alert('Staff identity unavailable. Reopen the app.');
+ const k=pendingNilStorageKey(owner,kind,no,operation);
+ let command;
+ try{command=JSON.parse(localStorage.getItem(k)||'null');if(command&&(command.kind!==kind||command.operation!==operation||String(command.jobCard)!==String(no)||typeof command.requestId!=='string'))throw Error('INVALID_PENDING_REQUEST');}catch(e){return alert('Cannot recover pending NIL request. Do not retry until storage is available.');}
+ if(!command){
+  if(!confirm((operation==='MARK'?'Mark NIL purchase':'Reverse NIL purchase')+' for JC '+no+'?'))return;
+  if(!globalThis.crypto?.randomUUID)return alert('Secure request ID unavailable. Reopen the app.');
+  command={jobCard:no,kind,operation,requestId:crypto.randomUUID()};
+  try{localStorage.setItem(k,JSON.stringify(command));}catch(e){return alert('Cannot safely store request. No NIL change sent.');}
+ }
+ pendingNilBusy=true;
+ try{
+  const result=await window.zukaitCloud.materialNilCommand(command);
+  if(!result?.ok){
+   if(result?._status>=400&&result._status<500&&result._status!==429&&result.code!=='material_nil_retry_required')localStorage.removeItem(k);
+   throw Error(result?.code||'material_nil_unconfirmed');
+  }
+  const latest=await window.zukaitCloud.readLatest();
+  const receipt=latest?.data?.pendingMaterialNilAudit?.find(x=>x.requestId===command.requestId&&x.by===owner&&x.kind===kind&&x.operation===operation&&String(x.jobCard).trim().toUpperCase()===String(no).trim().toUpperCase());
+  if(!receipt)throw Error('material_nil_refresh_unconfirmed');
+  localStorage.removeItem(k);
+  pendingMaterialsRefresh();
+ }catch(e){alert('NIL request not confirmed: '+(e?.message||'Connection unavailable')+'. Refresh before retrying.')}
+ finally{pendingNilBusy=false;renderPendingMaterials()}
+};
+
+function pendingMaterialsProjection(){
+ const snapshot=window.zukaitCloud?.confirmedState;
+ if(!snapshot||!Array.isArray(snapshot.jobs)||!window.ZukaitPendingMaterials)return null;
+ return window.ZukaitPendingMaterials.project(snapshot,snapshot.jobs);
+}
+function pendingMaterialsCard(){
+ const p=pendingMaterialsProjection(),n=p?p.counts.consumables+p.counts.paint:null;
+ const color=n===null?'#64748b':n?'#b45309':'#18733c';
+ return '<button id="pendingMaterialsCard" type="button" class="cons-dept" style="background:'+color+';color:white" onclick="openPendingMaterials()"><b>Pending Consumables</b><small>Consumables: '+(p?p.counts.consumables:'—')+' · Paint: '+(p?p.counts.paint:'—')+'</small></button>';
+}
+window.openPendingMaterials=function(view){
+ if(!['Manager','Supervisor'].includes(role()))return;
+ pendingMaterialsView=view==='paint'?'paint':'consumables';
+ modal('Pending Consumables','<div id="pendingMaterialsRows"></div>','openConsumablesModule()');
+ renderPendingMaterials();
+ void refreshPendingMaterialsConfirmed();
+};
+function renderPendingMaterials(){
+ const out=document.getElementById('pendingMaterialsRows');if(!out)return;
+ const p=pendingMaterialsProjection();
+ if(!p){out.innerHTML='<div class="notice">Confirmed server records unavailable. Counts cannot be verified.</div>';return}
+ const rows=p[pendingMaterialsView];
+ out.innerHTML='<div class="cons-entry-actions"><button class="blue" onclick="openPendingMaterials(\'consumables\')">CONSUMABLES ('+p.counts.consumables+')</button><button class="blue" onclick="openPendingMaterials(\'paint\')">PAINT ('+p.counts.paint+')</button></div>'+ (rows.length?rows.map(j=>{
+ const vehicle=j.vehicle||[j.make,j.model,j.year].filter(Boolean).join(' ')||'Vehicle',reg=j.reg||j.registration||j.registrationNo||'—';
+ return '<div class="notice" style="margin:8px 0;border-left:4px solid #E9A32B"><b>JC '+esc(j.no)+'</b><div>'+esc(vehicle)+' · '+esc(reg)+'</div><div>Pending '+(pendingMaterialsView==='paint'?'Paint PO':'Consumables')+'</div><button type="button" class="blue" data-jc="'+esc(j.no)+'" onclick="pendingMaterialsAssign(this.dataset.jc)">ASSIGN</button>'+(window.ZukaitPendingMaterials.canMarkNil(window.zukaitCloud.confirmedState,j.no,pendingMaterialsView)?'<button type="button" data-jc="'+esc(j.no)+'" data-kind="'+pendingMaterialsView+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'MARK\')">MARK NIL</button>':'<small>Existing material record — complete or correct it before marking NIL.</small>')+'</div>';
+ }).join(''):'<div class="notice">No pending entries.</div>');
+ const snapshot=window.zukaitCloud?.confirmedState;
+ const nilRows=(Array.isArray(snapshot?.pendingMaterialNil)?snapshot.pendingMaterialNil:[]).filter(x=>x?.active===true&&x.kind===pendingMaterialsView&&window.ZukaitPendingMaterials.nilStatus(snapshot,x.jobCard,x.kind));
+ if(nilRows.length)out.innerHTML+='<h3>Confirmed NIL purchases</h3>'+nilRows.map(x=>'<div class="notice" style="background:#E8F1FF;color:#1957AD;border-left:4px solid #3979D5"><b>JC '+esc(x.jobCard)+' · NIL PURCHASE</b><div>'+esc(x.confirmedBy)+' · '+esc(new Date(x.confirmedAt).toLocaleString())+'</div><button type="button" data-jc="'+esc(x.jobCard)+'" data-kind="'+esc(x.kind)+'" onclick="pendingMaterialsNil(this.dataset.jc,this.dataset.kind,\'REVERSE\')">REVERSE NIL</button></div>').join('');
+
+}
+window.pendingMaterialsAssign=function(no){
+ if(!['Manager','Supervisor'].includes(role()))return;
+ const p=pendingMaterialsProjection();if(!p||!p[pendingMaterialsView].some(j=>String(j.no)===String(no)))return alert('Refresh confirmed records and select a pending Job Card.');
+ if(pendingMaterialsView==='paint'){window.openPaintPO();const e=document.getElementById('ppJc');if(e){e.value=no;window.paintLoadPOJob()}}
+ else{window.openConsumablesEntry('issued');window.consSelectJC(no)}
+};
+function pendingMaterialsRefresh(){
+ if(!['Manager','Supervisor'].includes(role()))return;
+ const card=document.getElementById('pendingMaterialsCard');if(card)card.outerHTML=pendingMaterialsCard();
+ renderPendingMaterials();
+ if(document.getElementById('consSavedRows'))window.consRenderSavedList();
+}
+if(window.addEventListener)window.addEventListener('zukait-live-status',pendingMaterialsRefresh);
+
 window.openConsumablesModule=function(){
  const r=role();if(r!=='Supervisor'&&r!=='Manager')return;
- modal('Consumables',consDepartmentMenuStyle+'<div class="cons-depts cons-department-menu">'+deptCard('Painting Consumables','🎨',true,'openPaintingConsumables()')+deptCard('PAINT','🖌️',true,"typeof openPaintModule==='function'?openPaintModule():(typeof openPaintPurchaseOrder==='function'?openPaintPurchaseOrder():openPaintingConsumables())")+deptCard('Denting Consumables','🛠️',false,"openConsumablesPlaceholder('Denting')")+deptCard('Mechanical Consumables','⚙️',true,'openMechanicalConsumables()')+deptCard('Stock','📦',true,'openStockManagement()')+'</div>');
+ modal('Consumables',consDepartmentMenuStyle+'<div class="cons-depts cons-department-menu">'+deptCard('Painting Consumables','🎨',true,'openPaintingConsumables()')+deptCard('PAINT','🖌️',true,"typeof openPaintModule==='function'?openPaintModule():(typeof openPaintPurchaseOrder==='function'?openPaintPurchaseOrder():openPaintingConsumables())")+deptCard('Denting Consumables','🛠️',false,"openConsumablesPlaceholder('Denting')")+deptCard('Mechanical Consumables','⚙️',true,'openMechanicalConsumables()')+deptCard('Stock','📦',true,'openStockManagement()')+pendingMaterialsCard()+'</div>');
 };
 
 /* Staged Purchase Entry: local draft only. Do not enable stock or price writes
@@ -827,7 +966,15 @@ window.consRenderSavedList=function(){
  const c=C().ensureState(state),type=consSavedListType,q=(document.getElementById('consSavedQuery')?.value||'').trim().toLowerCase();
  const rows=(type==='actual'?c.actuals:c.issues).filter(x=>x&&!x.voided&&x.jobCard&&(!x.department||x.department===C().DEPT)&&(type==='actual'||x.type===C().TYPES.ISSUED)).slice().sort((a,b)=>consSavedTime(b)-consSavedTime(a)||String(b.id||'').localeCompare(String(a.id||'')));
  const items=rows.map(row=>{const d=consMaterialListData(row.jobCard,row),at=consSavedTime(row),date=at?new Date(at).toLocaleString():'Date unavailable',vehicle=d.vehicle||'Vehicle',reg=d.job.reg||d.job.registration||'';return {row,date,vehicle,reg}}).filter(x=>!q||[x.row.jobCard,x.vehicle,x.reg,x.date].join(' ').toLowerCase().includes(q));
- out.innerHTML=items.length?items.map((x,i)=>consCompactListRow(i+1,'JC '+esc(x.row.jobCard),esc([x.vehicle,x.reg,x.date].filter(Boolean).join(' · ')),type==='actual'?'OMR '+Number(x.row.totalCost||0).toFixed(3):'',"consOpenSavedMaterial(decodeURIComponent('"+esc(encodeURIComponent(x.row.jobCard).replace(/'/g,'%27'))+"'))")).join(''):'<div class="notice">No '+(q?'matching':'saved')+' material lists.</div>';
+ const confirmed=window.zukaitCloud?.confirmedState;
+ const palette=window.ZukaitPendingMaterials.colours;
+ const legend=type==='issued'?'<div aria-label="Material status legend" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">'+Object.entries(palette).map(([label,c])=>'<span style="padding:4px 8px;border-radius:6px;background:'+c.background+';border:1px solid '+c.border+';color:'+c.text+'">'+label+'</span>').join('')+'</div>':'';
+ out.innerHTML=legend+(items.length?items.map((x,i)=>{
+  const label=type==='issued'?(confirmed?window.ZukaitPendingMaterials.materialStatus(confirmed,x.row.jobCard):'UNCONFIRMED'):'';
+  const style=palette[label];
+  const row=consCompactListRow(i+1,'JC '+esc(x.row.jobCard),esc([x.vehicle,x.reg,x.date].filter(Boolean).join(' · ')),type==='actual'?'OMR '+Number(x.row.totalCost||0).toFixed(3):esc(label==="PENDING"?"UNCONFIRMED":label),"consOpenSavedMaterial(decodeURIComponent('"+esc(encodeURIComponent(x.row.jobCard).replace(/'/g,'%27'))+"'))");
+  return style?row.replace('<button type="button"','<button style="background:'+style.background+';border:1px solid '+style.border+';color:'+style.text+'" type="button"').replace('<span class="zukait-compact-list-tail">','<span style="color:'+style.text+'" class="zukait-compact-list-tail">'):row;
+ }).join(''):'<div class="notice">No '+(q?'matching':'saved')+' material lists.</div>');
 };
 window.consOpenSavedMaterial=function(no){
  if(!['Supervisor','Manager'].includes(role()))return;
