@@ -20,3 +20,10 @@ jobs:
           node --check app/src/main/assets/qc_delivery.js
           node tests/supervisor-independent-allocation.mjs
           node tests/time-management.mjs
+      - name: QC and adjacent workflow regression
+        run: |
+          npm ci --ignore-scripts --include=dev
+          node tests/qc-delivery-authority.mjs
+          node tests/jobcard-reopen-authority.mjs
+          node tests/jobcard-additional-repeat-cycles.mjs
+          node tests/cancel-unstarted-allotted-work.mjs
