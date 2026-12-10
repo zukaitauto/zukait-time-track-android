@@ -1,0 +1,18 @@
+name: Task 04 Paint client regression
+on:
+  push:
+    branches: [optimisation/integration-task-04]
+    paths: ['tests/paint-safety.mjs','app/src/main/assets/paint_module.js','.github/workflows/task04-paint-client.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/paint-safety.mjs
