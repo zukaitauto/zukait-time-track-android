@@ -1,0 +1,31 @@
+name: NS2 consolidated regression
+on:
+  push:
+    branches: [optimisation/integration-task-05]
+    paths:
+      - '.github/workflows/ns2-consolidated-regression.yml'
+      - 'app/src/main/assets/**'
+      - 'tests/**'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Consolidated client regression
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          for test in supervisor-independent-allocation time-management qc-delivery-authority jobcard-reopen-authority jobcard-additional-repeat-cycles cancel-unstarted-allotted-work independent-qc-sync paint-safety consumables-ui connection-outage-safety ns2-painting-issue-ui ns2-painting-actual-ui; do
+            if node "tests/$test.mjs"; then echo "PASS $test"; else echo "FAIL $test"; failed=1; fi
+          done
+          exit "$failed"
