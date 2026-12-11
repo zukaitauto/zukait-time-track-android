@@ -39,7 +39,9 @@ jobs:
           set -euo pipefail
           for f in tests/fixtures/reception-postgres17-baseline.sql supabase/migrations/20261123130611_consumables_stock_compact_installation.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_APPLY.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql supabase/staged/ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql supabase/staged/ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql; do
             echo "Installing $f"
-            psql -X -v ON_ERROR_STOP=1 -f "$f"
+            if psql -X -v ON_ERROR_STOP=1 -f "$f"; then exit 1; fi
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
+          psql -X -v ON_ERROR_STOP=1 -f "$f"
           done
       - name: Install seven ordered migrations
         shell: bash
@@ -90,14 +92,20 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f "$f"
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 0
           sed 's/^ROLLBACK;$/COMMIT;/' "$f" > /tmp/ns2-test-commit.sql
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=false where id"
           psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_stock_balances set physical=7 where material_id='mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b'"
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
           if psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql; then exit 1; fi
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 0
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=false where id"
           psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_stock_balances set physical=6.4 where material_id='mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b'"
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
           psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql
           psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 4
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'seed:%'")" = 4
           test "$(psql -XAtc "select count(*) from public.zukait_stock_balances where physical<>0 or stock_value<>0")" = 0
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where (request_id='dec-purchase' and action='PURCHASE' and physical_delta=3 and cost_delta=19.5) or (request_id='dec-adjust' and action='ADJUST' and physical_delta=-3 and cost_delta=-19.5)")" = 2
+          test "$(psql -XAtc "select frozen from public.zukait_ns2_write_control where id")" = t
+          test "$(psql -XAtc "select count(*) from pg_trigger where tgname='ns2_freeze_guard' and tgenabled='O' and tgrelid in ('public.zukait_stock_balances'::regclass,'public.zukait_stock_movements'::regclass)")" = 2
           echo 'PASS rollback, stale balance rejection, correction, replay, historical and December preservation'
