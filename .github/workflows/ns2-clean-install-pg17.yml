@@ -99,5 +99,5 @@ jobs:
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 4
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'seed:%'")" = 4
           test "$(psql -XAtc "select count(*) from public.zukait_stock_balances where physical<>0 or stock_value<>0")" = 0
-          test "$(psql -XAtc \"select count(*) from public.zukait_stock_movements where (request_id='dec-purchase' and action='PURCHASE' and physical_delta=3 and cost_delta=19.5) or (request_id='dec-adjust' and action='ADJUST' and physical_delta=-3 and cost_delta=-19.5)\")" = 2
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where (request_id='dec-purchase' and action='PURCHASE' and physical_delta=3 and cost_delta=19.5) or (request_id='dec-adjust' and action='ADJUST' and physical_delta=-3 and cost_delta=-19.5)")" = 2
           echo 'PASS rollback, stale balance rejection, correction, replay, historical and December preservation'
