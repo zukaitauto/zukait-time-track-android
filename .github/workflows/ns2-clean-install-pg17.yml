@@ -39,9 +39,7 @@ jobs:
           set -euo pipefail
           for f in tests/fixtures/reception-postgres17-baseline.sql supabase/migrations/20261123130611_consumables_stock_compact_installation.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_APPLY.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql supabase/staged/ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql supabase/staged/ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql; do
             echo "Installing $f"
-            if psql -X -v ON_ERROR_STOP=1 -f "$f"; then exit 1; fi
-          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
-          psql -X -v ON_ERROR_STOP=1 -f "$f"
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
           done
       - name: Install seven ordered migrations
         shell: bash
@@ -89,6 +87,8 @@ jobs:
           ('mat-bb11a6ab-c44f-45c0-b909-de94ea534f94','brand-9603cb15-39d4-4eef-8145-999ae11ef2ea','ADJUST',-3,-19.5,'synthetic','dec-adjust','2026-12-07 13:27:35+00');
           SQL
           f=supabase/qa/ns2/december_baseline_correction_review.sql
+          if psql -X -v ON_ERROR_STOP=1 -f "$f"; then exit 1; fi
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
           psql -X -v ON_ERROR_STOP=1 -f "$f"
           test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 0
           sed 's/^ROLLBACK;$/COMMIT;/' "$f" > /tmp/ns2-test-commit.sql
