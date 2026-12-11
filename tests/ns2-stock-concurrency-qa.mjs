@@ -10,7 +10,8 @@ assert.ok(['postgres:','postgresql:'].includes(target.protocol) &&
  target.username==='postgres.'+ref && (target.port===''||target.port==='5432') &&
  target.pathname==='/postgres','Expected the isolated QA session pooler');
 // Require TLS even when the supplied URI omits its connection option.
-target.searchParams.set('sslmode','verify-full');
+target.searchParams.set('sslmode','require');
+target.searchParams.set('uselibpqcompat','true');
 const suffix=randomUUID().replaceAll('-','');
 const actor='ns2c-'+suffix, token=randomUUID(), job='QA-'+suffix.slice(0,20);
 const pairs=[actor+'-shared',actor+'-invoice'];
