@@ -1,0 +1,23 @@
+name: NS2 QA authenticated stock HTTP
+on:
+  push:
+    branches: [optimisation/integration-task-05]
+    paths:
+      - .github/workflows/ns2-qa-http.yml
+      - tests/ns2-stock-http-qa.mjs
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QA_DB_URL: ${{ secrets.QA_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise authenticated QA Workshop API
+        run: node tests/ns2-stock-http-qa.mjs

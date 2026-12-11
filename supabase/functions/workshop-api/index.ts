@@ -8,7 +8,7 @@ import { employeeTimeSections } from "./extensions/employee_time_sections.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
 import { invoicePriceApplyApi } from "./extensions/invoice_price_apply_api.js";
-import { consumablesStockApi } from "./extensions/consumables_stock_api.js";
+import { consumablesStockApi, isStockWriteFrozen } from "./extensions/consumables_stock_api.js";
 import { stockMasterApi } from "./extensions/stock_master_api.js";
 import { vehicleIndexApprovalApi } from "./extensions/vehicle_index_approval_api.js";
 import { vehicleIndexReadApi } from "./extensions/vehicle_index_read_api.js";
@@ -2930,6 +2930,9 @@ Deno.serve(async (req: Request) => {
 
     return reply({ ok:false, code:"unknown_action" }, 400);
   } catch (e) {
+    if(isStockWriteFrozen(e))return reply({ok:false,code:"stock_writes_frozen"},423);
+    if((e as any)?.code==="42501"&&(e as any)?.message==="PAINTING_ISSUE_ATOMIC_MUTATION_REQUIRED")
+      return reply({ok:false,code:"painting_issue_atomic_mutation_required",retryable:false},403);
     console.error(e);
     if(['job_identity_stale','job_number_retired','job_identity_allocation_required'].includes(String((e as any)?.message||'')))return reply({ok:false,code:String((e as any).message),retryable:false},409);
     // Old clients already preserve 403 queues rather than retry them forever.
