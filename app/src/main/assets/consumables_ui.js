@@ -1109,6 +1109,25 @@ window.consShowSearch=function(exactJobCard){
  out.innerHTML=common+content+((role()==='Manager'||role()==='Supervisor')&&consSearchView==='issued'&&base?'<div class="cons-export-actions"><button class="amber" onclick="consManagerEditSuggested(\''+base.id+'\')">EDIT SUGGESTED MATERIALS</button></div>':'')+(role()==='Manager'&&consSearchView==='actual'&&actual?.locked?'<div class="cons-export-actions"><button class="amber" onclick="consManagerEditFinalActual(\''+actual.id+'\')">EDIT FINAL MATERIALS</button></div>':'')+(base?.correctedAt&&consSearchView==='issued'?'<div class="notice"><b>'+esc(base.correctedByRole||'Manager')+' corrected</b> · '+esc(new Date(base.correctedAt).toLocaleString())+(base.correctionReason?' · '+esc(base.correctionReason):'')+'</div>':'')+(actual?.correctedAt&&consSearchView==='actual'?'<div class="notice"><b>Manager corrected</b> · '+esc(new Date(actual.correctedAt).toLocaleString())+(actual.correctionReason?' · '+esc(actual.correctionReason):'')+'</div>':'')+'<div class="cons-print-price-box"><b>Price on Print / PDF</b><div class="cons-price-choice"><button type="button" data-price-mode="with" class="'+(consPrintPriceMode==='with'?'active':'')+'" onclick="consSetPrintPriceMode(\'with\')">WITH PRICE</button><button type="button" data-price-mode="without" class="'+(consPrintPriceMode==='without'?'active':'')+'" onclick="consSetPrintPriceMode(\'without\')">WITHOUT PRICE</button></div><small>Choose price visibility before printing this list.</small></div><div class="cons-export-actions"><button class="secondary" onclick="consPrintSearch()">PRINT / PDF</button><button class="green" onclick="consWhatsAppPdfSearch()">PDF → WHATSAPP</button><button class="blue" onclick="consShareSearch()">SHARE TEXT</button></div>';
 };
 
+const consIssueMutationPending=new Map(),consIssueMutationBusy=new Set();
+async function consAtomicIssueMutation(row,operation,reason,lines){
+ const cloud=window.zukaitCloud;
+ if(!cloud||!cloud.ready||!Number.isSafeInteger(cloud.revision))throw Error('Materials server unavailable');
+ const key=String(me.id)+':'+row.id;
+ const payload={operation,issueId:row.id,reason,...(operation==='CORRECT'?{lines}:{})};
+ const fingerprint=JSON.stringify(payload);
+ let pending=consIssueMutationPending.get(key);
+ if(pending&&pending.fingerprint!==fingerprint)throw Error('Previous save unconfirmed. Retry the identical correction or cancellation.');
+ if(consIssueMutationBusy.has(key))throw Error('Save already in progress');
+ if(!pending){pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:cloud.revision}};consIssueMutationPending.set(key,pending)}
+ consIssueMutationBusy.add(key);
+ try{
+  const result=await cloud.consumablesIssueMutationCommand(pending.command);
+  if(!result?.ok||result.receipt?.id!==row.id)throw Error('Save confirmation mismatch');
+  await cloud.readLatest();
+  consIssueMutationPending.delete(key);
+ }finally{consIssueMutationBusy.delete(key)}
+}
 window.consManagerEditSuggested=async function(id){
  if(role()!=='Manager'&&role()!=='Supervisor')return;const c=C().ensureState(state),row=c.issues.find(x=>x.id===id&&!x.voided&&x.type===C().TYPES.ISSUED);if(!row)return;
  let allowedPairs;
@@ -1140,8 +1159,11 @@ window.consManagerSaveSuggested=async function(id){
  }
  if(!confirm('Save '+role()+' correction to Suggested / Issued Materials? Old values will remain in audit history.'))return;
  try{
-   C().managerCorrectIssue(state,id,{colourCode:(document.getElementById('consSugColour')?.value||'').trim(),lines},me,reason);
-   save();alert('Suggested / Issued Materials corrected and audit history updated.');
+   if(row.department==='Painting'){
+    if((document.getElementById('consSugColour')?.value||'').trim()!==String(row.colourCode||'').trim()||lines.some((l,i)=>l.materialId!==row.lines[i]?.materialId||l.brandId!==row.lines[i]?.brandId))throw Error('Atomic correction supports existing material quantities only.');
+    await consAtomicIssueMutation(row,'CORRECT',reason,lines);
+   }else{C().managerCorrectIssue(state,id,{colourCode:(document.getElementById('consSugColour')?.value||'').trim(),lines},me,reason);save()}
+   alert('Suggested / Issued Materials corrected and audit history updated.');
    openConsumablesSavedList('issued',row.jobCard);
  }catch(e){alert(e.message)}
 };
@@ -1494,7 +1516,7 @@ window.consOpenHistory=function(options){
 window.consHistoryCorrectIssue=function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.issues.find(x=>x.id===id&&!x.voided);if(!a)return;try{const lines=(a.lines||[]).map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' issued quantity',String(l.quantity));if(q===null)throw new Error('CANCEL');const n=Number(q);if(!Number.isFinite(n)||n<0)throw new Error('INVALID_QUANTITY');return {materialId:l.materialId,brandId:l.brandId,quantity:n}});const colourCode=prompt('Colour Code',String(a.colourCode||''));if(colourCode===null)return;const reason=prompt('Reason for correction (required)');if(reason===null)return;C().managerCorrectIssue(state,id,{colourCode,lines},me,reason);save();consOpenHistory({reset:false});alert('Issued / Additional record corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
 window.consHistoryCorrectActual=function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided);if(!a)return;try{const lines=a.lines.map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' actual quantity',String(l.actualQuantity));if(q===null)throw new Error('CANCEL');return {materialId:l.materialId,brandId:l.brandId,quantity:Number(q)}});const reason=prompt('Reason for correction (required)');if(reason===null)return;C().managerCorrectActual(state,id,lines,me,reason);save();consOpenHistory({reset:false});alert('Actual Materials corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
 window.consHistoryReopen=function(id){if(role()!=='Manager')return;const reason=prompt('Reason for reopening this Actual record (required)');if(reason===null)return;try{C().managerReopenActual(state,id,me,reason);save();consOpenHistory({reset:false});alert('Actual record reopened and audited.')}catch(e){alert(e.message)}};
-window.consHistoryVoid=function(kind,id){if(role()!=='Manager')return;const reason=prompt('Reason for voiding this record (required)');if(reason===null)return;if(!confirm('Void this record? The original remains in Edit History.'))return;try{C().managerVoid(state,kind,id,me,reason);save();consOpenHistory({reset:false});alert('Record voided. Original history retained.')}catch(e){alert(e.message)}};
+window.consHistoryVoid=async function(kind,id){if(role()!=='Manager')return;const reason=prompt('Reason for voiding this record (required)');if(reason===null)return;if(!confirm('Void this record? The original remains in Edit History.'))return;try{const row=C().ensureState(state).issues.find(x=>x.id===id&&!x.voided);if(kind!=='actual'&&row?.department==='Painting'){await consAtomicIssueMutation(row,'CANCEL',reason.trim())}else{C().managerVoid(state,kind,id,me,reason);save()}consOpenHistory({reset:false});alert('Record voided. Original history retained.')}catch(e){alert(e.message)}};
 function consOmanReportDay(value){const n=Number(value)||(typeof value==='string'?Date.parse(value):0);return Number.isFinite(n)&&n>0?new Date(n+4*3600000).toISOString().slice(0,10):''}
 window.consOpenReports=function(){
  if(role()!=='Manager')return;const c=C().ensureState(state),opts=(arr,label)=>'<option value="">All '+label+'</option>'+arr.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
