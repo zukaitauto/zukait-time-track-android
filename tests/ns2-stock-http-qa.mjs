@@ -103,6 +103,11 @@ try{
  const payload={invoiceId,expectedRevision:inv.revision,reason:'QA correction',lines:[{materialId:im,brandId:ib,unit:'Liter',quantity:3,price:2,priceMethod:'unit'}]};
  const invoice=(actor,operation,data,name)=>stock(actor,operation,{data,requestId:prefix+'-'+name});
  denied(await invoice(supervisor,'INVOICE_CORRECT_LINES',payload,'denied-invoice'),403,'manager_only');
+ await db.query("insert into public.zukait_invoice_price_applications(invoice_id,invoice_revision,request_id,actor_id,fingerprint,receipt,workshop_revision) values($1,$2,$3,$4,'{}','{}',1)",[invoiceId,inv.revision,prefix+'-price',accountant.id]);
+ denied(await invoice(accountant,'INVOICE_CORRECT_LINES',payload,'guard-correct'),409,'invoice_price_reconciliation_required');
+ denied(await invoice(manager,'INVOICE_CANCEL',{invoiceId,expectedRevision:inv.revision,reason:'QA cancellation'},'guard-cancel'),409,'invoice_price_reconciliation_required');
+ await db.query("update public.zukait_invoice_price_applications set reconciled_at=now() where request_id=$1",[prefix+'-price']);
+ console.log('PASS pending price reconciliation blocks both HTTP operations');
  const corrected=ok(await invoice(accountant,'INVOICE_CORRECT_LINES',payload,'correct-invoice')).invoice;
  assert.deepEqual(ok(await invoice(accountant,'INVOICE_CORRECT_LINES',payload,'correct-invoice')).invoice,corrected);
  assert.deepEqual(await row("select physical::float8 physical,stock_value::float8 value from public.zukait_stock_balances where material_id=$1",[im]),{physical:3,value:6});
@@ -162,6 +167,7 @@ try{
   if(fixture){
    await db.query('begin');
    try{
+    await db.query("delete from public.zukait_invoice_price_applications where request_id=$1",[prefix+'-price']);
     await db.query("delete from public.zukait_purchase_invoice_audit where invoice_id in (select id from public.zukait_purchase_invoices where request_id=$1)",[prefix+'-invoice']);
     await db.query("delete from public.zukait_purchase_invoice_references where invoice_id in (select id from public.zukait_purchase_invoices where request_id=$1)",[prefix+'-invoice']);
     await db.query("delete from public.zukait_purchase_invoices where request_id=$1",[prefix+'-invoice']);
