@@ -1,8 +1,8 @@
--- Interim QA safety candidate, not full historical Actual compatibility.
+-- Historical Actual reconciliation candidate: allowlist must contain only verified previously accounted quantities.
 CREATE OR REPLACE FUNCTION public.zukait_stock_painting_actual_atomic(
  p_session_hash text,p_request_id text,p_job_card text,p_lines jsonb,p_nil boolean,p_row jsonb,p_expected_revision bigint
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
-DECLARE a text; w public.workshop_state%rowtype; c jsonb; existing jsonb; j jsonb; row_data jsonb; stock jsonb; committed jsonb;
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE a text; w public.workshop_state%rowtype; c jsonb; existing jsonb; j jsonb; row_data jsonb; stock jsonb; committed jsonb; stock_lines jsonb;
 BEGIN
  SELECT sc.user_id INTO a FROM public.staff_sessions ss JOIN public.staff_credentials sc ON sc.user_id=ss.user_id
  WHERE ss.token_hash=p_session_hash AND ss.revoked_at IS NULL AND sc.active AND NOT coalesce(sc.must_change,false) AND sc.role IN ('Manager','Supervisor');
@@ -38,14 +38,26 @@ BEGIN
    FROM jsonb_array_elements(p_row->'lines') WITH ORDINALITY t(x,position)) IS DISTINCT FROM p_lines THEN
   RAISE EXCEPTION 'ACTUAL_LINES_MISMATCH';
  END IF;
- -- Receipt-free active issues need explicit historical reconciliation before stock finalisation.
+ -- Only exact, server-verified historical snapshots qualify for the deduction offset.
  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(c->'issues','[]'::jsonb)) x
  WHERE upper(x->>'jobCard')=upper(p_job_card) AND x->>'department'='Painting'
  AND x->>'voided' IS DISTINCT FROM 'true'
- AND jsonb_typeof(x->'stockReceipts') IS DISTINCT FROM 'array') THEN
+ AND x->>'type' IN ('issued','additional')
+ AND jsonb_typeof(x->'stockReceipts') IS DISTINCT FROM 'array'
+ AND NOT EXISTS (SELECT 1 FROM public.zukait_painting_historical_issues h WHERE h.issue_id=x->>'id' AND h.row_snapshot=x)) THEN
   RAISE EXCEPTION 'HISTORICAL_ACTUAL_RECONCILIATION_REQUIRED';
  END IF;
- stock:=public.zukait_stock_painting_actual_batch(p_session_hash,p_request_id,p_job_card,p_lines,p_nil);
+ IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_lines) x WHERE jsonb_typeof(x->'actualQuantity') IS DISTINCT FROM 'number' OR (x->>'actualQuantity')::numeric<0 OR (p_nil AND (x->>'actualQuantity')::numeric<>0)) THEN RAISE EXCEPTION 'INVALID_ACTUAL_LINE'; END IF;
+ SELECT coalesce(jsonb_agg(l.value||jsonb_build_object('actualQuantity',greatest(0,(l.value->>'actualQuantity')::numeric-coalesce((
+ SELECT sum((v->>'quantity')::numeric)
+ FROM jsonb_array_elements(coalesce(c->'issues','[]')) x
+ JOIN public.zukait_painting_historical_issues h ON h.issue_id=x->>'id' AND h.row_snapshot=x
+ CROSS JOIN LATERAL jsonb_array_elements(x->'lines') v
+ WHERE upper(x->>'jobCard')=upper(p_job_card) AND x->>'department'='Painting' AND x->>'voided' IS DISTINCT FROM 'true'
+ AND x->>'type' IN ('issued','additional') AND v->>'materialId'=l.value->>'materialId' AND v->>'brandId'=l.value->>'brandId'
+ ),0))) ORDER BY l.pos),'[]') INTO stock_lines
+ FROM jsonb_array_elements(p_lines) WITH ORDINALITY l(value,pos);
+ stock:=public.zukait_stock_painting_actual_batch(p_session_hash,p_request_id,p_job_card,stock_lines,p_nil);
  row_data:=p_row||jsonb_build_object('id','actual-'||p_request_id,'clientRequestId',p_request_id,'jobCard',p_job_card,
   'department','Painting','locked',true,'createdBy',a,'nilActual',p_nil,'stockReceipts',stock);
  committed:=public.zukait_commit_workshop_state_sections(p_expected_revision=>w.revision,p_changed_by=>a,
