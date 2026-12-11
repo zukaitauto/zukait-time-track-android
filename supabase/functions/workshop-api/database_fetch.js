@@ -19,6 +19,14 @@ export function createDatabaseFetch(fetchImpl=globalThis.fetch,timeoutMs=10000){
     if(readOnly&&attempt===0&&[502,503,504,521,522,523,524,525,526].includes(response.status)&&!controller.signal.aborted)continue;
     // Normalize origin HTML failures to the existing temporary database code.
     if(response.status>=500||response.status===429){
+     // PostgREST may return this deliberate write lock as HTTP 500.
+     if(!readOnly&&response.headers.get('content-type')?.includes('application/json')){
+      try{
+       const error=JSON.parse(new TextDecoder().decode(body));
+       if(error.code==='55000'&&error.message==='NS2_STOCK_WRITES_FROZEN')
+        return new Response(body,{status:response.status,headers:response.headers});
+      }catch(_){ /* Invalid upstream body follows the existing fallback. */ }
+     }
      return new Response(JSON.stringify({code:'PGRST003',message:'Database upstream temporarily unavailable',details:null,hint:null}),{status:503,headers:{'Content-Type':'application/json','Retry-After':'5'}});
     }
     return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});

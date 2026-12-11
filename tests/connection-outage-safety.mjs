@@ -12,6 +12,14 @@ for(const status of [429,500,502,503,504,521,525]){
  assert.equal(response.status,503);assert.equal(response.headers.get('Retry-After'),'5');
  assert.equal((await response.json()).code,'PGRST003');
 }
+let frozenWrites=0;
+const frozenError={code:'55000',message:'NS2_STOCK_WRITES_FROZEN'};
+const frozen=await createDatabaseFetch(async()=>{
+ frozenWrites++;
+ return Response.json(frozenError,{status:500});
+})('https://fixture.invalid/rpc/commit',{method:'POST'});
+assert.deepEqual(await frozen.json(),frozenError);
+assert.equal(frozenWrites,1,'The transport must never replay a write');
 for(const status of [200,401,403,409]){
  const response=await createDatabaseFetch(async()=>new Response('{"code":"original"}',{status}))('https://fixture.invalid');
  assert.equal(response.status,status);assert.equal((await response.json()).code,'original');
