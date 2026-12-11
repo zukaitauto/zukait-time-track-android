@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for f in 20261211115900_ns2_signed_stock_and_painting.sql 20261211120000_consumables_stock_counted_read.sql 20261211120000_ns2_invoice_authority.sql 20261211130000_ns2_painting_historical_compatibility.sql 20261211135000_ns2_invoice_signed_correction.sql 20261211140000_ns2_stock_write_freeze.sql; do
+          for f in 20261211115900_ns2_signed_stock_and_painting.sql 20261211120000_consumables_stock_counted_read.sql 20261211120100_ns2_invoice_authority.sql 20261211130000_ns2_painting_historical_compatibility.sql 20261211135000_ns2_invoice_signed_correction.sql 20261211140000_ns2_stock_write_freeze.sql; do
             echo "Installing $f"
             psql -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$f"
             echo "PASS $f"
