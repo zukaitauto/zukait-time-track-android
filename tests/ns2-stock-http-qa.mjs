@@ -63,10 +63,10 @@ try{
   fixture=true;
  }catch(error){await db.query('rollback');throw error;}
 
- for(const a of actors){
-  const probe=ok(await request(a,{action:'revision'}));
-  a.epoch=probe.job_identity?.epoch;
- }
+ // The epoch is project-wide. Accountant may only use its scoped routes.
+ const probe=ok(await request(manager,{action:'revision'}));
+ for(const a of actors)a.epoch=probe.job_identity?.epoch;
+ denied(await request(accountant,{action:'revision'}),403,'accountant_forbidden');
  const opening={quantity:10,unitCost:2,countConfirmed:true,reason:'Synthetic QA stock count'};
  const posted=ok(await write(manager,'opening','OPENING',opening));
  assert.equal(Number(posted.receipt.physical),10);
