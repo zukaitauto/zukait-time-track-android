@@ -2,7 +2,12 @@ import fs from 'node:fs';import assert from 'node:assert/strict';import {PGlite}
 const db=new PGlite();
 try{
  await db.exec(fs.readFileSync('tests/fixtures/reception-postgres17-baseline.sql','utf8').replace(/\r\n/g,'\n').replace('create extension if not exists pgcrypto;',''));
- for(const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort())await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8').replace(/\r\n/g,'\n'));
+ for(const file of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort()){
+  if(file==='20261211115800_ns2_mechanical_prerequisite.sql'){
+   for(const prerequisite of ['CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql','CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql','CONSUMABLES_INVOICE_PRICE_APPLY.sql','CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql','ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql','ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql'])await db.exec(fs.readFileSync('supabase/staged/'+prerequisite,'utf8'));
+  }
+  await db.exec(fs.readFileSync('supabase/migrations/'+file,'utf8').replace(/\r\n/g,'\n'));
+ }
  await db.exec("insert into staff_credentials(user_id,display_name,role,department,password_hash,password_salt) values('M','Manager','Manager','','x','x'),('S','Supervisor','Supervisor','','x','x');insert into workshop_state(id,data,revision,updated_by) values('main','{\"jobs\":[{\"no\":\"LEGACY\",\"jobType\":\"Cash\",\"reg\":\"QA\"}],\"assign\":[],\"sessions\":[],\"estimates\":[]}',1,'M');insert into workshop_insurance_companies(name,active) values('QA Insurance',true);");
  await db.exec('set role service_role');
  const state=async()=>(await db.query("select data,revision from workshop_state where id='main'")).rows[0];
