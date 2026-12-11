@@ -15,3 +15,6 @@ Executed rollback-only Supabase QA tests (not HTTP):
 Tests were executed across successive candidate revisions, not a single final consolidated regression run. No production deployment. QA fixtures rolled back.
 
 Open gates: authenticated HTTP acceptance, final consolidated regression, verification of production historical provenance before allowlist enrollment. QA inventory had zero receipt-free Painting issues; no automatic enrollment. HTTP dispatch unavailable through current GitHub connector; previously referenced workflow path returned 404. Do not mark release ready.
+
+## Final consolidated verification
+Final migration at f9692cb: installation and reapplication PASS; combined mixed, negative, correction and cancellation transaction regression PASS, including physical balance, ledger and reservation assertions. All fixtures rolled back. This closes the consolidated functional regression gate above; authenticated HTTP acceptance and production historical provenance remain open.
