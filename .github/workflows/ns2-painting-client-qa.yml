@@ -17,9 +17,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium
       - name: Painting browser acceptance
-        run: node tests/ns2-painting-issue-browser.mjs
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium)"
+          "$chrome" --version
+          NS2_CHROMIUM="$chrome" node tests/ns2-painting-issue-browser.mjs
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
