@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/ns2-clean-install-pg17.yml'
       - 'supabase/qa/ns2/mechanical_prerequisite.sql'
+      - 'supabase/qa/ns2/december_baseline_correction_review.sql'
       - 'supabase/migrations/*ns2*.sql'
 permissions:
   contents: read
@@ -66,3 +67,33 @@ jobs:
             END LOOP;
           END $$;
           SQL
+      - name: Verify December baseline correction on synthetic records
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TEMP TABLE seed(m text,b text,q numeric,v numeric);
+          INSERT INTO seed VALUES
+          ('mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b','brand-e94ecd0b-e49c-4de0-a59f-0f0392afab2d',6.4,9),
+          ('mat-6b7f9082-6a1b-4b5f-b725-3d30eb96c655','brand-8ab2074b-17f3-4777-9635-42c516d964c2',2,11),
+          ('mat-6b7f9082-6a1b-4b5f-b725-3d30eb96c655','brand-b522a7ac-5e25-4478-8baa-d1218cd1465a',1,5.3),
+          ('mat-bb11a6ab-c44f-45c0-b909-de94ea534f94','brand-9603cb15-39d4-4eef-8145-999ae11ef2ea',2,13);
+          INSERT INTO public.zukait_stock_material_keys(material_id,unit) SELECT DISTINCT m,'Liter' FROM seed;
+          INSERT INTO public.zukait_stock_brand_keys(brand_id) SELECT b FROM seed;
+          INSERT INTO public.zukait_stock_balances(material_id,brand_id,unit,physical,stock_value) SELECT m,b,'Liter',q,v FROM seed;
+          INSERT INTO public.zukait_stock_movements(material_id,brand_id,action,physical_delta,cost_delta,actor_id,request_id,recorded_at) SELECT m,b,'OPENING',q,v,'synthetic','seed:'||b,'2026-11-24' FROM seed;
+          SQL
+          f=supabase/qa/ns2/december_baseline_correction_review.sql
+          psql -X -v ON_ERROR_STOP=1 -f "$f"
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 0
+          sed 's/^ROLLBACK;$/COMMIT;/' "$f" > /tmp/ns2-test-commit.sql
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_stock_balances set physical=7 where material_id='mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b'"
+          if psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql; then exit 1; fi
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 0
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_stock_balances set physical=6.4 where material_id='mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b'"
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 4
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'seed:%'")" = 4
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_balances where physical<>0 or stock_value<>0")" = 0
+          echo 'PASS rollback, stale balance rejection, correction, replay, historical preservation'
