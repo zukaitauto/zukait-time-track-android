@@ -39,4 +39,6 @@ jobs:
       - run: node tests/reusable-release-publisher.cjs
       - run: node tests/reusable-release-v435-reception.cjs
       - run: node tests/reusable-release-v438-backend.cjs
+      - run: node tests/reusable-release-v439-schema.cjs
+      - run: node tests/reusable-release-v440.cjs
       - run: node tests/reusable-release-v443-backend.cjs
