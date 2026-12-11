@@ -132,6 +132,22 @@ jobs:
           BEGIN
             SELECT revision INTO rev FROM public.zukait_purchase_invoices WHERE request_id='ns2-invoice-create';
             payload:=jsonb_build_object('invoiceId','00000000-0000-4000-8000-000000000052','expectedRevision',rev,'reason','QA correction','lines','[{"materialId":"ns2-invoice-m","brandId":"ns2-invoice-b","unit":"Liter","quantity":3,"price":2,"priceMethod":"unit"}]'::jsonb);
+            INSERT INTO public.zukait_invoice_price_applications(invoice_id,invoice_revision,request_id,actor_id,fingerprint,receipt,workshop_revision) VALUES ('00000000-0000-4000-8000-000000000052',rev,'ns2-price','ns2-accountant','{}','{}',1);
+            BEGIN
+              PERFORM public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
+              RAISE EXCEPTION 'Unexpected correction success';
+            EXCEPTION WHEN OTHERS THEN
+              IF SQLERRM <> 'INVOICE_PRICE_RECONCILIATION_REQUIRED' THEN RAISE; END IF;
+            END;
+            BEGIN
+              PERFORM public.zukait_purchase_invoice_cancel('ns2-accountant-token','ns2-cancel',jsonb_build_object('invoiceId','00000000-0000-4000-8000-000000000052','expectedRevision',rev,'reason','QA cancellation'));
+              RAISE EXCEPTION 'Unexpected cancellation success';
+            EXCEPTION WHEN OTHERS THEN
+              IF SQLERRM <> 'INVOICE_PRICE_RECONCILIATION_REQUIRED' THEN RAISE; END IF;
+            END;
+            IF NOT EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='ns2-invoice-m' AND physical=2 AND stock_value=4) OR EXISTS(SELECT 1 FROM public.zukait_purchase_invoice_audit WHERE invoice_id='00000000-0000-4000-8000-000000000052') OR (SELECT count(*) FROM public.zukait_stock_movements WHERE material_id='ns2-invoice-m')<>1 OR NOT EXISTS(SELECT 1 FROM public.zukait_purchase_invoices WHERE request_id='ns2-invoice-create' AND revision=rev AND status='posted') THEN RAISE EXCEPTION 'Rejected operation changed data'; END IF;
+            RAISE NOTICE 'PASS pending price reconciliation blocks correction and cancellation without changes';
+            UPDATE public.zukait_invoice_price_applications SET reconciled_at=now() WHERE request_id='ns2-price';
             receipt:=public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
             replay:=public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
             IF receipt IS DISTINCT FROM replay OR NOT EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='ns2-invoice-m' AND physical=3 AND stock_value=6) THEN RAISE EXCEPTION 'Correction or replay failed'; END IF;
