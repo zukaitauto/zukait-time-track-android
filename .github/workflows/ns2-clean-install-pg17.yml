@@ -1,0 +1,52 @@
+name: NS2 clean installation PG17
+on:
+  push:
+    branches: [optimisation/integration-task-05]
+    paths:
+      - '.github/workflows/ns2-clean-install-pg17.yml'
+      - 'supabase/qa/ns2/mechanical_prerequisite.sql'
+      - 'supabase/migrations/*ns2*.sql'
+permissions:
+  contents: read
+jobs:
+  clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_ns2_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_ns2_only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install prerequisite schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in tests/fixtures/reception-postgres17-baseline.sql supabase/migrations/20261123130611_consumables_stock_compact_installation.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_APPLY.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql supabase/staged/ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql supabase/staged/ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql supabase/qa/ns2/mechanical_prerequisite.sql; do
+            echo "Installing $f"
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Install five NS2 migrations and counted read in explicit order
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in 20261211115900_ns2_signed_stock_and_painting.sql 20261211120000_consumables_stock_counted_read.sql 20261211120000_ns2_invoice_authority.sql 20261211130000_ns2_painting_historical_compatibility.sql 20261211135000_ns2_invoice_signed_correction.sql 20261211140000_ns2_stock_write_freeze.sql; do
+            echo "Installing $f"
+            psql -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$f"
+            echo "PASS $f"
+          done
+          echo 'PASS: all six ordered SQL files installed on disposable PG17'
