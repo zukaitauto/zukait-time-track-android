@@ -7,6 +7,15 @@ CREATE TABLE IF NOT EXISTS public.zukait_painting_historical_issues (
  row_snapshot jsonb NOT NULL,
  CHECK (row_snapshot->>'id'=issue_id AND row_snapshot->>'department'='Painting' AND NOT (row_snapshot ? 'stockReceipts'))
 );
+ALTER TABLE public.zukait_painting_historical_issues ADD COLUMN IF NOT EXISTS original_snapshot jsonb;
+CREATE OR REPLACE FUNCTION public.zukait_preserve_historical_painting_baseline() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_OP='INSERT' THEN NEW.original_snapshot:=NEW.row_snapshot;
+ ELSIF NEW.original_snapshot IS DISTINCT FROM OLD.original_snapshot THEN RAISE EXCEPTION 'HISTORICAL_BASELINE_IMMUTABLE';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER preserve_historical_painting_baseline BEFORE INSERT OR UPDATE ON public.zukait_painting_historical_issues FOR EACH ROW EXECUTE FUNCTION public.zukait_preserve_historical_painting_baseline();
 ALTER TABLE public.zukait_painting_historical_issues ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.zukait_painting_historical_issues FROM PUBLIC,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION public.zukait_stock_painting_issue_correct_atomic(
@@ -326,7 +335,7 @@ BEGIN
  SELECT sum((v->>'quantity')::numeric)
  FROM jsonb_array_elements(coalesce(c->'issues','[]')) x
  JOIN public.zukait_painting_historical_issues h ON h.issue_id=x->>'id' AND h.row_snapshot=x
- CROSS JOIN LATERAL jsonb_array_elements(x->'lines') v
+ CROSS JOIN LATERAL jsonb_array_elements(h.original_snapshot->'lines') v
  WHERE upper(x->>'jobCard')=upper(p_job_card) AND x->>'department'='Painting' AND x->>'voided' IS DISTINCT FROM 'true'
  AND x->>'type' IN ('issued','additional') AND v->>'materialId'=l.value->>'materialId' AND v->>'brandId'=l.value->>'brandId'
  ),0))) ORDER BY l.pos),'[]') INTO stock_lines
