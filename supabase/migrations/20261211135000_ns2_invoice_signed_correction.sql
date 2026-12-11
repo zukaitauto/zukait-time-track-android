@@ -103,6 +103,7 @@ begin
  if not found then raise exception 'INVOICE_NOT_FOUND';end if;
  if v_row.status<>'posted' then raise exception 'INVOICE_CANCELLED';end if;
  if v_revision is distinct from v_row.revision then raise exception 'INVOICE_REVISION_CONFLICT';end if;
+ if exists(select 1 from public.zukait_invoice_price_applications where invoice_id=v_id and reconciled_at is null) then raise exception 'INVOICE_PRICE_RECONCILIATION_REQUIRED';end if;
  v_before:=jsonb_build_object('revision',v_row.revision,'status',v_row.status,'lines',v_row.lines,'totalAmount',v_row.total_amount);
  for v_line in select x from jsonb_array_elements(v_row.lines) x order by x->>'materialId',x->>'brandId' loop
   v_idx:=v_idx+1;v_m:=v_line->>'materialId';v_b:=v_line->>'brandId';v_q:=(v_line->>'quantity')::numeric;v_cost:=(v_line->>'totalAmount')::numeric;
