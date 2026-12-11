@@ -1543,7 +1543,7 @@ Deno.serve(async (req: Request) => {
         if((state.pendingMaterialNil||[]).some((x:any)=>x.active&&x.kind==='paint'&&String(x.jobCard).toUpperCase()===no))return reply({ok:false,code:'paint_po_nil_conflict'},409);
         const parent=paintOrderRules.primaryOrder(orders,no);
         if(kind==='MAIN'&&parent||kind==='ADDITIONAL'&&(!parent||String(parent.id)!==String(c.parentOrderId)))return reply({ok:false,code:'paint_po_parent_conflict'},409);
-        const next=Math.max(0,...orders.map((o:any)=>Number(String(o.poNumber||'').match(/^PO-Zi(\\d+)$/i)?.[1]||0)))+1;
+        const next=Math.max(0,...orders.map((o:any)=>Number(String(o.poNumber||'').match(/^PO-Zi(\d+)$/i)?.[1]||0)))+1;
         const at=Date.now(),id='paint-po-'+c.requestId;
         if(orders.some((o:any)=>o.id===id))return reply({ok:false,code:'paint_po_request_conflict'},409);
         const modelYear=[job.year,job.modelYear,job.vehicleYear,job.model_year,job.vehicle_year,[job.vehicle,job.make,job.model].filter(Boolean).join(' ')].map(v=>String(v??'').match(/\b(19\d{2}|20\d{2})\b/)?.[1]).find(Boolean)||'';
