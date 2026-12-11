@@ -892,8 +892,6 @@ window.consFinishIssue=async function(){
   if(typeof window.zukaitCloud?.consumablesIssueCommand!=='function')throw Error('Materials server unavailable');
   await window.zukaitCloud.consumablesIssueCommand(command);
   if(draft!==active)return;
-  try{await window.zukaitCloud.readLatest()}catch(e){console.warn('Materials saved; refresh pending',e)}
-  if(draft!==active)return;
   alert((active.type==='additional'?'Additional':'Suggested / Issued')+' Materials saved and locked.');openPaintingConsumables();
  }catch(e){if(draft===active)alert('Save not confirmed. Keep this form open and retry. '+String(e?.message||e))}
  finally{active.saving=false;if(draft===active)consRefreshIssueFinishState()}
@@ -1120,14 +1118,18 @@ async function consAtomicIssueMutation(row,operation,reason,lines){
  let pending=consIssueMutationPending.get(key)||JSON.parse(sessionStorage.getItem(storageKey)||'null');
  if(pending&&pending.fingerprint!==fingerprint)throw Error('Previous save unconfirmed. Retry the identical correction or cancellation.');
  if(consIssueMutationBusy.has(key))throw Error('Save already in progress');
- if(!pending){pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:cloud.revision}};consIssueMutationPending.set(key,pending);sessionStorage.setItem(storageKey,JSON.stringify(pending))}
  consIssueMutationBusy.add(key);
  try{
+  if(!pending){
+   const latest=await cloud.readLatest();
+   pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:latest.revision}};
+   consIssueMutationPending.set(key,pending);
+   sessionStorage.setItem(storageKey,JSON.stringify(pending));
+  }
   const result=await cloud.consumablesIssueMutationCommand(pending.command);
   if(!result?.ok||result.receipt?.id!==row.id)throw Error('Save confirmation mismatch');
-  await cloud.readLatest();
   consIssueMutationPending.delete(key);sessionStorage.removeItem(storageKey);
- }catch(e){if(['ISSUE_REVISION_CONFLICT','INVALID_CORRECTION_LINES','NO_QUANTITY_CHANGE','ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','ACTUAL_RECORD_EXISTS','JOB_CARD_INELIGIBLE','CONSUMABLES_FORBIDDEN'].includes(String(e.message))){consIssueMutationPending.delete(key);sessionStorage.removeItem(storageKey);await cloud.readLatest()}throw e
+ }catch(e){if(['ISSUE_REVISION_CONFLICT','INVALID_CORRECTION_LINES','NO_QUANTITY_CHANGE','ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','ACTUAL_RECORD_EXISTS','JOB_CARD_INELIGIBLE','CONSUMABLES_FORBIDDEN'].includes(String(e.message))){consIssueMutationPending.delete(key);sessionStorage.removeItem(storageKey)}throw e
  }finally{consIssueMutationBusy.delete(key)}
 }
 window.consManagerEditSuggested=async function(id){

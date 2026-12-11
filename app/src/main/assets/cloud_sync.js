@@ -1724,6 +1724,27 @@
     paintConfirmedReceipts.set(result.receipt.id,{receipt:clone(result.receipt),revision});
     return result;
   }
+  async function refreshConfirmedPaintingIssue(result,epoch){
+    const receipt=result.receipt, revision=Number(result.server_revision);
+    let published, publishedRevision=revision;
+    try{
+      const latest=await readLatest();
+      if(latest.revision>=revision){
+        published=latest.data?.consumables;
+        publishedRevision=latest.revision;
+      }
+    }catch(e){console.warn('Painting assignment saved; refresh pending',e);}
+    if(stale(epoch))throw Error('STALE_SESSION');
+    const section=window.ZukaitConsumables.ensureState(state);
+    if(publishedRevision<cloudRevision)return;
+    const row=published?.issues?.find(i=>i.id===receipt.id)||receipt;
+    const index=section.issues.findIndex(i=>i.id===row.id);
+    if(index<0)section.issues.push(clone(row));
+    else section.issues[index]=clone(row);
+    for(const entry of published?.audit||[]){
+      if(entry.entityId===row.id&&!section.audit.some(item=>item.id===entry.id))section.audit.push(clone(entry));
+    }
+  }
   async function consumablesIssueCommand(command){
     if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
     const epoch=sessionEpoch,identity=window.zukaitJobIdentity;
@@ -1731,6 +1752,7 @@
     const result=await api({action:'consumables_issue_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
     if(stale(epoch))throw Error('STALE_SESSION');
     if(!result?.ok||result.receipt?.clientRequestId!==command.clientRequestId||!Number.isSafeInteger(Number(result.server_revision)))throw Error(result?.code||'ISSUE_COMMIT_UNCONFIRMED');
+    await refreshConfirmedPaintingIssue(result,epoch);
     return result;
   }
   async function consumablesIssueMutationCommand(command){
@@ -1740,6 +1762,7 @@
     const result=await api({action:'consumables_issue_mutation_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
     if(stale(epoch)||me?.id!==actor)throw Error('STALE_SESSION');
     if(!result?.ok||result.receipt?.id!==command.issueId||!Number.isSafeInteger(Number(result.server_revision))||(command.operation==='CANCEL'&&result.receipt.voided!==true))throw Error(result?.code||'ISSUE_COMMIT_UNCONFIRMED');
+    await refreshConfirmedPaintingIssue(result,epoch);
     return result;
   }
   async function paintingActualCommand(command){
