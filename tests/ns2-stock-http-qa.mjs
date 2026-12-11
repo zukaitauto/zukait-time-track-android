@@ -47,6 +47,7 @@ try{
  await db.connect();
  connected=true;
  await db.query("set statement_timeout='12s'");
+ assert.equal((await row("select to_regclass('public.zukait_invoice_price_applications') is not null and to_regclass('public.zukait_invoice_price_reconciliations') is not null ready")).ready,true,'QA invoice price prerequisites missing');
  locked=(await row('select pg_try_advisory_lock(817263542) locked')).locked;
  assert.ok(locked,'Another NS2 acceptance run is active');
  assert.deepEqual(await row('select frozen from public.zukait_ns2_write_control where id'),{frozen:false});
