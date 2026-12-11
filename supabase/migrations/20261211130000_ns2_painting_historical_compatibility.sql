@@ -336,7 +336,7 @@ BEGIN
  FROM jsonb_array_elements(coalesce(c->'issues','[]')) x
  JOIN public.zukait_painting_historical_issues h ON h.issue_id=x->>'id' AND h.row_snapshot=x
  CROSS JOIN LATERAL jsonb_array_elements(h.original_snapshot->'lines') v
- WHERE upper(x->>'jobCard')=upper(p_job_card) AND x->>'department'='Painting' AND x->>'voided' IS DISTINCT FROM 'true'
+ WHERE upper(x->>'jobCard')=upper(p_job_card) AND x->>'department'='Painting'
  AND x->>'type' IN ('issued','additional') AND v->>'materialId'=l.value->>'materialId' AND v->>'brandId'=l.value->>'brandId'
  ),0))) ORDER BY l.pos),'[]') INTO stock_lines
  FROM jsonb_array_elements(p_lines) WITH ORDINALITY l(value,pos);
