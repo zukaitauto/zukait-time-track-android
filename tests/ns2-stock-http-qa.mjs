@@ -90,6 +90,27 @@ try{
  assert.equal(Number(adjusted.receipt.physical),8);
  console.log('PASS Accountant authorized adjustment');
 
+ 
+ const invoiceId=randomUUID(), purchaseId=prefix+'-invoice-purchase';
+ const im=prefix+'-invoice', ib=im;
+ await db.query("insert into public.zukait_stock_material_keys(material_id,unit,department) values($1,'Liter','Painting')",[im]);
+ await db.query("insert into public.zukait_stock_brand_keys(brand_id) values($1)",[ib]);
+ await db.query("insert into public.zukait_stock_balances(material_id,brand_id,unit,physical,stock_value) values($1,$2,'Liter',2,4)",[im,ib]);
+ await db.query("insert into public.zukait_stock_movements(material_id,brand_id,action,physical_delta,cost_delta,actor_id,request_id) values($1,$2,'PURCHASE',2,4,$3,$4)",[im,ib,accountant.id,purchaseId]);
+ const line={materialId:im,brandId:ib,unit:'Liter',quantity:2,price:2,priceMethod:'unit',unitPrice:2,totalAmount:4,stockReceiptId:purchaseId};
+ const inv=await row("insert into public.zukait_purchase_invoices(id,request_id,actor_id,fingerprint,supplier,invoice_number,invoice_key,invoice_date,lines,total_amount) values($1,$2,$3,'{}','QA',$2,$2,current_date,$4,4) returning revision",[invoiceId,prefix+'-invoice',accountant.id,JSON.stringify([line])]);
+ const payload={invoiceId,expectedRevision:inv.revision,reason:'QA correction',lines:[{materialId:im,brandId:ib,unit:'Liter',quantity:3,price:2,priceMethod:'unit'}]};
+ const invoice=(actor,operation,data,name)=>stock(actor,operation,{data,requestId:prefix+'-'+name});
+ denied(await invoice(supervisor,'INVOICE_CORRECT_LINES',payload,'denied-invoice'),403,'manager_only');
+ const corrected=ok(await invoice(accountant,'INVOICE_CORRECT_LINES',payload,'correct-invoice')).invoice;
+ assert.deepEqual(ok(await invoice(accountant,'INVOICE_CORRECT_LINES',payload,'correct-invoice')).invoice,corrected);
+ assert.deepEqual(await row("select physical::float8 physical,stock_value::float8 value from public.zukait_stock_balances where material_id=$1",[im]),{physical:3,value:6});
+ const cancel={invoiceId,expectedRevision:corrected.revision,reason:'QA cancellation'};
+ const cancelled=ok(await invoice(manager,'INVOICE_CANCEL',cancel,'cancel-invoice')).invoice;
+ assert.deepEqual(ok(await invoice(manager,'INVOICE_CANCEL',cancel,'cancel-invoice')).invoice,cancelled);
+ assert.deepEqual(await row("select physical::float8 physical,stock_value::float8 value from public.zukait_stock_balances where material_id=$1",[im]),{physical:0,value:0});
+ console.log('PASS authenticated Accountant correction, Manager cancellation, Supervisor rejection and replay');
+
  const latest=ok(await request(manager,{action:'load'}));
  const qaJob=await row(`select n.current_number as no from public.workshop_state w
   cross join lateral jsonb_array_elements(w.data->'jobs') j
@@ -140,6 +161,12 @@ try{
   if(fixture){
    await db.query('begin');
    try{
+    await db.query("delete from public.zukait_purchase_invoice_audit where invoice_id in (select id from public.zukait_purchase_invoices where request_id=$1)",[prefix+'-invoice']);
+    await db.query("delete from public.zukait_purchase_invoices where request_id=$1",[prefix+'-invoice']);
+    await db.query("delete from public.zukait_stock_movements where material_id=$1",[prefix+'-invoice']);
+    await db.query("delete from public.zukait_stock_balances where material_id=$1",[prefix+'-invoice']);
+    await db.query("delete from public.zukait_stock_material_keys where material_id=$1",[prefix+'-invoice']);
+    await db.query("delete from public.zukait_stock_brand_keys where brand_id=$1",[prefix+'-invoice']);
     await db.query('delete from public.zukait_stock_movements where material_id=$1 and brand_id=$2',[materialId,brandId]);
     await db.query('delete from public.zukait_stock_request_receipts where actor_id=any($1::text[])',[ids]);
     await db.query('delete from public.zukait_stock_balances where material_id=$1 and brand_id=$2',[materialId,brandId]);
