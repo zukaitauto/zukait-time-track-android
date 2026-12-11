@@ -8,8 +8,6 @@ on:
     branches: [release/stock-only-20261211]
     paths-ignore:
       - 'release-manifest.json'
-      - 'release-request.json'
-      - 'release-ui-request.json'
       - 'latest-version.json'
 
 permissions:
