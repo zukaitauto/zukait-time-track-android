@@ -114,6 +114,35 @@ jobs:
           END $roles$;
           ROLLBACK;
           SQL
+      - name: Execute signed invoice correction and cancellation
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          ALTER TABLE public.staff_credentials DROP CONSTRAINT staff_credentials_role_check;
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,must_change) VALUES ('ns2-accountant','QA Accountant','Accountant','QA','synthetic','synthetic',false);
+          INSERT INTO public.staff_sessions(token_hash,user_id) VALUES ('ns2-accountant-token','ns2-accountant');
+          INSERT INTO public.zukait_stock_material_keys(material_id,unit) VALUES ('ns2-invoice-m','Liter');
+          INSERT INTO public.zukait_stock_brand_keys(brand_id) VALUES ('ns2-invoice-b');
+          INSERT INTO public.zukait_stock_balances(material_id,brand_id,unit,physical,stock_value) VALUES ('ns2-invoice-m','ns2-invoice-b','Liter',2,4);
+          INSERT INTO public.zukait_stock_movements(material_id,brand_id,action,physical_delta,cost_delta,actor_id,request_id) VALUES ('ns2-invoice-m','ns2-invoice-b','PURCHASE',2,4,'ns2-accountant','ns2-invoice-purchase');
+          INSERT INTO public.zukait_purchase_invoices(id,request_id,actor_id,fingerprint,supplier,invoice_number,invoice_key,invoice_date,lines,total_amount)
+          VALUES ('00000000-0000-4000-8000-000000000052','ns2-invoice-create','ns2-accountant','{}','QA','52','ns2-invoice-key',current_date,'[{"materialId":"ns2-invoice-m","brandId":"ns2-invoice-b","unit":"Liter","quantity":2,"price":2,"priceMethod":"unit","unitPrice":2,"totalAmount":4,"stockReceiptId":"ns2-invoice-purchase"}]',4);
+          DO $invoice$
+          DECLARE payload jsonb; receipt jsonb; replay jsonb; rev integer;
+          BEGIN
+            SELECT revision INTO rev FROM public.zukait_purchase_invoices WHERE request_id='ns2-invoice-create';
+            payload:=jsonb_build_object('invoiceId','00000000-0000-4000-8000-000000000052','expectedRevision',rev,'reason','QA correction','lines','[{"materialId":"ns2-invoice-m","brandId":"ns2-invoice-b","unit":"Liter","quantity":3,"price":2,"priceMethod":"unit"}]'::jsonb);
+            receipt:=public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
+            replay:=public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
+            IF receipt IS DISTINCT FROM replay OR NOT EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='ns2-invoice-m' AND physical=3 AND stock_value=6) THEN RAISE EXCEPTION 'Correction or replay failed'; END IF;
+            payload:=jsonb_build_object('invoiceId','00000000-0000-4000-8000-000000000052','expectedRevision',rev+1,'reason','QA cancellation');
+            receipt:=public.zukait_purchase_invoice_cancel('ns2-accountant-token','ns2-cancel',payload);
+            replay:=public.zukait_purchase_invoice_cancel('ns2-accountant-token','ns2-cancel',payload);
+            IF receipt IS DISTINCT FROM replay OR receipt->>'status' IS DISTINCT FROM 'cancelled' OR NOT EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='ns2-invoice-m' AND physical=0 AND stock_value=0) OR (SELECT count(*) FROM public.zukait_purchase_invoice_audit WHERE invoice_id='00000000-0000-4000-8000-000000000052')<>2 OR (SELECT count(*) FROM public.zukait_stock_movements WHERE material_id='ns2-invoice-m')<>3 THEN RAISE EXCEPTION 'Cancellation, replay or audit failed'; END IF;
+            RAISE NOTICE 'PASS Accountant correction, cancellation, replay, stock and audit';
+          END $invoice$;
+          ROLLBACK;
+          SQL
       - name: Verify December baseline correction on synthetic records
         shell: bash
         run: |
