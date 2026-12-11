@@ -17,7 +17,12 @@ try{
  // No cryptographic staff-auth function is exercised by this SQL test.
  await db.exec((native?readSql('tests/fixtures/reception-postgres17-baseline.sql').replace(/create role (anon|authenticated|service_role)[^;]+;/g,''):readSql('tests/fixtures/reception-postgres17-baseline.sql').replace('create extension if not exists pgcrypto;','')));
  for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')&&!x.includes('_job_identity_')).sort()){
-  try{await db.exec(readSql('supabase/migrations/'+file));}catch(e){console.error('Migration failed:',file,e.message,e.where||'');throw e;}
+  try{
+   if(file==='20261211115800_ns2_mechanical_prerequisite.sql'){
+    for(const prerequisite of ['CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql','CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql','CONSUMABLES_INVOICE_PRICE_APPLY.sql','CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql','ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql','ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql'])await db.exec(readSql('supabase/staged/'+prerequisite));
+   }
+   await db.exec(readSql('supabase/migrations/'+file));
+  }catch(e){console.error('Migration failed:',file,e.message,e.where||'');throw e;}
  }
  await db.exec(readSql('supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql'));
  await db.exec(readSql('supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql')); // idempotent retry
