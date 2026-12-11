@@ -293,9 +293,9 @@ const invoicePriceCore=(function(){
     // Re-finalizing a previously locked financial record requires Manager approval.
     if(reopened)assertRole(actor?.role,true);
     if(c.actuals.some(x=>!x.voided&&x.department===DEPT&&x.jobCard===jc&&x!==reopened))throw new Error('ACTUAL_RECORD_EXISTS');
-    const allowed=allowance(state,jc); if(!allowed.length)throw new Error('NO_ISSUED_MATERIALS');
+    const allowed=allowance(state,jc); if(!allowed.length&&!input.stockActual)throw new Error('NO_ISSUED_MATERIALS');
     const actualAt=Number(input.actualAt)||Number(reopened?.actualAt)||Date.now();
-    const wanted=Array.isArray(input.lines)&&input.lines.length?input.lines:allowed;
+    const wanted=Array.isArray(input.lines)&&(input.lines.length||input.stockActual)?input.lines:allowed;
     const lines=wanted.map((l,i)=>{
       const a=allowed.find(x=>x.materialId===l.materialId&&x.brandId===l.brandId),m=c.materials.find(x=>x.id===l.materialId&&x.active!==false),b=c.brands.find(x=>x.id===l.brandId&&x.active!==false); if(!m)throw new Error('MATERIAL_NOT_FOUND'); if(!b)throw new Error('BRAND_NOT_FOUND');
       if(!availableToPainting(m))throw new Error('MATERIAL_DEPARTMENT_FORBIDDEN');
