@@ -1,6 +1,6 @@
 -- QA candidate: atomic Painting issue + stock reservation + existing section commit.
 CREATE OR REPLACE FUNCTION public.zukait_stock_painting_issue_atomic(p_session_hash text,p_request_id text,p_job_card text,p_lines jsonb,p_row jsonb,p_expected_revision bigint)
-RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE a text; w public.workshop_state%rowtype; c jsonb; old jsonb; row_data jsonb; receipts jsonb; result jsonb; j jsonb; k text:=coalesce(p_row->>'type','issued');
 BEGIN
  SELECT sc.user_id INTO a FROM public.staff_sessions ss JOIN public.staff_credentials sc ON sc.user_id=ss.user_id WHERE ss.token_hash=p_session_hash AND ss.revoked_at IS NULL AND sc.active AND NOT coalesce(sc.must_change,false) AND sc.role IN ('Manager','Supervisor');
@@ -24,7 +24,7 @@ BEGIN
  IF p_row->'lines' IS DISTINCT FROM p_lines THEN RAISE EXCEPTION 'ISSUE_LINES_MISMATCH'; END IF;
  receipts:=public.zukait_stock_painting_reserve_batch(p_session_hash,p_request_id,p_job_card,p_lines);
  row_data:=p_row||jsonb_build_object('id',k||'-'||p_request_id,'clientRequestId',p_request_id,'jobCard',p_job_card,'department','Painting','type',k,'locked',true,'createdBy',a,'createdAt',floor(extract(epoch from now())*1000),'stockReceipts',receipts);
- result:=public.zukait_commit_workshop_state_sections(p_expected_revision=>w.revision,p_changed_by=>a,p_live=>'[]'::jsonb,p_sections=>jsonb_build_object('consumables',c||jsonb_build_object('issues',coalesce(c->'issues','[]'::jsonb)||jsonb_build_array(row_data))),p_removed=>ARRAY[]::text[]);
+ result:=public.zukait_commit_painting_issue_section(w.revision,a,c||jsonb_build_object('issues',coalesce(c->'issues','[]'::jsonb)||jsonb_build_array(row_data)));
  IF result->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'ISSUE_COMMIT_UNCONFIRMED'; END IF;
  RETURN jsonb_build_object('ok',true,'receipt',row_data,'revision',result->'revision');
 END $$;

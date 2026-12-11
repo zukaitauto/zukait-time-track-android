@@ -2,7 +2,7 @@
 -- Install only with the NS2 stock command and section commit dependencies.
 CREATE OR REPLACE FUNCTION public.zukait_stock_painting_issue_cancel_atomic(
  p_session_hash text,p_request_id text,p_issue_id text,p_reason text,p_expected_revision bigint
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
  a text; actor_role text; actor_name text; w public.workshop_state%rowtype;
  prior public.zukait_stock_request_receipts%rowtype; fp text;
@@ -67,9 +67,8 @@ BEGIN
  audit:=jsonb_build_object('id','issue-cancellation-'||p_request_id,'type','ISSUE_VOIDED','entityId',p_issue_id,
  'entityType',old_row->>'type','jobCard',old_row->>'jobCard','by',a,'at',at_ms,'reason',reason,
  'before',old_row,'after',new_row,'stockChanges',changes);
- committed:=public.zukait_commit_workshop_state_sections(p_expected_revision=>w.revision,p_changed_by=>a,
- p_live=>'[]'::jsonb,p_sections=>jsonb_build_object('consumables',c||jsonb_build_object('issues',issues,
- 'audit',coalesce(c->'audit','[]')||jsonb_build_array(audit))),p_removed=>ARRAY[]::text[]);
+ committed:=public.zukait_commit_painting_issue_section(w.revision,a,c||jsonb_build_object('issues',issues,
+ 'audit',coalesce(c->'audit','[]')||jsonb_build_array(audit)));
  IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(
  SELECT 1 FROM public.workshop_state s WHERE s.id='main' AND s.data->'consumables'->'issues'=issues
  AND s.data->'consumables'->'audit' @> jsonb_build_array(audit))
