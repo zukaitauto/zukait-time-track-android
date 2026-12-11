@@ -1465,6 +1465,25 @@ Deno.serve(async (req: Request) => {
       return reply(result.body,result.status);
     }
 
+    if(action==='consumables_issue_mutation_command'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+      const c=body.command;
+      if(!c||!['CORRECT','CANCEL'].includes(c.operation)||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||typeof c.issueId!=='string'||!c.issueId.trim()||typeof c.reason!=='string'||!c.reason.trim()||c.reason.trim().length>240||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ISSUE_MUTATION'},400);
+      const correcting=c.operation==='CORRECT';
+      if(correcting&&(!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||c.lines.some((l:any)=>!l||typeof l.materialId!=='string'||!l.materialId||typeof l.brandId!=='string'||!l.brandId||typeof l.quantity!=='number'||!Number.isFinite(l.quantity)||l.quantity<=0)))return reply({ok:false,code:'INVALID_CORRECTION_LINES'},400);
+      const args={p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_issue_id:c.issueId,p_reason:c.reason.trim(),p_expected_revision:c.expectedRevision,...(correcting?{p_lines:c.lines.map((l:any)=>({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity}))}:{})};
+      const {data:committed,error}=await admin.rpc(correcting?'zukait_stock_painting_issue_correct_atomic':'zukait_stock_painting_issue_cancel_atomic',args);
+      if(error){
+        const code=String(error.message||'');
+        if(error.code==='42501')return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+        if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?'ISSUE_REVISION_CONFLICT':'REQUEST_ID_CONFLICT'},409);
+        if(['ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','JOB_CARD_INELIGIBLE','ACTUAL_RECORD_EXISTS','RESERVATION_IDENTITY_MISMATCH','NO_QUANTITY_CHANGE','INVALID_QUANTITY','INVALID_CORRECTION_LINES'].includes(code))return reply({ok:false,code},409);
+        throw error;
+      }
+      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,server_revision:committed.revision,replayed:committed.replayed===true});
+      return reply({ok:false,code:'ISSUE_COMMIT_UNCONFIRMED'},503);
+    }
+
     if(action==='consumables_issue_command'){
       if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
       const c=body.command;
