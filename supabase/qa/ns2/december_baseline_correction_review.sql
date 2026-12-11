@@ -1,7 +1,12 @@
 -- Explicitly approved maintenance only. Not an automatic migration.
 -- Execute in a single transaction as database administrator, after stock writes are frozen.
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 LOCK TABLE public.zukait_stock_balances, public.zukait_stock_movements IN SHARE ROW EXCLUSIVE MODE;
+-- Transactional trigger suspension on these two exclusively write-locked tables only.
+DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM public.zukait_ns2_write_control WHERE id AND frozen) THEN RAISE EXCEPTION 'Stock freeze required'; END IF; END $;
+ALTER TABLE public.zukait_stock_balances DISABLE TRIGGER ns2_freeze_guard;
+ALTER TABLE public.zukait_stock_movements DISABLE TRIGGER ns2_freeze_guard;
 DO $baseline$
 DECLARE x record; b record; m record; rid text; existing record;
 BEGIN
@@ -33,5 +38,7 @@ BEGIN
  END LOOP;
 END
 $baseline$;
+ALTER TABLE public.zukait_stock_balances ENABLE TRIGGER ns2_freeze_guard;
+ALTER TABLE public.zukait_stock_movements ENABLE TRIGGER ns2_freeze_guard;
 -- Deliberately rollback by default. A separately approved execution must replace this with COMMIT.
 ROLLBACK;
