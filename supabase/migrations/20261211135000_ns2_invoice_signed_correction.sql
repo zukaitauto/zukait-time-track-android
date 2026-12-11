@@ -12,7 +12,7 @@ declare
 begin
  select sc.user_id::text,sc.role into v_actor,v_role from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
  where ss.token_hash=nullif(p_session_hash,'') and ss.revoked_at is null and sc.active and not coalesce(sc.must_change,false);
- if v_actor is null or v_role<>'Manager' then raise exception 'MANAGER_ONLY' using errcode='42501'; end if;
+ if v_actor is null or v_role not in ('Manager','Accountant') then raise exception 'MANAGER_ONLY' using errcode='42501'; end if;
  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,128}$' then raise exception 'REQUEST_ID_REQUIRED'; end if;
  if jsonb_typeof(p_data) is distinct from 'object' or octet_length(p_data::text)>65536 then raise exception 'INVALID_INVOICE_CORRECTION'; end if;
  if exists(select 1 from jsonb_object_keys(p_data) k where k not in ('invoiceId','expectedRevision','lines','reason')) then raise exception 'INVALID_INVOICE_CORRECTION';end if;
@@ -86,7 +86,7 @@ declare
 begin
  select sc.user_id::text,sc.role into v_actor,v_role from public.staff_sessions ss join public.staff_credentials sc on sc.user_id=ss.user_id
  where ss.token_hash=nullif(p_session_hash,'') and ss.revoked_at is null and sc.active and not coalesce(sc.must_change,false);
- if v_actor is null or v_role<>'Manager' then raise exception 'MANAGER_ONLY' using errcode='42501';end if;
+ if v_actor is null or v_role not in ('Manager','Accountant') then raise exception 'MANAGER_ONLY' using errcode='42501';end if;
  if p_request_id is null or p_request_id !~ '^[a-zA-Z0-9_.:-]{1,128}$' then raise exception 'REQUEST_ID_REQUIRED';end if;
  if jsonb_typeof(p_data) is distinct from 'object' or octet_length(p_data::text)>4096 then raise exception 'INVALID_INVOICE_CORRECTION';end if;
  if exists(select 1 from jsonb_object_keys(p_data) k where k not in ('invoiceId','expectedRevision','reason')) then raise exception 'INVALID_INVOICE_CORRECTION';end if;
