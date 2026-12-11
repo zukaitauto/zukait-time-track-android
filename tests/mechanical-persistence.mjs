@@ -51,11 +51,14 @@ try{
  // Supply its private-schema prerequisite to the older schema-only QA baseline.
  await db.exec('create schema if not exists zukait_vehicle; revoke all on schema zukait_vehicle from public,anon,authenticated');
  const foundation='20261025073818_mechanical_department_inactive_foundation.sql',freshInstall=process.env.ZUKAIT_MECHANICAL_INSTALL_MODE==='fresh';
- const mechanicalMigrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&f.includes('_mechanical_')).sort();
+ const mechanicalMigrations=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&f.includes('_mechanical_')&&f!=='20261211115800_ns2_mechanical_prerequisite.sql').sort();
  const sharedVehicleRegistry='20261104143434_shared_vehicle_registry.sql';
  // This registry migration references independent Mechanical intake rows.
  // Install it after the Mechanical schema in both fresh and upgrade fixtures.
- for(const f of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&!f.includes('_job_identity_')&&(f!==sharedVehicleRegistry&&(freshInstall||!mechanicalMigrations.includes(f)))).sort())await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8').replaceAll('\r\n','\n'));
+ for(const f of fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&!f.includes('_job_identity_')&&(f!==sharedVehicleRegistry&&(freshInstall||!mechanicalMigrations.includes(f)))).sort()){
+  if(f==='20261211115900_ns2_signed_stock_and_painting.sql')for(const prerequisite of ['CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql','CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql'])await db.exec(fs.readFileSync('supabase/staged/'+prerequisite,'utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8').replaceAll('\r\n','\n'));
+ }
  await db.exec(fs.readFileSync('tests/fixtures/workshop-save-live-functions.sql','utf8').replaceAll('\r\n','\n'));await db.exec(fs.readFileSync('experiments/live-status-session-partition.sql','utf8').replaceAll('\r\n','\n'));
  await db.exec("insert into staff_credentials(user_id,display_name,role,department,password_hash,password_salt,must_change) values('QA_SUP','QA supervisor','Supervisor','QA_MECHANICAL','none','none',false),('QA_A','QA mechanic A','Employee','QA_MECHANICAL','none','none',false),('QA_B','QA mechanic B','Employee','QA_MECHANICAL','none','none',false),('QA_OTHER','Other','Employee','OTHER','none','none',false)");
  // Shared baseline now provides the session schema and least-privilege grants.
