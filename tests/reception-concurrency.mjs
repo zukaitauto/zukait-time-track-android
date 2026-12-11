@@ -76,7 +76,15 @@ try{
  control=new pg.Client({...config,database});a=new pg.Client({...config,database});b=new pg.Client({...config,database});
  await Promise.all([control.connect(),a.connect(),b.connect()]);
  await control.query(fs.readFileSync('tests/fixtures/reception-postgres17-baseline.sql','utf8').replaceAll('\r\n','\n').replace(/create role (anon|authenticated|service_role) ([^;]+);/g,(_,role,attributes)=>'do $$begin create role '+role+' '+attributes+';exception when duplicate_object then null;end$$;'));
- for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')&&!x.includes('_job_identity_')).sort()){try{await control.query(fs.readFileSync('supabase/migrations/'+file,'utf8').replaceAll('\r\n','\n'));}catch(error){error.message=file+': '+error.message;throw error;}}
+ for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')&&!x.includes('_job_identity_')).sort()){try{
+  // NS2 upgrades the existing invoice authority; reproduce its original installation in this fresh loopback-only database.
+  if(file==='20261211115900_ns2_signed_stock_and_painting.sql'){
+   for(const prerequisite of ['CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql','CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql']){
+    await control.query(fs.readFileSync('supabase/staged/'+prerequisite,'utf8'));
+   }
+  }
+  await control.query(fs.readFileSync('supabase/migrations/'+file,'utf8').replaceAll('\r\n','\n'));
+ }catch(error){error.message=file+': '+error.message;throw error;}}
  await control.query(fs.readFileSync('supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql','utf8').replaceAll('\r\n','\n'));
  for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.includes('_job_identity_')).sort())await control.query(fs.readFileSync('supabase/migrations/'+file,'utf8').replaceAll('\r\n','\n'));
  await control.query("insert into staff_credentials(user_id,display_name,role,department,password_hash,password_salt) values('QA-MGR','QA Manager','Manager','','not-a-credential','not-a-salt'),('QA-SUP','QA Supervisor','Supervisor','','not-a-credential','not-a-salt'),('QA-EMP','QA Employee','Employee','DENTING','not-a-credential','not-a-salt')");
