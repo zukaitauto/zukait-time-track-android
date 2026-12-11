@@ -24,3 +24,7 @@ Before production approval, verify existing migration versions and prerequisite 
 - Production read-only checks: no conflicting NS2 versions; four November carry-forward records totaling 11.4 L and OMR 38.300; ledger quantities and valuation reconcile. The rollback-default maintenance script is separate from migrations and requires explicit approval and fresh preflight.
 - Branch comparison: architecture-v2 has three commits not in integration, affecting latest-version.json and release-manifest.json only. Preserve current release metadata; no merge authorized.
 - Open: QA synthetic fixture provenance, native Android acceptance, final production prerequisite checks and explicit maintenance/deployment approval.
+
+## Invoice production authority compatibility
+
+Verified disposable PostgreSQL run 48835826240: Manager and Accountant role gates, 14 authorization cases, actual Accountant correction/cancellation, replay, stock valuation and audit, pending price reconciliation rejection with unchanged data, and retry after simulated reconciliation. Full price reconciliation RPC and authenticated Edge route acceptance are not established by this test. Production unchanged.
