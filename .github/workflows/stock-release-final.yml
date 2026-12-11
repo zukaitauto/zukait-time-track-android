@@ -23,7 +23,7 @@ jobs:
           set -e
           for f in cloud_sync.js consumables.js consumables_ui.js paint_module.js; do node --check "app/src/main/assets/$f"; done
           for f in database_fetch.js extensions/consumables_stock_api.js extensions/invoice_price_core.js extensions/painting_actual_api.js; do node --input-type=module --check < "supabase/functions/workshop-api/$f"; done
-          node --experimental-strip-types --input-type=module --check < supabase/functions/workshop-api/index.ts
+          node --experimental-strip-types --check supabase/functions/workshop-api/index.ts
           node -e 'const n=Math.max(0,...["PO-Zi001","PO-Zi099","PO-Zi100"].map(s=>Number(s.match(/^PO-Zi(\d+)$/i)?.[1]||0)))+1;if(n!==101)process.exit(1)'
       - uses: denoland/setup-deno@v2
         with:
@@ -40,4 +40,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: bash gradlew :app:assembleDebug --no-daemon
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle :app:assembleDebug --no-daemon
