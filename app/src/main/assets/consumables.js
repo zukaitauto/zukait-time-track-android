@@ -317,6 +317,7 @@
   }
   function managerCorrectIssue(state,id,patch,actor,reason){
     assertRole(actor?.role); const c=ensureState(state),row=c.issues.find(x=>x.id===id&&!x.voided); if(!row)throw new Error('ISSUE_NOT_FOUND');
+    if(row.department===DEPT)throw new Error('PAINTING_ATOMIC_CORRECTION_REQUIRED');
     if(!String(reason||'').trim())throw new Error('REASON_REQUIRED');
     const before=clone(row),next=clone(row);
     if(patch.colourCode!==undefined)next.colourCode=String(patch.colourCode||'');
@@ -355,6 +356,7 @@
   }
   function managerVoid(state,kind,id,actor,reason){
     assertRole(actor?.role,true); const c=ensureState(state),list=kind==='actual'?c.actuals:c.issues,row=list.find(x=>x.id===id&&!x.voided); if(!row)throw new Error('RECORD_NOT_FOUND');
+    if(kind!=='actual'&&row.department===DEPT)throw new Error('PAINTING_ATOMIC_CANCELLATION_REQUIRED');
     const why=String(reason||'').trim(); if(!why)throw new Error('REASON_REQUIRED');
     const before=clone(row); row.voided=true; row.voidedAt=Date.now(); row.voidedBy=actor.id; row.voidedByName=String(actor?.name||actor?.id||''); row.voidedByRole=String(actor?.role||''); row.voidReason=why;
     auditChange(c,kind==='actual'?'ACTUAL_VOIDED':'ISSUE_VOIDED',row,before,row,actor,why); return clone(row);

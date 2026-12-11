@@ -1,11 +1,12 @@
 name: Reusable release validator tests
 on:
   push:
-    branches: [refactor/reusable-release-approval, refactor/protected-publisher-validator, architecture-v2]
+    branches: [refactor/reusable-release-approval, refactor/protected-publisher-validator, architecture-v2, release/stock-only-20261211]
   pull_request:
     branches: [architecture-v2]
     paths:
       - 'scripts/reusable-release-*.cjs'
+      - 'scripts/reusable-release-v443-*'
       - 'tests/reusable-release-*.cjs'
       - '.github/workflows/reusable-release-tests.yml'
       - '.github/workflows/publish-approved-release.yml'
@@ -38,3 +39,6 @@ jobs:
       - run: node tests/reusable-release-publisher.cjs
       - run: node tests/reusable-release-v435-reception.cjs
       - run: node tests/reusable-release-v438-backend.cjs
+      - run: node tests/reusable-release-v439-schema.cjs
+      - run: node tests/reusable-release-v440.cjs
+      - run: node tests/reusable-release-v443-backend.cjs

@@ -1,0 +1,43 @@
+name: Stock full regression diagnostics
+on:
+  push:
+    branches: [release/stock-only-20261211]
+    paths: ['.github/workflows/stock-regression-diagnostics.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Collect every regression failure
+        shell: bash
+        run: |
+          failures=0
+          mkdir -p diagnostic-logs
+          while IFS= read -r command; do
+            case "$command" in
+              node\ *|ACCOUNTANT_TEST_ROLE=Manager\ node\ *|TEST_HISTORY_READER_COMPAT=true\ node\ *) ;;
+              *) continue ;;
+            esac
+            name=$(echo "$command" | tr -c 'a-zA-Z0-9._-' '_')
+            if bash -c "$command" > "diagnostic-logs/$name.log" 2>&1; then
+              echo "PASS $command"
+            else
+              echo "::error::FAIL $command"
+              tail -c 4000 "diagnostic-logs/$name.log"
+              failures=$((failures+1))
+            fi
+          done < scripts/ci-full-regression.sh
+          echo "Total failures: $failures"
+          test "$failures" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stock-regression-diagnostics
+          path: diagnostic-logs/

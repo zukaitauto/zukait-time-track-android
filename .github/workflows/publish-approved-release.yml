@@ -56,6 +56,7 @@ jobs:
               V435) echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV" ;;
               V438) echo "V438_JOB_IDENTITY_BACKEND=true" >> "$GITHUB_ENV" ;;
               V439|V440) echo "V439_RECOVERY_BACKEND=true" >> "$GITHUB_ENV" ;;
+              V443) echo "V443_STOCK_BACKEND=true" >> "$GITHUB_ENV" ;;
               V441) echo "V441_MATERIAL_BACKEND=true" >> "$GITHUB_ENV" ;;
               *) echo 'Unreviewed backend release' >&2; exit 1 ;;
             esac
@@ -70,8 +71,8 @@ jobs:
           test -s /tmp/zukait-release-verifier.cjs
           node --check /tmp/zukait-release-verifier.cjs
 
-      - name: Read back the live V435 production function
-        if: env.V435_RECEPTION_BACKEND == 'true' || env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true'
+      - name: Read back the approved live production function
+        if: env.V435_RECEPTION_BACKEND == 'true' || env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true' || env.V443_STOCK_BACKEND == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_FUNCTION_READ_TOKEN }}
         shell: bash
@@ -88,8 +89,8 @@ jobs:
           curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$URL" > after.json
           echo "ZUKAIT_PRODUCTION_READBACK=$READBACK" >> "$GITHUB_ENV"
 
-      - name: Read V438 production schema and staged identity control
-        if: env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true'
+      - name: Read applicable production schema evidence
+        if: env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true' || env.V443_STOCK_BACKEND == 'true'
         env:
           SUPABASE_DB_READ_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_DB_READ_TOKEN }}
         shell: bash
@@ -100,6 +101,7 @@ jobs:
           SCHEMA=scripts/reusable-release-v438-schema-readback.sql
           if [ "${V439_RECOVERY_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v439-schema-readback.sql; fi
           if [ "${V441_MATERIAL_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v441-schema-readback.sql; fi
+          if [ "${V443_STOCK_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v443-schema-readback.sql; fi
           jq -n --rawfile query "$SCHEMA" '{query:$query}' > "$ZUKAIT_PRODUCTION_READBACK/schema-request.json"
           curl --fail --silent --show-error --max-time 30 \
             -H "Authorization: Bearer $SUPABASE_DB_READ_TOKEN" \
@@ -111,6 +113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ZUKAIT_RELEASE_POLICY_COMMIT: ${{ vars.ZUKAIT_RELEASE_POLICY_COMMIT }}
+          ZUKAIT_V443_BACKEND_PIN: ${{ vars.ZUKAIT_V443_BACKEND_PIN }}
           ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
         shell: bash
         run: |
@@ -119,6 +122,7 @@ jobs:
           node scripts/reusable-release-preflight.cjs release-manifest.json > "$RUNNER_TEMP/reusable-preflight.json"
           mkdir -p "$RUNNER_TEMP/reusable-validator"
           cp scripts/reusable-release-*.cjs "$RUNNER_TEMP/reusable-validator/"
+          cp scripts/reusable-release-v443-production-baseline.json "$RUNNER_TEMP/reusable-validator/"
           cp scripts/verify-v435-reception-backend.cjs "$RUNNER_TEMP/reusable-validator/"
           cp release-manifest.json "$RUNNER_TEMP/reusable-manifest.json"
           ID=$(jq -er '.candidate.signedArtifactId' "$RUNNER_TEMP/reusable-manifest.json")

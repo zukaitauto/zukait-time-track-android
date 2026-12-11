@@ -1,0 +1,210 @@
+name: NS2 clean installation PG17
+on:
+  push:
+    branches: [release/stock-only-20261211]
+    paths:
+      - '.github/workflows/ns2-clean-install-pg17.yml'
+      - 'supabase/qa/ns2/mechanical_prerequisite.sql'
+      - 'supabase/qa/ns2/december_baseline_correction_review.sql'
+      - 'supabase/migrations/*ns2*.sql'
+permissions:
+  contents: read
+jobs:
+  clean-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_ns2_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_ns2_only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install prerequisite schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in tests/fixtures/reception-postgres17-baseline.sql supabase/migrations/20261123130611_consumables_stock_compact_installation.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_APPLY.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql supabase/staged/ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql supabase/staged/ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql; do
+            echo "Installing $f"
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Install seven ordered migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in 20261211115800_ns2_mechanical_prerequisite.sql 20261211115900_ns2_signed_stock_and_painting.sql 20261211120000_consumables_stock_counted_read.sql 20261211120100_ns2_invoice_authority.sql 20261211130000_ns2_painting_historical_compatibility.sql 20261211135000_ns2_invoice_signed_correction.sql 20261211140000_ns2_stock_write_freeze.sql; do
+            echo "Installing $f"
+            psql -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$f"
+            echo "PASS $f"
+          done
+          echo 'PASS: all seven ordered SQL files installed on disposable PG17'
+      - name: Verify Mechanical prerequisite permissions and reapplication
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261211115800_ns2_mechanical_prerequisite.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE t text;
+          BEGIN
+            FOREACH t IN ARRAY ARRAY['zukait_stock_mechanical_issues','zukait_stock_mechanical_lines','zukait_stock_mechanical_returns'] LOOP
+              IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=('public.'||t)::regclass)
+                OR has_table_privilege('anon','public.'||t,'SELECT,INSERT,UPDATE,DELETE')
+                OR has_table_privilege('authenticated','public.'||t,'SELECT,INSERT,UPDATE,DELETE')
+                OR NOT has_table_privilege('service_role','public.'||t,'INSERT')
+              THEN RAISE EXCEPTION 'Unexpected Mechanical permissions: %',t; END IF;
+            END LOOP;
+          END $$;
+          SQL
+      - name: Verify invoice authority and reconciliation guard
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $check$
+          DECLARE f regprocedure; body text;
+          BEGIN
+            FOREACH f IN ARRAY ARRAY['public.zukait_purchase_invoice_correct_lines(text,text,jsonb)'::regprocedure,'public.zukait_purchase_invoice_cancel(text,text,jsonb)'::regprocedure] LOOP
+              SELECT prosrc INTO body FROM pg_proc WHERE oid=f;
+              IF position('v_role is null' in body)=0 OR position('''Manager'',''Accountant''' in body)=0 OR position('INVOICE_PRICE_RECONCILIATION_REQUIRED' in body)=0 THEN
+                RAISE EXCEPTION 'Invoice authority or reconciliation missing: %',f;
+              END IF;
+              IF has_function_privilege('anon',f,'EXECUTE') OR has_function_privilege('authenticated',f,'EXECUTE') OR NOT has_function_privilege('service_role',f,'EXECUTE') THEN
+                RAISE EXCEPTION 'Invoice execution grants invalid: %',f;
+              END IF;
+            END LOOP;
+            IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.zukait_purchase_invoices'::regclass AND tgfoid='public.zukait_invoice_price_reconciliation_guard()'::regprocedure AND tgenabled='O') THEN
+              RAISE EXCEPTION 'Invoice price guard missing';
+            END IF;
+          END $check$;
+          SQL
+      - name: Execute invoice role authorization tests
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          ALTER TABLE public.staff_credentials DROP CONSTRAINT staff_credentials_role_check;
+          ALTER TABLE public.staff_credentials ADD CONSTRAINT staff_credentials_role_check CHECK (role IN ('Employee','Supervisor','Manager','Purchaser','Accountant','Reception'));
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,must_change)
+          SELECT 'ns2-'||r,r,r,'QA','synthetic','synthetic',false FROM unnest(ARRAY['Manager','Accountant','Employee','Supervisor','Purchaser','Reception']) r;
+          INSERT INTO public.staff_sessions(token_hash,user_id) SELECT 'token-'||role,user_id FROM public.staff_credentials WHERE user_id LIKE 'ns2-%';
+          DO $roles$
+          DECLARE r text; f text; expected text; actual text;
+          BEGIN
+            FOREACH r IN ARRAY ARRAY['Manager','Accountant','Employee','Supervisor','Purchaser','Reception','Unknown'] LOOP
+              FOREACH f IN ARRAY ARRAY['zukait_purchase_invoice_correct_lines','zukait_purchase_invoice_cancel'] LOOP
+                expected:=CASE WHEN r IN ('Manager','Accountant') THEN 'REQUEST_ID_REQUIRED' ELSE 'MANAGER_ONLY' END;
+                actual:=NULL;
+                BEGIN
+                  EXECUTE format('SELECT public.%I($1,$2,$3)',f) USING 'token-'||r,NULL::text,'{}'::jsonb;
+                EXCEPTION WHEN OTHERS THEN actual:=SQLERRM;
+                END;
+                IF actual IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Role test failed: % % expected % got %',r,f,expected,actual; END IF;
+                RAISE NOTICE 'PASS % %',r,f;
+              END LOOP;
+            END LOOP;
+          END $roles$;
+          ROLLBACK;
+          SQL
+      - name: Execute signed invoice correction and cancellation
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          ALTER TABLE public.staff_credentials DROP CONSTRAINT staff_credentials_role_check;
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,must_change) VALUES ('ns2-accountant','QA Accountant','Accountant','QA','synthetic','synthetic',false);
+          INSERT INTO public.staff_sessions(token_hash,user_id) VALUES ('ns2-accountant-token','ns2-accountant');
+          INSERT INTO public.zukait_stock_material_keys(material_id,unit) VALUES ('ns2-invoice-m','Liter');
+          INSERT INTO public.zukait_stock_brand_keys(brand_id) VALUES ('ns2-invoice-b');
+          INSERT INTO public.zukait_stock_balances(material_id,brand_id,unit,physical,stock_value) VALUES ('ns2-invoice-m','ns2-invoice-b','Liter',2,4);
+          INSERT INTO public.zukait_stock_movements(material_id,brand_id,action,physical_delta,cost_delta,actor_id,request_id) VALUES ('ns2-invoice-m','ns2-invoice-b','PURCHASE',2,4,'ns2-accountant','ns2-invoice-purchase');
+          INSERT INTO public.zukait_purchase_invoices(id,request_id,actor_id,fingerprint,supplier,invoice_number,invoice_key,invoice_date,lines,total_amount)
+          VALUES ('00000000-0000-4000-8000-000000000052','ns2-invoice-create','ns2-accountant','{}','QA','52','ns2-invoice-key',current_date,'[{"materialId":"ns2-invoice-m","brandId":"ns2-invoice-b","unit":"Liter","quantity":2,"price":2,"priceMethod":"unit","unitPrice":2,"totalAmount":4,"stockReceiptId":"ns2-invoice-purchase"}]',4);
+          DO $invoice$
+          DECLARE payload jsonb; receipt jsonb; replay jsonb; rev integer;
+          BEGIN
+            SELECT revision INTO rev FROM public.zukait_purchase_invoices WHERE request_id='ns2-invoice-create';
+            payload:=jsonb_build_object('invoiceId','00000000-0000-4000-8000-000000000052','expectedRevision',rev,'reason','QA correction','lines','[{"materialId":"ns2-invoice-m","brandId":"ns2-invoice-b","unit":"Liter","quantity":3,"price":2,"priceMethod":"unit"}]'::jsonb);
+            INSERT INTO public.zukait_invoice_price_applications(invoice_id,invoice_revision,request_id,actor_id,fingerprint,receipt,workshop_revision) VALUES ('00000000-0000-4000-8000-000000000052',rev,'ns2-price','ns2-accountant','{}','{}',1);
+            BEGIN
+              PERFORM public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
+              RAISE EXCEPTION 'Unexpected correction success';
+            EXCEPTION WHEN OTHERS THEN
+              IF SQLERRM <> 'INVOICE_PRICE_RECONCILIATION_REQUIRED' THEN RAISE; END IF;
+            END;
+            BEGIN
+              PERFORM public.zukait_purchase_invoice_cancel('ns2-accountant-token','ns2-cancel',jsonb_build_object('invoiceId','00000000-0000-4000-8000-000000000052','expectedRevision',rev,'reason','QA cancellation'));
+              RAISE EXCEPTION 'Unexpected cancellation success';
+            EXCEPTION WHEN OTHERS THEN
+              IF SQLERRM <> 'INVOICE_PRICE_RECONCILIATION_REQUIRED' THEN RAISE; END IF;
+            END;
+            IF NOT EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='ns2-invoice-m' AND physical=2 AND stock_value=4) OR EXISTS(SELECT 1 FROM public.zukait_purchase_invoice_audit WHERE invoice_id='00000000-0000-4000-8000-000000000052') OR (SELECT count(*) FROM public.zukait_stock_movements WHERE material_id='ns2-invoice-m')<>1 OR NOT EXISTS(SELECT 1 FROM public.zukait_purchase_invoices WHERE request_id='ns2-invoice-create' AND revision=rev AND status='posted') THEN RAISE EXCEPTION 'Rejected operation changed data'; END IF;
+            RAISE NOTICE 'PASS pending price reconciliation blocks correction and cancellation without changes';
+            UPDATE public.zukait_invoice_price_applications SET reconciled_at=now() WHERE request_id='ns2-price';
+            receipt:=public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
+            replay:=public.zukait_purchase_invoice_correct_lines('ns2-accountant-token','ns2-correct',payload);
+            IF receipt IS DISTINCT FROM replay OR NOT EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='ns2-invoice-m' AND physical=3 AND stock_value=6) THEN RAISE EXCEPTION 'Correction or replay failed'; END IF;
+            payload:=jsonb_build_object('invoiceId','00000000-0000-4000-8000-000000000052','expectedRevision',rev+1,'reason','QA cancellation');
+            receipt:=public.zukait_purchase_invoice_cancel('ns2-accountant-token','ns2-cancel',payload);
+            replay:=public.zukait_purchase_invoice_cancel('ns2-accountant-token','ns2-cancel',payload);
+            IF receipt IS DISTINCT FROM replay OR receipt->>'status' IS DISTINCT FROM 'cancelled' OR NOT EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='ns2-invoice-m' AND physical=0 AND stock_value=0) OR (SELECT count(*) FROM public.zukait_purchase_invoice_audit WHERE invoice_id='00000000-0000-4000-8000-000000000052')<>2 OR (SELECT count(*) FROM public.zukait_stock_movements WHERE material_id='ns2-invoice-m')<>3 THEN RAISE EXCEPTION 'Cancellation, replay or audit failed'; END IF;
+            RAISE NOTICE 'PASS Accountant correction, cancellation, replay, stock and audit';
+          END $invoice$;
+          ROLLBACK;
+          SQL
+      - name: Verify December baseline correction on synthetic records
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TEMP TABLE seed(m text,b text,q numeric,v numeric);
+          INSERT INTO seed VALUES
+          ('mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b','brand-e94ecd0b-e49c-4de0-a59f-0f0392afab2d',6.4,9),
+          ('mat-6b7f9082-6a1b-4b5f-b725-3d30eb96c655','brand-8ab2074b-17f3-4777-9635-42c516d964c2',2,11),
+          ('mat-6b7f9082-6a1b-4b5f-b725-3d30eb96c655','brand-b522a7ac-5e25-4478-8baa-d1218cd1465a',1,5.3),
+          ('mat-bb11a6ab-c44f-45c0-b909-de94ea534f94','brand-9603cb15-39d4-4eef-8145-999ae11ef2ea',2,13);
+          INSERT INTO public.zukait_stock_material_keys(material_id,unit) SELECT DISTINCT m,'Liter' FROM seed;
+          INSERT INTO public.zukait_stock_brand_keys(brand_id) SELECT b FROM seed;
+          INSERT INTO public.zukait_stock_balances(material_id,brand_id,unit,physical,stock_value) SELECT m,b,'Liter',q,v FROM seed;
+          INSERT INTO public.zukait_stock_movements(material_id,brand_id,action,physical_delta,cost_delta,actor_id,request_id,recorded_at) SELECT m,b,CASE WHEN v IN (5.3,13) THEN 'PURCHASE' ELSE 'OPENING' END,q,v,'synthetic','seed:'||b,CASE WHEN v IN (5.3,13) THEN '2026-11-28'::timestamptz ELSE '2026-11-24'::timestamptz END FROM seed;
+          INSERT INTO public.zukait_stock_movements(material_id,brand_id,action,physical_delta,cost_delta,actor_id,request_id,recorded_at) VALUES
+          ('mat-bb11a6ab-c44f-45c0-b909-de94ea534f94','brand-9603cb15-39d4-4eef-8145-999ae11ef2ea','PURCHASE',3,19.5,'synthetic','dec-purchase','2026-12-07 12:59:02+00'),
+          ('mat-bb11a6ab-c44f-45c0-b909-de94ea534f94','brand-9603cb15-39d4-4eef-8145-999ae11ef2ea','ADJUST',-3,-19.5,'synthetic','dec-adjust','2026-12-07 13:27:35+00');
+          SQL
+          f=supabase/qa/ns2/december_baseline_correction_review.sql
+          if psql -X -v ON_ERROR_STOP=1 -f "$f" > /tmp/ns2-unfrozen.log 2>&1; then exit 1; fi
+          cat /tmp/ns2-unfrozen.log
+          grep -F "ERROR:  Stock freeze required" /tmp/ns2-unfrozen.log
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
+          psql -X -v ON_ERROR_STOP=1 -f "$f"
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 0
+          sed 's/^ROLLBACK;$/COMMIT;/' "$f" > /tmp/ns2-test-commit.sql
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=false where id"
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_stock_balances set physical=7 where material_id='mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b'"
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
+          if psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql > /tmp/ns2-stale.log 2>&1; then exit 1; fi
+          cat /tmp/ns2-stale.log
+          grep -F "ERROR:  Baseline changed; review required" /tmp/ns2-stale.log
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 0
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=false where id"
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_stock_balances set physical=6.4 where material_id='mat-2db32c28-c47f-4e6c-b5f7-54e12db4dc6b'"
+          psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_ns2_write_control set frozen=true where id"
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/ns2-test-commit.sql
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'ns2-dec-baseline:%'")" = 4
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where request_id like 'seed:%'")" = 4
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_balances where physical<>0 or stock_value<>0")" = 0
+          test "$(psql -XAtc "select count(*) from public.zukait_stock_movements where (request_id='dec-purchase' and action='PURCHASE' and physical_delta=3 and cost_delta=19.5) or (request_id='dec-adjust' and action='ADJUST' and physical_delta=-3 and cost_delta=-19.5)")" = 2
+          test "$(psql -XAtc "select frozen from public.zukait_ns2_write_control where id")" = t
+          test "$(psql -XAtc "select count(*) from pg_trigger where tgname='ns2_freeze_guard' and tgenabled='O' and tgrelid in ('public.zukait_stock_balances'::regclass,'public.zukait_stock_movements'::regclass)")" = 2
+          if psql -X -v ON_ERROR_STOP=1 -c "update public.zukait_stock_balances set physical=physical" > /tmp/ns2-guard.log 2>&1; then exit 1; fi
+          cat /tmp/ns2-guard.log
+          grep -F "ERROR:  NS2_STOCK_WRITES_FROZEN" /tmp/ns2-guard.log
+          echo 'PASS rollback, stale balance rejection, correction, replay, historical and December preservation'

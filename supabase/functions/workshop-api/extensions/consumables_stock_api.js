@@ -6,6 +6,9 @@ const managerActions = new Set(['OPENING','ADJUST','MINIMUM']);
 const allowedCommands = new Set(['OPENING','PURCHASE','RESERVE','CHANGE','CANCEL','FINALISE','RETURN','ADJUST','MINIMUM','MECHANICAL_ISSUE','MECHANICAL_RETURN']);
 const allowedKeys = new Set(['action','operation','command','requestId','data','materialId','brandId','jobCard','cursor','page','origin','department']);
 const bad = (code,status=400) => ({status,body:{ok:false,code}});
+export function isStockWriteFrozen(error) {
+  return error?.code==='55000'&&error.message==='NS2_STOCK_WRITES_FROZEN';
+}
 const good = data => ({status:200,body:{ok:true,...data}});
 function safeId(value, limit=120) {
   const s=String(value||'').trim();
@@ -53,6 +56,7 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
         return bad('invalid_invoice');
       const {data:invoice,error}=await admin.rpc('zukait_purchase_invoice_save',{p_session_hash:sessionHash,p_request_id:requestId,p_data:data});
       if(error){
+        if(isStockWriteFrozen(error))return bad('stock_writes_frozen',423);
         const msg=String(error.message||'');
         const allowed=['STOCK_FORBIDDEN','REQUEST_ID_CONFLICT','INVALID_INVOICE','INVOICE_REFERENCE_REQUIRED','INVALID_INVOICE_DATE','INVALID_INVOICE_LINES','INVALID_INVOICE_LINE','DUPLICATE_MATERIAL_BRAND','INVALID_STOCK_IDENTITY','STOCK_PAIR_NOT_LINKED','STOCK_UNIT_CONFLICT','PIECE_WHOLE_REQUIRED','INVALID_LINE_TOTAL','INVALID_INVOICE_TOTAL'];
         if(msg==='STOCK_FORBIDDEN')return bad('stock_forbidden',403);
@@ -78,6 +82,7 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
       const rpc=operation==='INVOICE_CANCEL'?'zukait_purchase_invoice_cancel':operation==='INVOICE_CORRECT_HEADER'?'zukait_purchase_invoice_correct_header':'zukait_purchase_invoice_correct_lines';
       const {data:invoice,error}=await admin.rpc(rpc,{p_session_hash:sessionHash,p_request_id:requestId,p_data:data});
       if(error){
+        if(isStockWriteFrozen(error))return bad('stock_writes_frozen',423);
         const msg=String(error.message||'');
         if(msg==='MANAGER_ONLY')return bad('manager_only',403);
         if(error.code==='23505')return bad(msg==='REQUEST_ID_CONFLICT'?'request_id_conflict':'duplicate_invoice',409);
@@ -300,6 +305,7 @@ export async function consumablesStockApi(admin,user,body,{enabled=false,writesE
       mechanical?{p_session_hash:sessionHash,p_request_id:requestId,p_data:data}:
         {p_session_hash:sessionHash,p_request_id:requestId,p_action:command,p_data:data});
     if(error) {
+      if(isStockWriteFrozen(error))return bad('stock_writes_frozen',423);
       const message=String(error.message||'').trim();
       const codes=new Set(['STOCK_FORBIDDEN','MANAGER_ONLY','INSUFFICIENT_STOCK',
         'OPENING_STOCK_REQUIRED','STOCK_MASTER_KEY_NOT_FOUND','OPENING_ALREADY_RECORDED',

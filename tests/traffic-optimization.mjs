@@ -17,7 +17,7 @@ function cloud(before){
   const meter=trafficMeter(async(_url,opts)=>{
     const p=JSON.parse(opts.body);return new Response(JSON.stringify({ok:true,revision:serverRevision,...(p.action==='load'?{data:fixture}:p.action==='live_status'?{rows:[],server_time:clock}:{server_time:clock})}));
   });
-  const c={cloudRevision:1,cloudDirty:false,cloudPushing:false,pullInFlight:false,revisionProbeInFlight:false,liveInFlight:false,
+  const c={paintConfirmedRevision:0,cloudRevision:1,cloudDirty:false,cloudPushing:false,pullInFlight:false,revisionProbeInFlight:false,liveInFlight:false,
     lastRevisionProbeAt:0,lastProbedRevision:-1,lastVisibleSyncAt:0,initialDone:true,lastSyncedState:structuredClone(fixture),state:structuredClone(fixture),dirtyGeneration:0,
     cloudApplying:false,lastSuccessfulSyncAt:0,lastSyncError:'',consecutiveSyncErrors:0,conflictAlerted:false,
     liveStatusRows:[],liveStatusRevision:1,liveStatusLastFetchedAt:0,liveStatusServerTime:0,

@@ -1,3 +1,4 @@
+import { paintingActualApi } from "./extensions/painting_actual_api.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
@@ -6,7 +7,7 @@ import { employeeTimeSections } from "./extensions/employee_time_sections.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
 import { invoicePriceApplyApi } from "./extensions/invoice_price_apply_api.js";
-import { consumablesStockApi } from "./extensions/consumables_stock_api.js";
+import { consumablesStockApi, isStockWriteFrozen } from "./extensions/consumables_stock_api.js";
 import { stockMasterApi } from "./extensions/stock_master_api.js";
 import { vehicleIndexApprovalApi } from "./extensions/vehicle_index_approval_api.js";
 import { vehicleIndexReadApi } from "./extensions/vehicle_index_read_api.js";
@@ -502,8 +503,15 @@ function validateConsumablesManagerCorrections(candidate,current,user) {
   const invoiceIssue=validateInvoicePriceAuthority(candidate,current);if(invoiceIssue)return invoiceIssue;
   const oldActuals=new Map((current?.consumables?.actuals||[]).filter((x:any)=>x?.id).map((x:any)=>[String(x.id),x]));
   const newActuals=new Map((candidate?.consumables?.actuals||[]).filter((x:any)=>x?.id).map((x:any)=>[String(x.id),x]));
+  const stockQuantities=(row:any)=>(row?.lines||[]).map(({materialId,brandId,actualQuantity}:any)=>({materialId,brandId,actualQuantity}));
+  for(const [id,after] of newActuals){
+    if((after as any)?.stockReceipts&&!((oldActuals.get(id) as any)?.stockReceipts))return 'actual_stock_server_owned';
+  }
   for(const [id,before] of oldActuals){
     const after:any=newActuals.get(id);
+    if((before as any)?.stockReceipts&&(!after||!same((before as any).stockReceipts,after.stockReceipts)||
+      !same(stockQuantities(before),stockQuantities(after))||(before as any).locked!==after.locked||
+      (before as any).voided!==after.voided||(before as any).nilActual!==after.nilActual))return 'actual_stock_reconciliation_required';
     if(!after || same(before,after)) continue;
     const protectedChange=!same(before?.lines,after?.lines)||Number(before?.totalCost||0)!==Number(after?.totalCost||0)||before?.voided!==after?.voided;
     if(!protectedChange) continue;
@@ -517,6 +525,15 @@ function validateConsumablesManagerCorrections(candidate,current,user) {
   }
   const oldIssues=new Map((current?.consumables?.issues||[]).filter((x:any)=>x?.id).map((x:any)=>[String(x.id),x]));
   const newIssues=new Map((candidate?.consumables?.issues||[]).filter((x:any)=>x?.id).map((x:any)=>[String(x.id),x]));
+  // Painting reservations and their workshop issue rows are one atomic authority.
+  // Legacy state saves may retain these rows but must never create, replace or delete them.
+  const stockPaintingIssue=(row:any)=>row?.department==='Painting';
+  for(const [id,after] of newIssues){
+    if(stockPaintingIssue(after)&&!stockPaintingIssue(oldIssues.get(id)))return 'painting_issue_stock_server_owned';
+  }
+  for(const [id,before] of oldIssues){
+    if(stockPaintingIssue(before)&&!same(before,newIssues.get(id)))return 'painting_issue_atomic_mutation_required';
+  }
   for(const [id,before] of oldIssues){
     const after:any=newIssues.get(id);
     if(!after || same(before,after)) continue;
@@ -1431,6 +1448,131 @@ Deno.serve(async (req: Request) => {
       return reply({ok:false,code:'material_nil_retry_required'},409);
     }
 
+    // Task 04.3: server-owned creation; CAS retries never overwrite a newer section.
+    if(action==='painting_actual_command'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+      if(!body.command||JSON.stringify(body.command).length>32000)return reply({ok:false,code:'INVALID_ACTUAL'},400);
+      const result=await paintingActualApi(admin,user,body.command,await sha256Hex(token),sha256Hex);
+      return reply(result.body,result.status);
+    }
+
+    if(action==='consumables_issue_mutation_command'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+      const c=body.command;
+      if(!c||!['CORRECT','CANCEL'].includes(c.operation)||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||typeof c.issueId!=='string'||!c.issueId.trim()||typeof c.reason!=='string'||!c.reason.trim()||c.reason.trim().length>240||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ISSUE_MUTATION'},400);
+      const correcting=c.operation==='CORRECT';
+      if(correcting&&(!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||c.lines.some((l:any)=>!l||typeof l.materialId!=='string'||!l.materialId||typeof l.brandId!=='string'||!l.brandId||typeof l.quantity!=='number'||!Number.isFinite(l.quantity)||l.quantity<=0)))return reply({ok:false,code:'INVALID_CORRECTION_LINES'},400);
+      const args={p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_issue_id:c.issueId,p_reason:c.reason.trim(),p_expected_revision:c.expectedRevision,...(correcting?{p_lines:c.lines.map((l:any)=>({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity}))}:{})};
+      const {data:committed,error}=await admin.rpc(correcting?'zukait_stock_painting_issue_correct_atomic':'zukait_stock_painting_issue_cancel_atomic',args);
+      if(error){
+        const code=String(error.message||'');
+        if(error.code==='42501')return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+        if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?'ISSUE_REVISION_CONFLICT':'REQUEST_ID_CONFLICT'},409);
+        if(['ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','JOB_CARD_INELIGIBLE','ACTUAL_RECORD_EXISTS','RESERVATION_IDENTITY_MISMATCH','NO_QUANTITY_CHANGE','INVALID_QUANTITY','INVALID_CORRECTION_LINES'].includes(code))return reply({ok:false,code},409);
+        throw error;
+      }
+      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,server_revision:committed.revision,replayed:committed.replayed===true});
+      return reply({ok:false,code:'ISSUE_COMMIT_UNCONFIRMED'},503);
+    }
+
+    if(action==='consumables_issue_command'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+      const c=body.command;
+      if(!c||!['ISSUE','ADDITIONAL'].includes(c.operation)||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,100}$/.test(c.clientRequestId)||!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ISSUE'},400);
+      const kind=c.operation==='ADDITIONAL'?'additional':'issued';
+      const no=String(c.jobCard||'').trim().toUpperCase();
+      if(!no||no==='ID001')return reply({ok:false,code:'JOB_CARD_REQUIRED'},400);
+      const requested=c.lines.map((l:any)=>({materialId:String(l?.materialId||''),brandId:String(l?.brandId||''),quantity:Number(l?.quantity)}));
+      if(requested.some((l:any)=>!Number.isFinite(l.quantity)||l.quantity<=0))return reply({ok:false,code:'INVALID_QUANTITY'},400);
+      const fingerprint=await sha256Hex(JSON.stringify({no,requested,...(kind==='additional'?{kind}:{})}));
+      for(let attempt=0;attempt<3;attempt++){
+        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+        if(readError)throw readError;
+        const state=current.data,cons=state.consumables||{},issues=Array.isArray(cons.issues)?cons.issues:[],actuals=Array.isArray(cons.actuals)?cons.actuals:[];
+        const prior=issues.find((x:any)=>x.clientRequestId===c.clientRequestId);
+        if(prior){
+          if(prior.createdBy!==user.id||prior.requestFingerprint!==fingerprint)return reply({ok:false,code:'REQUEST_CONFLICT'},409);
+          return reply({ok:true,receipt:prior,server_revision:current.revision,replayed:true});
+        }
+        const job=(state.jobs||[]).find((j:any)=>String(j.no).toUpperCase()===no);
+        if(!job||job.deleted||job.archived||job.cancelled||job.delivered||['CANCELLED','ARCHIVED','DELETED','DELIVERED'].includes(String(job.status||'').toUpperCase()))return reply({ok:false,code:'JOB_CARD_INELIGIBLE'},409);
+        if(kind==='issued'&&issues.some((x:any)=>!x.voided&&x.type==='issued'&&x.department==='Painting'&&x.jobCard===no))return reply({ok:false,code:'ISSUED_ALREADY_FINISHED'},409);
+        if(actuals.some((x:any)=>!x.voided&&x.locked&&x.department==='Painting'&&x.jobCard===no))return reply({ok:false,code:'ACTUAL_ALREADY_FINISHED'},409);
+        const lines=[];
+        for(const l of requested){
+          const m=(cons.materials||[]).find((x:any)=>x.id===l.materialId&&x.active!==false),b=(cons.brands||[]).find((x:any)=>x.id===l.brandId&&x.active!==false);
+          if(!m||!b)return reply({ok:false,code:!m?'MATERIAL_NOT_FOUND':'BRAND_NOT_FOUND'},400);
+          if(m.department&&!['Unassigned','Painting','Both'].includes(m.department))return reply({ok:false,code:'MATERIAL_DEPARTMENT_FORBIDDEN'},400);
+          lines.push({no:lines.length+1,materialId:m.id,brandId:b.id,unit:m.unit,quantity:l.quantity});
+        }
+        const row={id:kind+'-'+c.clientRequestId,type:kind,department:'Painting',jobCard:job.no,vehicle:String(job.vehicle||job.make||''),colourCode:String(job.colorCode||job.colourCode||''),mainPainterId:String(c.mainPainterId||''),allottedSupervisorId:String(c.allottedSupervisorId||user.id),lines,clientRequestId:c.clientRequestId,requestFingerprint:fingerprint,locked:true,createdAt:Date.now(),createdBy:user.id,createdByName:String(user.name||user.id),createdByRole:user.role};
+        const {data:committed,error}=await admin.rpc('zukait_stock_painting_issue_atomic',{p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_job_card:job.no,p_lines:lines,p_row:row,p_expected_revision:Number(current.revision)});
+        if(error){
+          if(error.code==='40001')continue;
+          throw error;
+        }
+        if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,server_revision:committed.revision,replayed:committed.replayed===true});
+        return reply({ok:false,code:'ISSUE_COMMIT_UNCONFIRMED'},503);
+      }
+      return reply({ok:false,code:'ISSUE_RETRY_REQUIRED'},409);
+    }
+
+    if(action==='paint_po_command'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'paint_po_forbidden'},403);
+      const c=body.command;
+      if(!c||c.operation!=='CREATE'||typeof c.requestId!=='string'||!/^[a-zA-Z0-9-]{16,100}$/.test(c.requestId)||JSON.stringify(c).length>32000)return reply({ok:false,code:'paint_po_invalid'},400);
+      const no=String(c.jobCard||'').trim().toUpperCase(),kind=c.orderType;
+      const nil=c.nilPaintPurchase===true;
+      const vendor=nil?'':String(c.vendor||'').trim(),reason=nil?'Leftover Paint':String(c.remarks||'').trim(),colorCode=String(c.colorCode||'').trim();
+      if(!no||no==='ID001'||!['MAIN','ADDITIONAL'].includes(kind)||(!nil&&!vendor)||vendor.length>200||reason.length>2000||colorCode.length>100||!Array.isArray(c.lines)||(!nil&&!c.lines.length)||c.lines.length>100||(nil&&(kind!=='MAIN'||c.lines.length!==0))||kind==='ADDITIONAL'&&!reason)return reply({ok:false,code:'paint_po_invalid'},400);
+      const lines=c.lines.map((l:any,i:number)=>({id:'paint-line-'+c.requestId+'-'+i,paintType:String(l?.paintType||''),quantity:Number(l?.quantity),unit:'Liter'}));
+      if(lines.some((l:any)=>!['2K Paint','Base Coat','Pearl Coat'].includes(l.paintType)||!Number.isFinite(l.quantity)||l.quantity<=0||l.quantity>10000))return reply({ok:false,code:'paint_po_invalid_lines'},400);
+      const fingerprint=await sha256Hex(JSON.stringify({no,kind,nil,vendor,reason,colorCode,lines,parentOrderId:c.parentOrderId||null}));
+      for(let attempt=0;attempt<3;attempt++){
+        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+        if(readError)throw readError;
+        const state=current.data,paint=state.paintPurchasing||{},orders=Array.isArray(paint.orders)?paint.orders:[],audit=Array.isArray(paint.audit)?paint.audit:[];
+        const old=audit.find((x:any)=>x.requestId===c.requestId);
+        if(old){
+          if(old.by!==String(user.id)||old.requestFingerprint!==fingerprint)return reply({ok:false,code:'paint_po_request_conflict'},409);
+          return reply({ok:true,receipt:old,server_revision:current.revision,replayed:true});
+        }
+        const job=(state.jobs||[]).find((j:any)=>String(j.no||'').toUpperCase()===no);
+        if(!job)return reply({ok:false,code:'paint_po_job_not_found'},404);
+        if(job.deleted||job.archived||job.cancelled||job.delivered||['CANCELLED','ARCHIVED','DELETED','DELIVERED'].includes(String(job.status||'').toUpperCase()))return reply({ok:false,code:'paint_po_job_ineligible'},409);
+        if((state.pendingMaterialNil||[]).some((x:any)=>x.active&&x.kind==='paint'&&String(x.jobCard).toUpperCase()===no))return reply({ok:false,code:'paint_po_nil_conflict'},409);
+        const parent=paintOrderRules.primaryOrder(orders,no);
+        if(kind==='MAIN'&&parent||kind==='ADDITIONAL'&&(!parent||String(parent.id)!==String(c.parentOrderId)))return reply({ok:false,code:'paint_po_parent_conflict'},409);
+        const next=Math.max(0,...orders.map((o:any)=>Number(String(o.poNumber||'').match(/^PO-Zi(\d+)$/i)?.[1]||0)))+1;
+        const at=Date.now(),id='paint-po-'+c.requestId;
+        if(orders.some((o:any)=>o.id===id))return reply({ok:false,code:'paint_po_request_conflict'},409);
+        const modelYear=[job.year,job.modelYear,job.vehicleYear,job.model_year,job.vehicle_year,[job.vehicle,job.make,job.model].filter(Boolean).join(' ')].map(v=>String(v??'').match(/\b(19\d{2}|20\d{2})\b/)?.[1]).find(Boolean)||'';
+        const assignments=(Array.isArray(state.assign)?state.assign:[]).filter((a:any)=>a&&!a.cancelled&&a.job===job.no).sort((a:any,b:any)=>(b.assignedAt||0)-(a.assignedAt||0));
+        const supervisorId=assignments.find((a:any)=>a.assignedBy)?.assignedBy||String(user.id);
+        const supervisorName=(Array.isArray(state.users)?state.users:[]).find((u:any)=>u.id===supervisorId)?.name||(supervisorId===String(user.id)?user.name:supervisorId)||supervisorId;
+        const order={id,orderType:kind,...(parent?{parentOrderId:parent.id,parentPoNumber:parent.poNumber,additionalReason:reason}:{}),poNumber:'PO-Zi'+String(next).padStart(3,'0'),jobCard:job.no,make:job.vehicle||job.make||'',modelYear,registration:job.reg||job.registration||job.registrationNo||'',vin:job.vin||job.VIN||job.chassis||job.chassisNo||'',colorCode,supervisorId,supervisorName,vendor,remarks:reason,lines,returns:[],status:nil?'NIL – No Purchase Required':'PENDING',nilPaintPurchase:nil,nilDescription:nil?'Leftover Paint':'',locked:true,createdAt:at,createdBy:String(user.id),createdByName:user.name||String(user.id),createdByRole:user.role};
+        const issue=paintOrderRules.validateNewOrders([...orders,order],orders);
+        if(issue)return reply({ok:false,code:'paint_po_invalid',message:issue},409);
+        const receipt={id:'paint-audit-'+c.requestId,requestId:c.requestId,requestFingerprint:fingerprint,type:nil?'NIL_PO_CREATED':kind==='MAIN'?'PO_CREATED':'ADDITIONAL_PO_CREATED',orderId:id,poNumber:order.poNumber,jobCard:job.no,by:String(user.id),byName:user.name||String(user.id),at,reason:reason||'Paint Purchase Order finished',before:null,after:order};
+        const sections:any={paintPurchasing:{...paint,schemaVersion:Math.max(1,Number(paint.schemaVersion||0)),orders:[...orders,order],audit:[...audit,receipt]}};
+        if(nil){
+          const cost=paintOrderRules.costForJob(sections.paintPurchasing.orders,job.no);
+          sections.paintCosting={...(state.paintCosting||{}),[job.no]:{...cost,updatedAt:at}};
+          sections.jobs=state.jobs.map((j:any)=>j===job?{...j,paintCost:cost.netPaintCost}:j);
+        }
+        if(colorCode){
+          const before=job.colorCode;
+          sections.jobs=(sections.jobs||state.jobs).map((j:any)=>j.no===job.no?{...j,colorCode,colourCode:colorCode}:j);
+          if(String(before??'')!==colorCode)sections.jobIdentityAudit=[...(Array.isArray(state.jobIdentityAudit)?state.jobIdentityAudit:[]),{id:'paint-color-'+c.requestId,job:job.no,fields:['colorCode'],before:{colorCode:before??null},after:{colorCode},source:'PAINT_PURCHASE_ORDER',by:String(user.id),at}];
+        }
+        const {data:committed,error}=await admin.rpc('zukait_commit_workshop_state_sections',{p_expected_revision:Number(current.revision),p_changed_by:String(user.id),p_live:[],p_sections:sections,p_removed:[]});
+        if(error)throw error;
+        if(committed?.ok)return reply({ok:true,receipt,server_revision:committed.revision});
+        if(committed?.code!=='conflict')return reply({ok:false,code:'paint_po_commit_unconfirmed'},503);
+      }
+      return reply({ok:false,code:'paint_po_retry_required'},409);
+    }
+
     // Separate, default-off audited costing route. Never route this through
     // the stock ledger write API or accept browser-supplied workshop state.
     if(action==='consumables_invoice_price_reconcile') {
@@ -1959,7 +2101,8 @@ Deno.serve(async (req: Request) => {
       }
       const operation = String(command.operation||"").toUpperCase();
       const procedure = operation==="LINK_EXISTING_JOB" ? "zukait_reception_link_existing_job" : ["CORRECT_EXISTING_JOB_LINK","UNLINK_EXISTING_JOB"].includes(operation) ? "zukait_reception_correct_existing_job_link" : "zukait_reception_command";
-      const {data,error} = await admin.rpc(procedure,{p_actor_id:String(user.id),p_command:command});
+      const {data:rpcData,error} = await admin.rpc(procedure,{p_actor_id:String(user.id),p_command:command});
+      let data=rpcData;
       if (error) {
         const code = String(error.message || "").match(/job_identity_[a-z0-9_]+|job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0];
         if (code) return reply({ok:false,code:code==='job_number_duplicate'?'reception_job_number_exists':code}, /forbidden|manager_required/.test(code)?403:/not_found/.test(code)?404:409);
@@ -2770,6 +2913,9 @@ Deno.serve(async (req: Request) => {
 
     return reply({ ok:false, code:"unknown_action" }, 400);
   } catch (e) {
+    if(isStockWriteFrozen(e))return reply({ok:false,code:"stock_writes_frozen"},423);
+    if((e as any)?.code==="42501"&&(e as any)?.message==="PAINTING_ISSUE_ATOMIC_MUTATION_REQUIRED")
+      return reply({ok:false,code:"painting_issue_atomic_mutation_required",retryable:false},403);
     console.error(e);
     if(['job_identity_stale','job_number_retired','job_identity_allocation_required'].includes(String((e as any)?.message||'')))return reply({ok:false,code:String((e as any).message),retryable:false},409);
     // Old clients already preserve 403 queues rather than retry them forever.

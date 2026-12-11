@@ -28,5 +28,14 @@ reset();r=await run(admin,accountant,request,opts);assert.equal(r.status,200);as
 const browser=readFileSync(new URL('../app/src/main/assets/consumables.js',import.meta.url),'utf8');
 const server=readFileSync(new URL('../supabase/functions/workshop-api/extensions/invoice_price_core.js',import.meta.url),'utf8');
 const common=s=>s.slice(s.indexOf("  'use strict';"),s.lastIndexOf('}'));
-assert.equal(common(server).replace(/\(\);\s*export default invoicePriceCore;\s*$/,''),common(browser));
+// Shared pricing logic must remain identical except for explicit atomic Painting boundaries.
+let expectedBrowser=common(server).replace(/\(\);\s*export default invoicePriceCore;\s*$/,'');
+const replaceOnce=(from,to)=>{assert.equal(expectedBrowser.split(from).length,2,'expected exactly one server boundary: '+from);expectedBrowser=expectedBrowser.replace(from,to)};
+replaceOnce("if(!allowed.length&&!input.stockActual)","if(!allowed.length)");
+replaceOnce("Array.isArray(input.lines)&&(input.lines.length||input.stockActual)","Array.isArray(input.lines)&&input.lines.length");
+const actualBrowser=common(browser);
+for(const guard of ["    if(row.department===DEPT)throw new Error('PAINTING_ATOMIC_CORRECTION_REQUIRED');\n","    if(kind!=='actual'&&row.department===DEPT)throw new Error('PAINTING_ATOMIC_CANCELLATION_REQUIRED');\n"]){
+ assert.equal(actualBrowser.split(guard).length,2,'required browser atomic guard');
+}
+assert.equal(expectedBrowser,actualBrowser.replace("    if(row.department===DEPT)throw new Error('PAINTING_ATOMIC_CORRECTION_REQUIRED');\n",'').replace("    if(kind!=='actual'&&row.department===DEPT)throw new Error('PAINTING_ATOMIC_CANCELLATION_REQUIRED');\n",''));
 console.log('Invoice price server route, trusted source, stale revision, replay and permission tests PASS');

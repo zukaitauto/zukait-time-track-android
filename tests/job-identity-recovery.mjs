@@ -3,7 +3,7 @@ const protocol=fs.readFileSync('app/src/main/assets/job_identity_protocol.js','u
 const cloud=fs.readFileSync('app/src/main/assets/cloud_sync.js','utf8');
 function boot(storage=new Map()){
  const localStorage={get length(){return storage.size},key:i=>[...storage.keys()][i],getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))};
- const box={window:{},localStorage,Event:class{constructor(type){this.type=type}},document:{body:null,getElementById:()=>null},console};vm.createContext(box);vm.runInContext(protocol,box);return {box,api:box.window.zukaitJobIdentity,storage};
+ const box={window:{},paintConfirmedRevision:0,paintConfirmedReceipts:new Map(),localStorage,Event:class{constructor(type){this.type=type}},document:{body:null,getElementById:()=>null},console};vm.createContext(box);vm.runInContext(protocol,box);return {box,api:box.window.zukaitJobIdentity,storage};
 }
 const meta=epoch=>({protocol:1,epoch});
 // 1. A pre-existing unbound journal is retained and never assigned today's directory.
