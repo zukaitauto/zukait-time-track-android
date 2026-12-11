@@ -18,6 +18,26 @@
   let sessionEpoch=0;
   const requestControllers=new Set();
   const stale=epoch=>epoch!==sessionEpoch;
+  let paintConfirmedRevision=0;
+  const paintConfirmedReceipts=new Map();
+  function preserveConfirmedPaint(snapshot,revision){
+    if(!snapshot||revision>=paintConfirmedRevision)return snapshot;
+    const p=snapshot.paintPurchasing||(snapshot.paintPurchasing={});
+    p.orders=Array.isArray(p.orders)?p.orders:[];p.audit=Array.isArray(p.audit)?p.audit:[];
+    for(const {receipt,revision:confirmed} of paintConfirmedReceipts.values()){
+      if(confirmed<=revision)continue;
+      if(!p.orders.some(o=>o.id===receipt.after.id))p.orders.push(clone(receipt.after));
+      if(!p.audit.some(a=>a.id===receipt.id))p.audit.push(clone(receipt));
+      if(receipt.after.nilPaintPurchase){
+        const no=receipt.after.jobCard;
+        const job=(snapshot.jobs||[]).find(j=>String(j.no)===String(no));
+        if(job)job.paintCost=0;
+        const costing=snapshot.paintCosting||(snapshot.paintCosting={});
+        costing[no]={...(costing[no]||{}),grossPaintCost:0,netPaintCost:0,updatedAt:receipt.at};
+      }
+    }
+    return snapshot;
+  }
   let cloudRevision=Number(localStorage.getItem(REV_KEY)||0)||0;
   let cloudDirty=localStorage.getItem(DIRTY_KEY)==='1';
   let cloudApplying=false;
@@ -808,6 +828,7 @@
     // replace that newer local save (or a newer push acknowledgement) with the
     // older response. The queued push/subsequent poll will reconcile it.
     if(cloudDirty||dirtyGeneration!==pullGeneration||cloudRevision!==pullRevision)return false;
+    if(remoteRev<paintConfirmedRevision)return false;
     if(r.not_modified===true){
       if(!pullBaseline||remoteRev!==pullRevision)throw new Error('INVALID_NOT_MODIFIED');
       r.data=pullBaseline;
@@ -938,7 +959,7 @@
             ? mergeEmployeeConflict(authoritativeSnapshot,pendingSnapshot,me.id)
             : threeWayMerge(localSnapshot,authoritativeSnapshot,pendingSnapshot);
           cloudApplying=true;
-          try{state=reconcileConsumablesDuplicates(mergedPending);ensureShape();persistLocal()}finally{cloudApplying=false}
+          try{state=reconcileConsumablesDuplicates(mergedPending);preserveConfirmedPaint(state,cloudRevision);ensureShape();persistLocal()}finally{cloudApplying=false}
           cloudDirty=true;
           localStorage.setItem(DIRTY_KEY,'1');
           try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:payloadState()}))}catch(_){}
@@ -952,7 +973,7 @@
           if(r.data&&typeof r.data==='object'){
             const beforeAckRender=clone(state||{});
             cloudApplying=true;
-            try{normalizeRemote(r.data,r.job_identity);reconcileConsumablesDuplicates(state);persistLocal()}finally{cloudApplying=false}
+            try{normalizeRemote(r.data,r.job_identity);preserveConfirmedPaint(state,cloudRevision);reconcileConsumablesDuplicates(state);persistLocal()}finally{cloudApplying=false}
             if(me?.role==='Employee')finalizeEmployeeOfflineMarkers(state,me.id);
             lastSyncedState=clone(state||{});
             scheduleDashboardRender(beforeAckRender,state);
@@ -1566,7 +1587,7 @@
 
   function resetForSession(){
     stop();cloudDirty=false;cloudPushing=false;managerEditInFlight=false;cloudApplying=false;pullInFlight=false;liveInFlight=false;revisionProbeInFlight=false;
-    cloudRevision=0;dirtyGeneration=0;initialDone=false;lastSyncedState=null;deniedSnapshot=null;
+    cloudRevision=0;paintConfirmedRevision=0;paintConfirmedReceipts.clear();dirtyGeneration=0;initialDone=false;lastSyncedState=null;deniedSnapshot=null;
     lastSuccessfulSyncAt=0;lastRevisionProbeAt=0;lastProbedRevision=-1;lastSyncError='';consecutiveSyncErrors=0;
     liveStatusRows=[];liveStatusRevision=0;liveStatusLastFetchedAt=0;liveStatusServerTime=0;
     readLatestInFlight=null;monthlyReadInFlight=null;confirmedReadState=null;confirmedReadRevision=-1;confirmedReadIdentityEpoch=null;syncRecovery.clear();
@@ -1640,13 +1661,80 @@
     else if(me.role!=='Manager')throw Error('MANAGER_ONLY');
     return api(command);
   }
+  async function paintPoCommand(command){
+    if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('paint_po_forbidden');
+    const identity=window.zukaitJobIdentity;
+    if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
+    const epoch=sessionEpoch;
+    // Let the identity protocol bind the request ID to its original epoch.
+    const result=await api({action:'paint_po_command',command});
+    if(!result?.ok||!result.receipt?.after)throw Error(result?.code||'paint_po_commit_unconfirmed');
+    const revision=Number(result.server_revision);
+    if(!Number.isSafeInteger(revision)||revision<0)throw Error('paint_po_commit_unconfirmed');
+    if(stale(epoch))throw Error('STALE_SESSION');
+    paintConfirmedRevision=Math.max(paintConfirmedRevision,revision);
+    paintConfirmedReceipts.set(result.receipt.id,{receipt:clone(result.receipt),revision});
+    return result;
+  }
+  async function refreshConfirmedPaintingIssue(result,epoch){
+    const receipt=result.receipt, revision=Number(result.server_revision);
+    let published, publishedRevision=revision;
+    try{
+      const latest=await readLatest();
+      if(latest.revision>=revision){
+        published=latest.data?.consumables;
+        publishedRevision=latest.revision;
+      }
+    }catch(e){console.warn('Painting assignment saved; refresh pending',e);}
+    if(stale(epoch))throw Error('STALE_SESSION');
+    const section=window.ZukaitConsumables.ensureState(state);
+    if(publishedRevision<cloudRevision)return;
+    const row=published?.issues?.find(i=>i.id===receipt.id)||receipt;
+    const index=section.issues.findIndex(i=>i.id===row.id);
+    if(index<0)section.issues.push(clone(row));
+    else section.issues[index]=clone(row);
+    for(const entry of published?.audit||[]){
+      if(entry.entityId===row.id&&!section.audit.some(item=>item.id===entry.id))section.audit.push(clone(entry));
+    }
+  }
+  async function consumablesIssueCommand(command){
+    if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
+    const epoch=sessionEpoch,identity=window.zukaitJobIdentity;
+    if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
+    const result=await api({action:'consumables_issue_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
+    if(stale(epoch))throw Error('STALE_SESSION');
+    if(!result?.ok||result.receipt?.clientRequestId!==command.clientRequestId||!Number.isSafeInteger(Number(result.server_revision)))throw Error(result?.code||'ISSUE_COMMIT_UNCONFIRMED');
+    await refreshConfirmedPaintingIssue(result,epoch);
+    return result;
+  }
+  async function consumablesIssueMutationCommand(command){
+    if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
+    const epoch=sessionEpoch,actor=me.id,identity=window.zukaitJobIdentity;
+    if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
+    const result=await api({action:'consumables_issue_mutation_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
+    if(stale(epoch)||me?.id!==actor)throw Error('STALE_SESSION');
+    if(!result?.ok||result.receipt?.id!==command.issueId||!Number.isSafeInteger(Number(result.server_revision))||(command.operation==='CANCEL'&&result.receipt.voided!==true))throw Error(result?.code||'ISSUE_COMMIT_UNCONFIRMED');
+    await refreshConfirmedPaintingIssue(result,epoch);
+    return result;
+  }
+  async function paintingActualCommand(command){
+    if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
+    const epoch=sessionEpoch,actor=me.id,identity=window.zukaitJobIdentity;
+    if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
+    const result=await api({action:'painting_actual_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
+    if(stale(epoch)||me?.id!==actor)throw Error('STALE_SESSION');
+    if(result?.ok&&(result.receipt?.clientRequestId!==command.clientRequestId||result.receipt.createdBy!==actor||
+      !result.receipt.locked||result.receipt.nilActual!==command.nil||!Number.isSafeInteger(Number(result.server_revision))))
+      throw Error('ACTUAL_COMMIT_UNCONFIRMED');
+    return result;
+  }
   async function materialNilCommand(command){
     const identity=window.zukaitJobIdentity;
     if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
     return api({action:'material_nil_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
   }
   window.zukaitCloud={
-    materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    paintPoCommand,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
