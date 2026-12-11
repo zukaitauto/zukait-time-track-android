@@ -291,7 +291,7 @@
   async function restoreSession(){
     if(restoring||loginBusy)return false;
     restoring=true;const ticket=++authGeneration;
-    showLogin();resetDashboard();
+    showLogin();
     try{
       const s=savedSession();
       if(!s?.token||!s?.user){privacy()?.unlock();return false;}
@@ -299,6 +299,7 @@
       const r=await callAuth({action:'session',session_token:s.token});current(ticket);
       if(!r.ok){if(r.code==='invalid_session'||r._status===401)clearSession();throw Error(authMessage(r));}
       if(r.user?.id!==s.user.id)throw Error('Saved session identity mismatch');
+      // Do not clear local recovery journals or reset the sync baseline on a same-account retry.
       saveSession(s.token,r.user);
       await verifiedDashboard(r.user,ticket);return true;
     }catch(e){
