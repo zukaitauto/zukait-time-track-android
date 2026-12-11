@@ -55,11 +55,14 @@ fill({csmMaterial:m.id});ctx.consMaterialHistory();assert.match(element('csmResu
 assert.match(element('cmList').innerHTML,/>EDIT<\/button>/);assert.doesNotMatch(element('cmList').innerHTML,/EDIT PRICE|EDIT NAME \/ BRAND/);const currentPrice=state.consumables.prices.find(x=>x.materialId===m.id&&x.brandId===b.id&&!x.voided);prompts.push('4.250','Correct current master price');ctx.consEditMasterPrice(currentPrice.id);assert.match(element('cmList').innerHTML,/OMR 4.250/);assert.equal(state.consumables.actuals[0].totalCost,9.563);assert.ok(state.consumables.audit.some(x=>x.type==='PRICE_CORRECTED'&&x.entityId===currentPrice.id));
 const before=JSON.stringify(state);prompts.push(null);assert.doesNotThrow(()=>ctx.consHistoryCorrectActual(state.consumables.actuals[0].id));assert.equal(JSON.stringify(state),before);
 assert.throws(()=>C.managerCorrectActual(state,state.consumables.actuals[0].id,[{materialId:m.id,brandId:b.id,quantity:1}],vm.runInContext('me',ctx),''),/REASON_REQUIRED/);assert.equal(JSON.stringify(state),before);
-assert.throws(()=>C.managerCorrectIssue(state,state.consumables.issues[0].id,{colourCode:'changed'},vm.runInContext('me',ctx),''),/REASON_REQUIRED/);assert.equal(JSON.stringify(state),before);
-const supervisorActor={id:'S1',name:'Supervisor One',role:'Supervisor'},suggestedBefore=state.consumables.issues[0].colourCode;
-assert.doesNotThrow(()=>C.managerCorrectIssue(state,state.consumables.issues[0].id,{colourCode:'SUP-CORRECTED'},supervisorActor,'Correct wrong suggested material details'));
-assert.equal(state.consumables.issues[0].colourCode,'SUP-CORRECTED');assert.equal(state.consumables.issues[0].correctedByRole,'Supervisor');assert.ok(state.consumables.audit.some(x=>x.type==='ISSUE_CORRECTED'&&x.by==='S1'&&x.before.colourCode===suggestedBefore&&x.after.colourCode==='SUP-CORRECTED'));
-state.consumables.issues[0].colourCode=suggestedBefore;
+// Painting corrections must go through the atomic backend, never the local helper.
+assert.throws(()=>C.managerCorrectIssue(state,state.consumables.issues[0].id,{colourCode:'changed'},vm.runInContext('me',ctx),''),/PAINTING_ATOMIC_CORRECTION_REQUIRED/);
+assert.equal(JSON.stringify(state),before);
+const supervisorActor={id:'S1',name:'Supervisor One',role:'Supervisor'};
+for(const actor of [supervisorActor,vm.runInContext('me',ctx)]){
+  assert.throws(()=>C.managerCorrectIssue(state,state.consumables.issues[0].id,{colourCode:'SUP-CORRECTED'},actor,'Correct wrong suggested material details'),/PAINTING_ATOMIC_CORRECTION_REQUIRED/);
+  assert.equal(JSON.stringify(state),before,'Rejected local correction must preserve rows and audit');
+}
 fill({consActualJc:'bad'});ctx.consLoadActual();assert.equal(element('consActualVehicle').value,'');
 ctx.openConsumablesModule();assert.match(ctx.modal,/<button class="cons-dept disabled" disabled><span class="cons-menu-icon" aria-hidden="true"><svg[\s\S]*?<\/svg><\/span><b>Denting Consumables<\/b><small>Coming soon<\/small><\/button>/,'Denting stays disabled with the new icon');
 const hm={id:'legacy-mat',name:'Legacy Reducer',unit:'Liter',category:'Consumable',active:true},hb={id:'legacy-brand',name:'Legacy Brand',active:true},hi={id:'legacy-issue',type:C.TYPES.ISSUED,jobCard:'OLD-JC',voided:false,createdAt:1,lines:[{materialId:hm.id,brandId:hb.id,quantity:1}]};state.consumables.materials.push(hm);state.consumables.brands.push(hb);state.consumables.issues.push(hi);ctx.openConsumablesEntry('issued');fill({consMaterialSearch:'Legacy Reducer'});ctx.consSearchMaterialBrand();assert.match(element('consMaterialResults').innerHTML,/Legacy Reducer/,'historically used material must remain searchable even without a current price row');assert.match(element('consMaterialResults').innerHTML,/Legacy Brand/);state.consumables.issues.pop();state.consumables.brands.pop();state.consumables.materials.pop();
