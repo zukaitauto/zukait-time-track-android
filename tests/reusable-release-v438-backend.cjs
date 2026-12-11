@@ -40,10 +40,11 @@ try{
  fs.unlinkSync(path.join(dir,'deno.json'));
  assert.throws(()=>check(),/bundle size/);
  const workflow=fs.readFileSync('.github/workflows/publish-approved-release.yml','utf8');
- const schemaStep=workflow.indexOf('name: Read V438 production schema');
+ const schemaStep=workflow.indexOf('name: Read applicable production schema evidence');
  const preflight=workflow.indexOf('name: Validate reusable manifest at protected approval commit');
  const publish=workflow.indexOf('name: Create draft GitHub release');
  assert.ok(schemaStep>=0&&schemaStep<preflight&&preflight<publish);
  assert.match(workflow.slice(schemaStep,preflight),/database\/query\/read-only/);
+ assert.match(workflow.slice(schemaStep,preflight), /env\.V438_JOB_IDENTITY_BACKEND == 'true'/);
  console.log('PASS: V438 exact source, migration ledger, disabled activation, production file inventory and fail-closed publisher order');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
