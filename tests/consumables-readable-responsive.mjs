@@ -13,7 +13,7 @@ vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf('function consCompactEntryStyle(){'),source.indexOf('window.openConsumablesAdditional='))+'\nconsCompactEntryStyle();',ctx);
 vm.runInContext(source.slice(source.indexOf('window.consRenderActualRows=function(){'),source.indexOf('window.consAddActualMaterial=')),ctx);
 ctx.window.consRenderActualRows();assert.doesNotMatch(out.innerHTML,/>MATERIAL</);
-vm.runInContext(source.slice(source.indexOf('window.consRenderRows=function(){'),source.indexOf('window.consFinishIssue=function(){')),ctx);
+vm.runInContext(source.slice(source.indexOf('window.consRenderRows=function(){'),source.indexOf('window.consFinishIssue=async function(){')),ctx);
 ctx.window.consRenderRows();
 assert.match(css,/\.cons-actual-assignment-grid/,'approved two-column details styling must be present');
 assert.match(css,/\.cons-actual-review-card/,'confirmation rows must have dedicated responsive styling');
