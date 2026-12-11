@@ -91,6 +91,7 @@ try{
  console.log('PASS Accountant authorized adjustment');
 
  
+ assert.equal(ok(await stock(manager,'INVOICE_STATUS')).ready,true,'QA invoice feature must be enabled before creating invoice fixtures');
  const invoiceId=randomUUID(), purchaseId=prefix+'-invoice-purchase';
  const im=prefix+'-invoice', ib=im;
  await db.query("insert into public.zukait_stock_material_keys(material_id,unit,department) values($1,'Liter','Painting')",[im]);
@@ -162,6 +163,7 @@ try{
    await db.query('begin');
    try{
     await db.query("delete from public.zukait_purchase_invoice_audit where invoice_id in (select id from public.zukait_purchase_invoices where request_id=$1)",[prefix+'-invoice']);
+    await db.query("delete from public.zukait_purchase_invoice_references where invoice_id in (select id from public.zukait_purchase_invoices where request_id=$1)",[prefix+'-invoice']);
     await db.query("delete from public.zukait_purchase_invoices where request_id=$1",[prefix+'-invoice']);
     await db.query("delete from public.zukait_stock_movements where material_id=$1",[prefix+'-invoice']);
     await db.query("delete from public.zukait_stock_balances where material_id=$1",[prefix+'-invoice']);
