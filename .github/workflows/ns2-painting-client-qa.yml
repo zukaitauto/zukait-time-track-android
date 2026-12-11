@@ -1,0 +1,91 @@
+name: NS2 Painting client QA
+on:
+  push:
+    branches: [optimisation/integration-task-05]
+    paths:
+      - .github/workflows/ns2-painting-client-qa.yml
+      - tests/ns2-painting-issue-browser.mjs
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Painting browser acceptance
+        run: node tests/ns2-painting-issue-browser.mjs
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare and build isolated Android APK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import importlib.util, os
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location('acceptance', 'scripts/prepare-insurance-acceptance.py')
+          base = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(base)
+          qa = Path(os.environ['RUNNER_TEMP']) / 'ns2-painting-qa'
+          base.prepare(Path.cwd(), qa, 'omqgkqknbdcnotabffek',
+                       'sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO', os.environ['GITHUB_SHA'])
+          asset = qa / 'app/src/main/assets/cloud_sync.js'
+          original = asset.read_text()
+          route = 'https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api'
+          assert original.count(route + "'") == 1
+          asset.write_text(original.replace(route + "'", route + "-ns2-step27a-qa'"))
+          page = qa / 'app/src/main/assets/offline_test.html'
+          html = page.read_text()
+          marker = 'window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=true;'
+          assert html.count(marker) == 1
+          page.write_text(html.replace(marker, 'window.ZUKAIT_STOCK_UI_PREVIEW_ONLY=false;'))
+          PY
+          gradle --no-daemon -p "$RUNNER_TEMP/ns2-painting-qa" assembleDebug
+      - name: Verify signed APK, packaged web assets and Android bridge source
+        shell: bash
+        run: |
+          qa="$RUNNER_TEMP/ns2-painting-qa"
+          apk="$qa/app/build/outputs/apk/debug/app-debug.apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='com.zukait.timetrack.acceptance'"
+          python3 - <<'PY'
+          import os, zipfile
+          from pathlib import Path
+          qa = Path(os.environ['RUNNER_TEMP']) / 'ns2-painting-qa'
+          with zipfile.ZipFile(qa / 'app/build/outputs/apk/debug/app-debug.apk') as apk:
+              for name in ['offline_test.html', 'cloud_sync.js', 'secure_auth.js', 'consumables_ui.js', 'consumables_stock_ui.js']:
+                  assert apk.read('assets/' + name) == (qa / 'app/src/main/assets' / name).read_bytes()
+              cloud = apk.read('assets/cloud_sync.js')
+              assert b'omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-ns2-step27a-qa' in cloud
+              assert b'pjknotnjkufadqavcmii' not in cloud
+              page = apk.read('assets/offline_test.html')
+              assert b'ZUKAIT_STOCK_UI_PREVIEW_ONLY=false' in page
+          activity = (qa / 'app/src/main/java/com/zukait/timetrack/MainActivity.java').read_text()
+          assert 'addJavascriptInterface(new AndroidBridge(), "AndroidBridge")' in activity
+          assert 'settings.setJavaScriptEnabled(true)' in activity
+          assert 'settings.setDomStorageEnabled(true)' in activity
+          assert 'appassets.androidplatform.net' in activity
+          print('PASS: signed QA APK, exact packaged assets, QA endpoint, WebView and bridge wiring')
+          PY
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ns2-painting-qa-apk-${{ github.sha }}
+          path: ${{ runner.temp }}/ns2-painting-qa/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
