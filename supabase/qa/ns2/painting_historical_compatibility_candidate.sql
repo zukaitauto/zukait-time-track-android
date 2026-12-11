@@ -59,6 +59,9 @@ BEGIN
  IF j IS NULL OR upper(coalesce(j->>'status','')) IN ('CANCELLED','ARCHIVED','DELETED','DELIVERED')
  OR j->>'deleted'='true' OR j->>'archived'='true' OR j->>'cancelled'='true' OR j->>'delivered'='true'
  THEN RAISE EXCEPTION 'JOB_CARD_INELIGIBLE'; END IF;
+ IF historical AND EXISTS(SELECT 1 FROM public.zukait_stock_reservations z WHERE z.job_card=upper(old_row->>'jobCard') AND z.status='reserved') THEN
+  RAISE EXCEPTION 'HISTORICAL_RESERVATION_RECONCILIATION_REQUIRED';
+ END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'actuals','[]')) x
  WHERE upper(x->>'jobCard')=upper(old_row->>'jobCard') AND x->>'department'='Painting'
  AND x->>'voided' IS DISTINCT FROM 'true') THEN RAISE EXCEPTION 'ACTUAL_RECORD_EXISTS'; END IF;
@@ -168,6 +171,9 @@ BEGIN
  IF j IS NULL OR upper(coalesce(j->>'status','')) IN ('CANCELLED','ARCHIVED','DELETED','DELIVERED')
  OR j->>'deleted'='true' OR j->>'archived'='true' OR j->>'cancelled'='true' OR j->>'delivered'='true'
  THEN RAISE EXCEPTION 'JOB_CARD_INELIGIBLE'; END IF;
+ IF historical AND EXISTS(SELECT 1 FROM public.zukait_stock_reservations z WHERE z.job_card=upper(old_row->>'jobCard') AND z.status='reserved') THEN
+  RAISE EXCEPTION 'HISTORICAL_RESERVATION_RECONCILIATION_REQUIRED';
+ END IF;
  IF EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'actuals','[]')) x
  WHERE upper(x->>'jobCard')=upper(old_row->>'jobCard') AND x->>'department'='Painting'
  AND x->>'voided' IS DISTINCT FROM 'true') THEN RAISE EXCEPTION 'ACTUAL_RECORD_EXISTS'; END IF;
