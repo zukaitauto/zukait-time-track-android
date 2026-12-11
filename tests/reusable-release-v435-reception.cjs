@@ -47,11 +47,12 @@ try {
   assert.throws(() => verify(), /inventory/);
 
   const workflow = fs.readFileSync('.github/workflows/publish-approved-release.yml', 'utf8');
-  const readback = workflow.indexOf('name: Read back the live V435 production function');
+  const readback = workflow.indexOf('name: Read back the approved live production function');
   const preflight = workflow.indexOf('name: Validate reusable manifest at protected approval commit');
   const creation = workflow.indexOf('name: Create draft GitHub release');
   assert.ok(readback >= 0 && readback < preflight && preflight < creation);
   assert.match(workflow.slice(readback, preflight), /functions download workshop-api/);
+  assert.match(workflow.slice(readback, preflight), /env\.V435_RECEPTION_BACKEND == 'true'/);
   assert.match(workflow.slice(preflight, creation), /node scripts\/reusable-release-preflight.cjs/);
   const {preflight: check} = require('../scripts/reusable-release-preflight.cjs');
   const manifest = structuredClone(require('../release-manifest.json'));
