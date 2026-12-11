@@ -28,7 +28,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check --no-lock supabase/functions/workshop-api/index.ts
+      - run: deno check --node-modules-dir=auto --no-lock --config supabase/functions/workshop-api/deno.json supabase/functions/workshop-api/index.ts
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
