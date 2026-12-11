@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 
 const assets = 'app/src/main/assets/';
-const scripts = ['consumables.js','consumables_ui.js','consumables_stock_ui.js','cloud_sync.js'];
+const scripts = ['consumables.js','consumables_stock_core.js','consumables_ui.js','consumables_stock_ui.js','cloud_sync.js'];
 const initial = {
  jobs:[{no:'QA-27B',vehicle:'QA car',status:'Open'}], assign:[],
  consumables:{materials:[{id:'paint',name:'QA Paint',unit:'Liter',department:'Painting'}],
@@ -68,6 +68,7 @@ try {
    return route.fulfill({status:400,headers,json:{ok:false,code:'unexpected_fixture_request'}});
   });
   await page.goto('https://appassets.androidplatform.net/');
+  assert.equal(await page.evaluate(()=>typeof window.openConsumablesEntry),"function",errors.join("\n"));
   await page.evaluate(()=>openConsumablesEntry('issued'));
   await page.evaluate(()=>consSelectJC('QA-27B'));
   await page.evaluate(()=>consSelectMaterialBrand('paint','brand'));
