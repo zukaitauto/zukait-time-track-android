@@ -1,0 +1,43 @@
+name: Stock release final verification
+on:
+  push:
+    branches: [release/stock-only-20261211]
+    paths:
+      - '.github/workflows/stock-release-final.yml'
+      - 'app/src/main/assets/**'
+      - 'supabase/functions/workshop-api/**'
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -e
+          for f in cloud_sync.js consumables.js consumables_ui.js paint_module.js; do node --check "app/src/main/assets/$f"; done
+          for f in database_fetch.js extensions/consumables_stock_api.js extensions/invoice_price_core.js extensions/painting_actual_api.js; do node --input-type=module --check < "supabase/functions/workshop-api/$f"; done
+          node --experimental-strip-types --input-type=module --check < supabase/functions/workshop-api/index.ts
+          node -e 'const n=Math.max(0,...["PO-Zi001","PO-Zi099","PO-Zi100"].map(s=>Number(s.match(/^PO-Zi(\d+)$/i)?.[1]||0)))+1;if(n!==101)process.exit(1)'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-lock supabase/functions/workshop-api/index.ts
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash gradlew :app:assembleDebug --no-daemon
