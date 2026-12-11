@@ -87,6 +87,33 @@ jobs:
             END IF;
           END $check$;
           SQL
+      - name: Execute invoice role authorization tests
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          ALTER TABLE public.staff_credentials DROP CONSTRAINT staff_credentials_role_check;
+          ALTER TABLE public.staff_credentials ADD CONSTRAINT staff_credentials_role_check CHECK (role IN ('Employee','Supervisor','Manager','Purchaser','Accountant','Reception'));
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,must_change)
+          SELECT 'ns2-'||r,r,r,'QA','synthetic','synthetic',false FROM unnest(ARRAY['Manager','Accountant','Employee','Supervisor','Purchaser','Reception']) r;
+          INSERT INTO public.staff_sessions(token_hash,user_id) SELECT 'token-'||role,user_id FROM public.staff_credentials WHERE user_id LIKE 'ns2-%';
+          DO $roles$
+          DECLARE r text; f text; expected text; actual text;
+          BEGIN
+            FOREACH r IN ARRAY ARRAY['Manager','Accountant','Employee','Supervisor','Purchaser','Reception','Unknown'] LOOP
+              FOREACH f IN ARRAY ARRAY['zukait_purchase_invoice_correct_lines','zukait_purchase_invoice_cancel'] LOOP
+                expected:=CASE WHEN r IN ('Manager','Accountant') THEN 'REQUEST_ID_REQUIRED' ELSE 'MANAGER_ONLY' END;
+                actual:=NULL;
+                BEGIN
+                  EXECUTE format('SELECT public.%I($1,$2,$3)',f) USING 'token-'||r,NULL::text,'{}'::jsonb;
+                EXCEPTION WHEN OTHERS THEN actual:=SQLERRM;
+                END;
+                IF actual IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Role test failed: % % expected % got %',r,f,expected,actual; END IF;
+                RAISE NOTICE 'PASS % %',r,f;
+              END LOOP;
+            END LOOP;
+          END $roles$;
+          ROLLBACK;
+          SQL
       - name: Verify December baseline correction on synthetic records
         shell: bash
         run: |
