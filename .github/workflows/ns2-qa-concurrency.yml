@@ -1,8 +1,10 @@
-name: NS2 QA concurrency preflight
+name: NS2 QA stock concurrency
 on:
   push:
     branches: [optimisation/integration-task-05]
-    paths: [.github/workflows/ns2-qa-concurrency.yml]
+    paths:
+      - .github/workflows/ns2-qa-concurrency.yml
+      - tests/ns2-stock-concurrency-qa.mjs
 permissions:
   contents: read
 jobs:
@@ -12,30 +14,10 @@ jobs:
     env:
       QA_DB_URL: ${{ secrets.QA_DATABASE_URL }}
     steps:
-      - name: Verify QA target and independent sessions
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import os, urllib.parse
-          u=urllib.parse.urlparse(os.environ.get("QA_DB_URL",""))
-          ref="omqgkqknbdcnotabffek"
-          host=u.hostname or ""
-          user=urllib.parse.unquote(u.username or "")
-          assert u.scheme in ("postgres","postgresql"), "QA_DATABASE_URL missing or invalid"
-          assert host == "db."+ref+".supabase.co" or (host.endswith(".pooler.supabase.com") and user=="postgres."+ref), "Non-QA target rejected"
-          PY
-          export PGSSLMODE=require
-          psql "$QA_DB_URL" -X -v ON_ERROR_STOP=1 -c "BEGIN; SELECT pg_advisory_xact_lock(817263541); SELECT pg_sleep(12); ROLLBACK;" >/tmp/ns2-holder.log 2>&1 &
-          holder=$!
-          trap 'kill "$holder" 2>/dev/null || true' EXIT
-          blocked=false
-          for i in {1..8}; do
-            result=$(psql "$QA_DB_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT pg_try_advisory_xact_lock(817263541)")
-            if [[ "$result" == f ]]; then blocked=true; break; fi
-            sleep 1
-          done
-          wait "$holder"
-          [[ "$blocked" == true ]]
-          [[ "$(psql "$QA_DB_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT pg_try_advisory_xact_lock(817263541)")" == t ]]
-          echo "PASS: independent QA sessions overlap and lock releases"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run stock concurrency against isolated QA
+        run: node tests/ns2-stock-concurrency-qa.mjs
