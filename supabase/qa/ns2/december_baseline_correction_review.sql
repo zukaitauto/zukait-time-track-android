@@ -4,7 +4,7 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 LOCK TABLE public.zukait_stock_balances, public.zukait_stock_movements IN SHARE ROW EXCLUSIVE MODE;
 -- Transactional trigger suspension on these two exclusively write-locked tables only.
-DO $ BEGIN IF NOT EXISTS (SELECT 1 FROM public.zukait_ns2_write_control WHERE id AND frozen) THEN RAISE EXCEPTION 'Stock freeze required'; END IF; END $;
+DO $freeze_check$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.zukait_ns2_write_control WHERE id AND frozen FOR SHARE) THEN RAISE EXCEPTION 'Stock freeze required'; END IF; END $freeze_check$;
 ALTER TABLE public.zukait_stock_balances DISABLE TRIGGER ns2_freeze_guard;
 ALTER TABLE public.zukait_stock_movements DISABLE TRIGGER ns2_freeze_guard;
 DO $baseline$
