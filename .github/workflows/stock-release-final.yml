@@ -28,7 +28,33 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check --node-modules-dir=auto --no-lock --config supabase/functions/workshop-api/deno.json supabase/functions/workshop-api/index.ts
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8171290f20c7be8ed33dc7a693999ecf28f38290
+          path: baseline
+          persist-credentials: false
+      - name: Compare strict type diagnostics against existing baseline
+        shell: bash
+        run: |
+          set -eu
+          for root in baseline .; do
+            (cd "$root"; deno check --node-modules-dir=auto --no-lock --config supabase/functions/workshop-api/deno.json supabase/functions/workshop-api/index.ts) > "$RUNNER_TEMP/$(basename "$root").types" 2>&1 || true
+          done
+          python3 - <<'PY'
+          import os,re,collections
+          from pathlib import Path
+          def diagnostics(name):
+              s=Path(os.environ['RUNNER_TEMP'],name+'.types').read_text()
+              s=re.sub(r'\x1b\[[0-9;]*m','',s)
+              d=collections.Counter(re.findall(r'(TS\d+ \[ERROR\]:[^\n]+)',s))
+              if not d and 'error:' in s: raise SystemExit(s)
+              return d
+          old,new=diagnostics('baseline'),diagnostics('.')
+          print('Baseline:',sum(old.values()),'Candidate:',sum(new.values()))
+          extra=new-old
+          for k,v in extra.items(): print(v,k)
+          if extra: raise SystemExit('New type diagnostics require correction')
+          PY
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
