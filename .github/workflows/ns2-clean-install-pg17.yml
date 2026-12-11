@@ -36,17 +36,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for f in tests/fixtures/reception-postgres17-baseline.sql supabase/migrations/20261123130611_consumables_stock_compact_installation.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_APPLY.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql supabase/staged/ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql supabase/staged/ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql supabase/qa/ns2/mechanical_prerequisite.sql; do
+          for f in tests/fixtures/reception-postgres17-baseline.sql supabase/migrations/20261123130611_consumables_stock_compact_installation.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql supabase/staged/CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_APPLY.sql supabase/staged/CONSUMABLES_INVOICE_PRICE_RECONCILIATION.sql supabase/staged/ACCOUNTANT_STOCK_ENTRY_AUTHORITY.sql supabase/staged/ACCOUNTANT_STOCK_ADJUST_CANCEL_AUTHORITY.sql; do
             echo "Installing $f"
             psql -X -v ON_ERROR_STOP=1 -f "$f"
           done
-      - name: Install five NS2 migrations and counted read in explicit order
+      - name: Install seven ordered migrations
         shell: bash
         run: |
           set -euo pipefail
-          for f in 20261211115900_ns2_signed_stock_and_painting.sql 20261211120000_consumables_stock_counted_read.sql 20261211120100_ns2_invoice_authority.sql 20261211130000_ns2_painting_historical_compatibility.sql 20261211135000_ns2_invoice_signed_correction.sql 20261211140000_ns2_stock_write_freeze.sql; do
+          for f in 20261211115800_ns2_mechanical_prerequisite.sql 20261211115900_ns2_signed_stock_and_painting.sql 20261211120000_consumables_stock_counted_read.sql 20261211120100_ns2_invoice_authority.sql 20261211130000_ns2_painting_historical_compatibility.sql 20261211135000_ns2_invoice_signed_correction.sql 20261211140000_ns2_stock_write_freeze.sql; do
             echo "Installing $f"
             psql -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$f"
             echo "PASS $f"
           done
-          echo 'PASS: all six ordered SQL files installed on disposable PG17'
+          echo 'PASS: all seven ordered SQL files installed on disposable PG17'
+      - name: Verify Mechanical prerequisite permissions and reapplication
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261211115800_ns2_mechanical_prerequisite.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE t text;
+          BEGIN
+            FOREACH t IN ARRAY ARRAY['zukait_stock_mechanical_issues','zukait_stock_mechanical_lines','zukait_stock_mechanical_returns'] LOOP
+              IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid=('public.'||t)::regclass)
+                OR has_table_privilege('anon','public.'||t,'SELECT,INSERT,UPDATE,DELETE')
+                OR has_table_privilege('authenticated','public.'||t,'SELECT,INSERT,UPDATE,DELETE')
+                OR NOT has_table_privilege('service_role','public.'||t,'INSERT')
+              THEN RAISE EXCEPTION 'Unexpected Mechanical permissions: %',t; END IF;
+            END LOOP;
+          END $$;
+          SQL
