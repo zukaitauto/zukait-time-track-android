@@ -28,7 +28,7 @@ begin
  if not exists(select 1 from public.staff_credentials where user_id=emp and role='Employee' and active is true) then raise exception 'invalid_target_employee'; end if;
  select revision into strict rev from public.workshop_state where id='main' for share;
  if not exists(select 1 from public.workshop_state w cross join lateral jsonb_array_elements(w.data->'jobs') j where w.id='main' and j->>'no'=job and j->>'delivered' is distinct from 'true' and j->>'archived' is distinct from 'true' and j->>'deleted' is distinct from 'true' and j->>'cancelled' is distinct from 'true') then raise exception 'job_inactive_or_missing'; end if;
- if exists(select 1 from private.qa_timer_assignment_records where source_revision<>rev) or exists(select 1 from private.qa_timer_session_records where source_revision<>rev) or exists(select 1 from private.qa_timer_audit_records where source_revision<>rev) then raise exception 'stale_snapshot'; end if;
+ perform private.qa_e1_assert_projection_revision(rev);
  if not exists(select 1 from public.workshop_state w cross join lateral jsonb_array_elements(w.data->'users') u where w.id='main' and u->>'id'=emp and u->>'role'='Employee' and u->>'active' is distinct from 'false') then raise exception 'invalid_target_employee'; end if;
  if exists(select 1 from private.qa_timer_assignment_records where record->>'emp'=emp and record->>'job'=job) then raise exception 'duplicate_assignment'; end if;
  -- Sequence-backed positions permit independent employee allocations.
@@ -97,6 +97,9 @@ select u->>'id',j->>'no' into emp,job from jsonb_array_elements(d->'users') u cr
 if emp is null or actor is null then raise exception 'no eligible fixture'; end if;
 execute format('alter sequence private.qa_timer_candidate_assignment_pos restart with %s',(select coalesce(max(record_position),0)+1 from private.qa_timer_assignment_records));
 execute format('alter sequence private.qa_timer_candidate_audit_pos restart with %s',(select coalesce(max(record_position),0)+1 from private.qa_timer_audit_records));
+update private.qa_timer_assignment_records set source_revision=rev-1;
+update private.qa_timer_session_records set source_revision=rev-1;
+update private.qa_timer_audit_records set source_revision=rev-1;
 payload:=jsonb_build_object('targetEmployeeId',emp,'jobCard',job,'minutes',30);
 receipt:=private.qa_e1_allocate_operational_candidate(actor,'ALLOCATE_NEW',req,payload,actor);
 replay:=private.qa_e1_allocate_operational_candidate(actor,'ALLOCATE_NEW',req,payload,actor);
