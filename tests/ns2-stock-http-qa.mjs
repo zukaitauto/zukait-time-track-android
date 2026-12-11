@@ -105,8 +105,10 @@ try{
     clientRequestId:id,createdBy:manager.id,lines:[{materialId,brandId,unit:'Liter',quantity:1}],...extra}]};
   return request(manager,{action:'save',expected_revision:latest.revision,data:snapshot});
  };
- denied(await saveIssue(forgedId,{stockReceipts:[]}),403,'consumables_correction_forbidden');
- denied(await saveIssue(legacyId),403,'painting_issue_atomic_mutation_required');
+ for(const response of [await saveIssue(forgedId,{stockReceipts:[]}),await saveIssue(legacyId)]){
+  denied(response,403,'consumables_correction_forbidden');
+  assert.equal(response.body.message,'painting_issue_stock_server_owned');
+ }
  assert.equal((await row(`select count(*)::int n from public.workshop_state w,
  jsonb_array_elements(coalesce(w.data->'consumables'->'issues','[]')) x where w.id='main' and x->>'id'=any($1::text[])`,[[forgedId,legacyId]])).n,0);
  console.log('PASS legacy HTTP save rejects forged receipts and receipt-free Painting creation');
