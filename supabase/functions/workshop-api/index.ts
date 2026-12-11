@@ -528,7 +528,7 @@ function validateConsumablesManagerCorrections(candidate,current,user) {
   const newIssues=new Map((candidate?.consumables?.issues||[]).filter((x:any)=>x?.id).map((x:any)=>[String(x.id),x]));
   // Painting reservations and their workshop issue rows are one atomic authority.
   // Legacy state saves may retain these rows but must never create, replace or delete them.
-  const stockPaintingIssue=(row:any)=>row?.department==='Painting'&&Array.isArray(row.stockReceipts);
+  const stockPaintingIssue=(row:any)=>row?.department==='Painting';
   for(const [id,after] of newIssues){
     if(stockPaintingIssue(after)&&!stockPaintingIssue(oldIssues.get(id)))return 'painting_issue_stock_server_owned';
   }
