@@ -67,6 +67,26 @@ jobs:
             END LOOP;
           END $$;
           SQL
+      - name: Verify invoice authority and reconciliation guard
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $check$
+          DECLARE f regprocedure; body text;
+          BEGIN
+            FOREACH f IN ARRAY ARRAY['public.zukait_purchase_invoice_correct_lines(text,text,jsonb)'::regprocedure,'public.zukait_purchase_invoice_cancel(text,text,jsonb)'::regprocedure] LOOP
+              SELECT prosrc INTO body FROM pg_proc WHERE oid=f;
+              IF position('v_role is null' in body)=0 OR position('''Manager'',''Accountant''' in body)=0 OR position('INVOICE_PRICE_RECONCILIATION_REQUIRED' in body)=0 THEN
+                RAISE EXCEPTION 'Invoice authority or reconciliation missing: %',f;
+              END IF;
+              IF has_function_privilege('anon',f,'EXECUTE') OR has_function_privilege('authenticated',f,'EXECUTE') OR NOT has_function_privilege('service_role',f,'EXECUTE') THEN
+                RAISE EXCEPTION 'Invoice execution grants invalid: %',f;
+              END IF;
+            END LOOP;
+            IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.zukait_purchase_invoices'::regclass AND tgfoid='public.zukait_invoice_price_reconciliation_guard()'::regprocedure AND tgenabled='O') THEN
+              RAISE EXCEPTION 'Invoice price guard missing';
+            END IF;
+          END $check$;
+          SQL
       - name: Verify December baseline correction on synthetic records
         shell: bash
         run: |
