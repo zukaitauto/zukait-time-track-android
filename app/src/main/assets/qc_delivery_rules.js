@@ -161,7 +161,8 @@ export function qcTransition(data,user,request,now){
  }
  const receptionistDelivery=user.role==='Receptionist'&&op==='DELIVER'&&!!job.receptionNo;
  if(receptionistDelivery&&(Object.prototype.hasOwnProperty.call(request,'finalInvoiceAmount')||Object.prototype.hasOwnProperty.call(request,'amount')||Object.prototype.hasOwnProperty.call(request,'invoiceDate')))return error('qc_permission_denied');
- if((user.role!=='Supervisor'&&!receptionistDelivery)||(op==='PAINTING_QC'&&id!=='SUP002')||(op==='FINAL_QC'&&id!=='SUP001'))return error('qc_permission_denied');
+ const managerQc=user.role==='Manager'&&(op==='PAINTING_QC'||op==='FINAL_QC');
+ if(!managerQc&&((user.role!=='Supervisor'&&!receptionistDelivery)||(op==='PAINTING_QC'&&id!=='SUP002')||(op==='FINAL_QC'&&id!=='SUP001')))return error('qc_permission_denied');
  if(job.delivered)return error('already_delivered');
  const work=qcWork(candidate,job.no);if(!work.complete)return error('work_not_finished');
  const status=qcStatus(candidate,job),revision=Number(job.qcWorkflow?.revision||0);
