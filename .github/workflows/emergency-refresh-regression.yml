@@ -5,6 +5,8 @@ on:
     paths:
       - app/src/main/assets/cloud_sync.js
       - app/src/main/assets/qc_delivery.js
+      - latest-version.json
+      - release-manifest.json
       - .github/workflows/emergency-refresh-regression.yml
 permissions:
   contents: read
