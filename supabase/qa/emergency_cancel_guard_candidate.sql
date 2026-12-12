@@ -5,8 +5,7 @@ CREATE OR REPLACE FUNCTION public.zukait_reception_cancel_state_guard()
 AS $function$
 declare jobs jsonb; prior_jobs jsonb; r public.workshop_receptions;c public.workshop_reception_job_cancellations;j jsonb;k text;before_rows jsonb;after_rows jsonb;
 begin
- if new.id<>'main' then if new.data->'jobs' is distinct from jobs and new.data ? 'jobs' then new.data:=jsonb_set(new.data,'{jobs}',jobs); end if;
- return new;end if;
+ if new.id<>'main' then return new;end if;
  jobs:=coalesce(new.data->'jobs','[]');
  if tg_op='UPDATE' then prior_jobs:=old.data->'jobs'; end if;
  for r in select * from public.workshop_receptions where job_card is not null loop
@@ -27,6 +26,6 @@ begin
    jobs:=(select jsonb_agg(case when e->>'no'=r.job_card then e||jsonb_build_object('status','Cancelled','workflowStage','CANCELLED','cancelled',true,'cancellationDate',c.cancellation_date,'cancelReason',c.reason,'cancelledBy',c.actor_id,'cancelledByName',c.actor_name,'cancelledAt',floor(extract(epoch from c.recorded_at)*1000)) else e end order by n) from jsonb_array_elements(jobs) with ordinality a(e,n));
   end if;
  end loop;
+ if new.data->'jobs' is distinct from jobs and new.data ? 'jobs' then new.data:=jsonb_set(new.data,'{jobs}',jobs); end if;
  return new;
 end;$function$
-;
