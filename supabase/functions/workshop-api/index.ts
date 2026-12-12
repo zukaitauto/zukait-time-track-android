@@ -1375,6 +1375,31 @@ Deno.serve(async (req: Request) => {
       if(body.data&&typeof body.data==='object')delete body.data.jobIdentityEpoch;
       if(body.event&&typeof body.event==='object')delete body.event.jobIdentityEpoch;
       if(!read&&!jobIdentityIndependent(body)&&(!Number.isSafeInteger(epoch)||epoch!==Number(identityContext.epoch))){
+        // Employee stale-epoch recovery is receipt-only here. Never reinterpret an
+        // uncommitted command using today's number directory.
+        if(action==="employee_time_action" && user.role==="Employee" &&
+           body.action_id && body.assignment_id && body.job && body.client_time &&
+           ["START","PAUSE","FINISH","STOP_ID001"].includes(String(body.event_type||"").toUpperCase())){
+          const {data:receiptState,error:receiptError}=await databaseAdmin.from("workshop_state")
+            .select("revision,employeeTimeActionAudit:data->employeeTimeActionAudit").eq("id","main").single();
+          if(receiptError)return reply({ok:false,code:"employee_time_receipt_unavailable"},503);
+          const receipts=Array.isArray(receiptState?.employeeTimeActionAudit)?receiptState.employeeTimeActionAudit:[];
+          const matches=receipts.filter((a:any)=>String(a?.id)===String(body.action_id));
+          const prior=matches.length===1?matches[0]:null;
+          const codec=jobNumberCodec(user._jobNumbers||[],{currentOnly:true});
+          if(prior?.confirmed===true && String(prior.emp)===String(user.id) &&
+             String(prior.type)===String(body.event_type).toUpperCase() &&
+             String(prior.assignmentId)===String(body.assignment_id) &&
+             String(codec.publicNumber(prior.job))===String(body.job) &&
+             Number(prior.clientAt)===Number(body.client_time) &&
+             (String(body.event_type).toUpperCase()==="START"
+               ? !!body.new_session_id && String(prior.sessionId)===String(body.new_session_id)
+               : !!body.session_id && String(prior.sessionId)===String(body.session_id))){
+            numberCodec=codec;
+            return reply({ok:true,duplicate:true,status:prior.status,audit:prior,
+              server_revision:receiptState.revision,server_time:Date.now()});
+          }
+        }
         // Confirm only an exact, actor-owned receipt. This RPC is read-only: it cannot replay a mutation.
         if(action==='reception'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(body.command?.request_id||''))||action==='v2_commit_event'&&body.event?.type==='JOB_CREATED'&&body.event?.eventId){
           const recovered=await databaseAdmin.rpc('zukait_confirm_write_receipt',{p_actor_id:String(user.id),p_action:action,p_request:body});
