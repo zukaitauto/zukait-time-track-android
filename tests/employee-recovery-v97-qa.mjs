@@ -75,7 +75,7 @@ try{
  `+fn+'return employeeTimeAction(command);');
  for(const type of ['START','PAUSE','FINISH','STOP_ID001']){
   const cmd={...payload,event_type:type,job:type==='STOP_ID001'?'ID001':payload.job};
-  const good={...receipt,audit:{...receipt.audit,type,job:cmd.job}};
+  const good={...receipt,ok:true,audit:{...receipt.audit,type,job:cmd.job}};
   const removed=[];
   await assert.rejects(run({...good,audit:{...good.audit,id:'wrong'}},cmd,removed),/RECEIPT_UNCONFIRMED/);
   assert.deepEqual(removed,[]);
