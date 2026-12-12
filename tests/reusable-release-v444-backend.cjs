@@ -60,4 +60,13 @@ test('keeps the V443 stock safeguards and historical evidence',()=>{
 reject('still rejects changed stock history with valid QC evidence',row=>row.migration.digest='0'.repeat(32),/Migration components/);
 reject('still rejects stock freeze changes with valid QC evidence',row=>row.frozen=false,/stock writes must remain frozen/);
 reject('still rejects a stock RPC permission change',row=>row.functions['zukait_purchase_invoice_save(text,text,jsonb)'].authenticated=true,/Stock RPCs/);
-reject('still rejects altered historical receipt evidence',row=>row.preserved.qc_receipts.rows++,/Frozen historical records/);
+test('accepts legitimate new live QC receipts without changing stock evidence',()=>{
+ const row=structuredClone(evidence);
+ row.preserved.qc_receipts={rows:2,digest:'314a596d5774c6f5ec0d126ff478de8a'};
+ verifySchemaEvidence([row]);
+ row.preserved.stock_balances.rows++;
+ assert.throws(()=>verifySchemaEvidence([row]),/Frozen historical records/);
+});
+reject('rejects inconsistent live receipt count and empty digest',row=>row.preserved.qc_receipts.rows++,/Invalid live QC receipt evidence/);
+reject('rejects malformed receipt digest',row=>row.preserved.qc_receipts.digest='invalid',/Invalid live QC receipt evidence/);
+reject('rejects missing receipt evidence',row=>delete row.preserved.qc_receipts,/Invalid live QC receipt evidence/);
