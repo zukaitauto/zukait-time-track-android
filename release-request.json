@@ -1,6 +1,6 @@
 {
-  "versionName": "V443",
-  "versionCode": 406,
+  "versionName": "V444",
+  "versionCode": 407,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Stock-only atomic Painting, signed stock, invoice correction and Reception runtime fix",
+  "reason": "Emergency refresh, backoff isolation, employee recovery and QC confirmation handling",
   "previousPublishedRelease": {
     "versionName": "V442",
     "versionCode": 405,
@@ -27,8 +27,8 @@
   "approvedAt": null,
   "publishNonce": null,
   "releasePreparation": {
-    "status": "V443_PENDING_ACCEPTANCE",
-    "change": "Stock backend and client changes; publication held pending verification",
+    "status": "V444_PENDING_ACCEPTANCE",
+    "change": "Emergency refresh, backoff isolation, employee recovery and QC confirmation handling",
     "manifest": "release-manifest.json"
   },
   "receptionVerificationRun": null,
