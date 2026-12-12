@@ -98,3 +98,5 @@ dependencies {
 // V392 final release acceptance: preserve production Reception/Receptionist dashboard tile counts.
 
 // V392 acceptance: restore complete Consumables browser-test fixture without changing workshop UI.
+
+// V444 acceptance: aligned held Web and Android release metadata.
