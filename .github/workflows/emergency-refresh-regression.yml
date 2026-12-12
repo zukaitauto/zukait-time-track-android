@@ -4,6 +4,7 @@ on:
     branches: [hotfix/v443-refresh-control]
     paths:
       - app/src/main/assets/cloud_sync.js
+      - app/src/main/assets/qc_delivery.js
       - .github/workflows/emergency-refresh-regression.yml
 permissions:
   contents: read
@@ -16,6 +17,21 @@ jobs:
         with:
           node-version: '22'
       - run: node --check app/src/main/assets/cloud_sync.js
+      - run: node --input-type=module --check < app/src/main/assets/qc_delivery.js
+      - name: Backoff isolation regression
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const s=require('node:fs').readFileSync('app/src/main/assets/cloud_sync.js','utf8');
+          const f=s.slice(s.indexOf('  const syncRecoveryKey='),s.indexOf('  async function api('));
+          const make=new Function('syncRecovery',f+'return action=>retryDelay(syncRecoveryKey(action));');
+          for(const [key,blocked,allowed] of [['read','revision','save'],['save','save','load']]){
+            const delay=make(new Map([[key,{until:Date.now()+30000}]]));
+            assert(delay(blocked)>0);assert.equal(delay(allowed),0);
+            assert.equal(delay('qc_delivery'),0);
+            console.log('PASS '+key+' isolation');
+          }
+          JS
       - name: Revision recovery regression
         run: |
           node <<'JS'
