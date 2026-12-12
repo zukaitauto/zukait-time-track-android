@@ -1,0 +1,91 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+const baseline=require('./reusable-release-v444-production-baseline.json');
+
+const reviewed='d798791a961df326e1a0b9d9c56809a55cc99825';
+const project='pjknotnjkufadqavcmii';
+const functionId='a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
+const v443BaseDigest='fd38bbb2575e6bb667a93bf6b490e5d0a42336704ad9fde9a807118d25e3a17b';
+const previousSource='92f35fd7174130f1406650c812b350e43b3cd7ac';
+const prefix='supabase/functions/workshop-api/';
+const git=args=>execFileSync('git',args,{timeout:30000,maxBuffer:32*1024*1024});
+
+function verifyPublisherSource(candidate,run=git){
+ assert.equal(candidate.versionName,'V444');
+ assert.equal(candidate.versionCode,407);
+ assert.match(candidate.sourceCommit,/^[a-f0-9]{40}$/);
+ run(['merge-base','--is-ancestor',reviewed,candidate.sourceCommit]);
+ const drift=run(['diff','--name-only',reviewed,candidate.sourceCommit,'--','app','supabase']).toString().trim();
+ assert.equal(drift,'','Candidate app or backend differs from the signed V444 review');
+ const config=run(['show',candidate.sourceCommit+':app/build.gradle']).toString();
+ assert.match(config,/^\s*versionCode 407\s*$/m);
+ assert.match(config,/^\s*versionName ["\x27]V444["\x27]/m);
+ return true;
+}
+
+function verifySchemaEvidence(rows,source,run=git){
+ assert.ok(Array.isArray(rows)&&rows.length===1,'Expected one V444 readback row');
+ const row=rows[0];
+ assert.deepEqual(row.migration,baseline.migration,'Migration components must match reviewed V444 state');
+ assert.equal(row.frozen,true,'NS2 stock writes must remain frozen');
+ assert.equal(row.control_rls,true,'Stock freeze control RLS missing');
+ assert.equal(row.control_private,true,'Stock freeze control exposed');
+ assert.deepEqual(row.guards,baseline.guards,'Expected all 13+ NS2 freeze guards; plus QC_target table guard');
+ assert.deepEqual(row.functions,baseline.functions,'Stock RPCs, QC target functions, body fingerprints, ownership or permissions differ');
+ assert.equal(Number(row.historical_guards),2,'Historical baseline or legacy-write protection missing');
+ assert.ok([0,'0'].includes(row.ledger_mismatches),'Current stock balances do not reconcile to the ledger');
+ assert.deepEqual(row.december,baseline.december,'December baseline audit or reconciliation differs');
+ assert.deepEqual(row.preserved,baseline.preserved,'Frozen historical records, prices or stock ledger changed');
+ assert.ok(row.qc_target_table===true,'QC target table not installed');
+}
+
+function verifyMetadata(before,after,version,digest){
+ for(const k of ['id','slug','name','version','status','verify_jwt','import_map','entrypoint_path','import_map_path','ezbr_sha256','updated_at'])
+  assert.equal(before[k],after[k],'Backend metadata changed during download: '+k);
+ assert.equal(after.id,functionId);
+ assert.equal(after.slug,'workshop-api');assert.equal(after.name,'workshop-api');
+ assert.equal(after.status,'ACTIVE');assert.equal(after.verify_jwt,false);assert.equal(after.import_map,true);
+ assert.equal(after.ezbr_sha256,digest);
+ for(const [key,file] of [['entrypoint_path','index.ts'],['import_map_path','deno.json']]){
+  const expected='/tmp/user_fn_'+project+'_'+functionId+'_'+version+'/source/'+file;
+  assert.ok([expected,'file://'+expected].includes(after[key]),'Unexpected production '+key);
+ }
+}
+
+function verifyInventory(source,directory,run){
+ const repo=run(['ls-tree','-r','--name-only',source,'--',prefix]).toString().trim().split('\n');
+ assert.deepEqual(repo.sort(),[...baseline.deployedFiles,...baseline.repositoryExcluded].map(n=>prefix+n).sort(),
+  'Unexpected repository backend inventory');
+ const names=[];
+ function walk(dir,relative=''){
+  for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+   assert.match(e.name,/^[\w.-]+$/);
+   const file=path.join(dir,e.name), name=relative+e.name;
+   if(e.isDirectory())walk(file,name+'/');
+   else{
+    assert.ok(e.isFile()&&baseline.deployedFiles.includes(name),'Unexpected deployed entry: '+name);
+    assert.deepEqual(fs.readFileSync(file),run(['show',source+':'+prefix+name]),'Deployed backend bytes differ: '+name);
+    names.push(name);
+   }
+  }
+ }
+ assert.ok(fs.lstatSync(directory).isDirectory(),'Backend download must be a directory');
+ walk(directory);
+ assert.deepEqual(names.sort(),baseline.deployedFiles,'Deployed backend inventory mismatch');
+}
+
+function verifyDownloadedProduction(candidate,previous,before,after,directory,schema,pin,run=git){
+ verifyPublisherSource(candidate,run);
+ assert.equal(previous.versionName,'V443');
+ assert.equal(previous.versionCode,406);
+ assert.equal(previous.sourceCommit,previousSource);
+ verifyMetadata(before,after,Number(pin?.split(':')[0]||'173'),pin?.split(':')[1]||v443BaseDigest);
+ verifyInventory(candidate.sourceCommit,directory,run);
+ verifySchemaEvidence(schema,candidate.sourceCommit,run);
+ return {backendChanged:true,productionVersion:after.version};
+}
+
+module.exports={verifyPublisherSource,verifySchemaEvidence,verifyDownloadedProduction};

@@ -33,10 +33,11 @@ function validateManifest(m){
  const a=m.approval;
  exactKeys(a,['approvedForStaff','ownerPublicationRequested','releaseHeldByOwner','releaseScope','authorizedBy','approvedAt','publishNonce','productionBackendChanges','backendDeploymentRequired','phase2ActivationApproved','manualDeferral'],'Approval');
  assert.equal(a.releaseScope,'standard');
+ if(c.versionName==='V444')assert.equal(a.productionBackendChanges,true,'V444 requires protected backend evidence');
  if(c.versionName==='V443')assert.equal(a.productionBackendChanges,true,'V443 requires protected backend evidence');
  assert.equal(a.phase2ActivationApproved,false);
  if(a.productionBackendChanges===true){
-  require(c.versionName==='V443'?'./reusable-release-v443-backend.cjs':c.versionName==='V441'?'./reusable-release-v441-backend.cjs':c.versionName==='V440'?'./reusable-release-v440-backend.cjs':c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
+  require(c.versionName==='V444'?'./reusable-release-v444-backend.cjs':c.versionName==='V443'?'./reusable-release-v443-backend.cjs':c.versionName==='V441'?'./reusable-release-v441-backend.cjs':c.versionName==='V440'?'./reusable-release-v440-backend.cjs':c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
   assert.equal(a.backendDeploymentRequired,true);
  }else{
   assert.equal(a.productionBackendChanges,false);

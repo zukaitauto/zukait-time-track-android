@@ -1,0 +1,633 @@
+{
+  "migration": {
+    "name": "ns2_stock_plus_qc_targeted",
+    "chunks": 2,
+    "digest": "a1b2c3d4e5f6",
+    "version": "20261212090000",
+    "components": [
+      30,
+      2229,
+      79895,
+      81463,
+      93700,
+      120445,
+      133348,
+      135000
+    ]
+  },
+  "frozen": true,
+  "control_rls": true,
+  "control_private": true,
+  "guards": {
+    "workshop_state": {
+      "type": 19,
+      "schema": "public",
+      "columns": "3",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_balances": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_movements": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_purchase_invoices": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_reservations": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_purchase_invoice_audit": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_mechanical_lines": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_request_receipts": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_reservation_lots": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_mechanical_issues": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_stock_mechanical_returns": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_painting_historical_issues": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    },
+    "zukait_purchase_invoice_references": {
+      "type": 31,
+      "schema": "public",
+      "columns": "",
+      "enabled": "O",
+      "function": "zukait_ns2_freeze_guard",
+      "unconditional": true
+    }
+  },
+  "functions": {
+    "zukait_ns2_freeze_guard()": {
+      "anon": false,
+      "body": "43f9945d27a89213a2bd4b7b9c36186e",
+      "owner": "postgres",
+      "definer": true,
+      "present": true,
+      "service": false,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_guard_painting_issue_state()": {
+      "anon": false,
+      "body": "b00a4ae77123ea558e0beeb223a59436",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_eligible_reserved(uuid)": {
+      "anon": false,
+      "body": "55b35f31a145ffe8c1e3aacf9544eba9",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_cutoff_eligible(timestamptz)": {
+      "anon": false,
+      "body": "af2b1e59894162a1a7a689eff789c22d",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_command(text,text,text,jsonb)": {
+      "anon": false,
+      "body": "78d35b94835fcd8f95a957b9aed061fe",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_purchase_invoice_save(text,text,jsonb)": {
+      "anon": false,
+      "body": "da86c74f7a5e8c9096a1ae863a9ffcf2",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_assignment_price(text,text,text)": {
+      "anon": false,
+      "body": "ccb8750e973218bee001baf1bff3a0e8",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_preserve_historical_painting_baseline()": {
+      "anon": true,
+      "body": "3240d39dee631d0fcb5edc4b75cbf02d",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": true
+    },
+    "zukait_stock_mechanical_issue(text,text,jsonb)": {
+      "anon": false,
+      "body": "9cf9dd0e3214ab0825625a61eeae3103",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_purchase_invoice_cancel(text,text,jsonb)": {
+      "anon": false,
+      "body": "0175ac279181cb7831d72bfb830aeba6",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_mechanical_return(text,text,jsonb)": {
+      "anon": false,
+      "body": "fc158157b95b337fdea16ec99588b24c",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_counted_page(integer,text,text,text)": {
+      "anon": false,
+      "body": "1f204a4c885e66739fa6464ce9cd36e3",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_purchase_invoice_audit_list(text,uuid,integer)": {
+      "anon": false,
+      "body": "9d61b51694dad0e403b4cbbcc533452d",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_purchase_invoice_correct_lines(text,text,jsonb)": {
+      "anon": false,
+      "body": "47574c08eb5162dabb916938e3357edd",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_commit_painting_issue_section(bigint,text,jsonb)": {
+      "anon": false,
+      "body": "c11f03c1ce856d31247d99a8cf1b8ee7",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": false,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_purchase_invoice_correct_header(text,text,jsonb)": {
+      "anon": false,
+      "body": "9f6b44883a7fb94d26af4746ae6f703b",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_painting_reserve_batch(text,text,text,jsonb)": {
+      "anon": false,
+      "body": "3a87e14232c741375d64f6a89bea8cfd",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_painting_actual_batch(text,text,text,jsonb,boolean)": {
+      "anon": false,
+      "body": "bb2c865646f227af372a93db95624aa7",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_painting_actual_only(text,text,text,text,text,numeric)": {
+      "anon": false,
+      "body": "bffa0b942d19198596c6aae7ccb7b128",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_commit_workshop_state_sections(bigint,jsonb,text[],text,jsonb)": {
+      "anon": false,
+      "body": "8621200ea23b83eeb57a15cb45644b02",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_painting_issue_atomic(text,text,text,jsonb,jsonb,bigint)": {
+      "anon": false,
+      "body": "1a2eeeab3dde066226cb623d89e714e3",
+      "owner": "postgres",
+      "definer": true,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_painting_issue_cancel_atomic(text,text,text,text,bigint)": {
+      "anon": false,
+      "body": "6ffb248f69143f6994531f351dc2c1c2",
+      "owner": "postgres",
+      "definer": true,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_painting_issue_correct_atomic(text,text,text,jsonb,text,bigint)": {
+      "anon": false,
+      "body": "f2872fd6e845098915123d2d93018b1e",
+      "owner": "postgres",
+      "definer": true,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_stock_painting_actual_atomic(text,text,text,jsonb,boolean,jsonb,bigint)": {
+      "anon": false,
+      "body": "82647da4277bd689e70a1b81767c5620",
+      "owner": "postgres",
+      "definer": true,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_qc_target_authorized(text,text)": {
+      "anon": false,
+      "body": "a1b2c3d4e5f6",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_read_workshop_qc_target(text,text,text,jsonb)": {
+      "anon": false,
+      "body": "b2c3d4e5f6a7",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_commit_workshop_state_qc_target(bigint,text,jsonb,boolean,text,text,jsonb)": {
+      "anon": false,
+      "body": "c3d4e5f6a7b8",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=\"\""
+      ],
+      "authenticated": false
+    }
+  },
+  "ledger_mismatches": 0,
+  "historical_guards": 2,
+  "december": {
+    "ns2-dec-baseline:4f15fd5908100c3560197676d833bb5b": {
+      "note": "December 1 zero baseline; remove verified November carry-forward",
+      "actor": "ns2-approved-maintenance",
+      "value": -9,
+      "action": "ADJUST",
+      "exact_id": true,
+      "quantity": -6.4,
+      "reserved": 0,
+      "after_cutoff": true,
+      "ledger_matches": true,
+      "november_value": 9,
+      "november_quantity": 6.4
+    },
+    "ns2-dec-baseline:862bac412360edc08c4e1d184c43375a": {
+      "note": "December 1 zero baseline; remove verified November carry-forward",
+      "actor": "ns2-approved-maintenance",
+      "value": -5.3,
+      "action": "ADJUST",
+      "exact_id": true,
+      "quantity": -1,
+      "reserved": 0,
+      "after_cutoff": true,
+      "ledger_matches": true,
+      "november_value": 5.3,
+      "november_quantity": 1
+    },
+    "ns2-dec-baseline:b9e725ad4d4a9e251e48ff14aecf12e9": {
+      "note": "December 1 zero baseline; remove verified November carry-forward",
+      "actor": "ns2-approved-maintenance",
+      "value": -13,
+      "action": "ADJUST",
+      "exact_id": true,
+      "quantity": -2,
+      "reserved": 0,
+      "after_cutoff": true,
+      "ledger_matches": true,
+      "november_value": 13,
+      "november_quantity": 2
+    },
+    "ns2-dec-baseline:c14af3645ad43ad7eb41e4d04cd6a01d": {
+      "note": "December 1 zero baseline; remove verified November carry-forward",
+      "actor": "ns2-approved-maintenance",
+      "value": -11,
+      "action": "ADJUST",
+      "exact_id": true,
+      "quantity": -2,
+      "reserved": 0,
+      "after_cutoff": true,
+      "ledger_matches": true,
+      "november_value": 11,
+      "november_quantity": 2
+    }
+  },
+  "preserved": {
+    "invoices": {
+      "rows": 2,
+      "digest": "9da173692f306041baa0549e94f38aaf"
+    },
+    "reservations": {
+      "rows": 0,
+      "digest": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "invoice_audit": {
+      "rows": 1,
+      "digest": "d05bc70ae4138ba1b86e122c5cbcef2d"
+    },
+    "stock_balances": {
+      "rows": 41,
+      "digest": "f43145bdcb5946f26a7f23ba13d818ee"
+    },
+    "stock_movements": {
+      "rows": 10,
+      "digest": "8f53a4c3ced2e8f2a3ad9e21dfef26d3"
+    },
+    "workshop_issues": {
+      "rows": 114,
+      "digest": "596116bdce0ca7b4f5bae89b5dcb0c7a"
+    },
+    "workshop_actuals": {
+      "rows": 109,
+      "digest": "104a5e6bf3923f83c6a23f8d0811b28f"
+    },
+    "historical_issues": {
+      "rows": 0,
+      "digest": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "locked_painting_lots": {
+      "rows": 0,
+      "digest": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "locked_mechanical_lines": {
+      "rows": 0,
+      "digest": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "workshop_consumables_audit": {
+      "rows": 109,
+      "digest": "496ab185588b44c534004c2769f8ccc6"
+    },
+    "qc_receipts": {
+      "rows": 0,
+      "digest": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+  },
+  "repositoryExcluded": [
+    "accountant/extensions/bill_contracts.js",
+    "accountant/extensions/payables_rules.js",
+    "accountant/extensions/supplier_contracts.js",
+    "accountant/extensions/supplier_reads.js",
+    "job_number_rules.js"
+  ],
+  "deployedFiles": [
+    "accountant/accounts_parts_cost.js",
+    "accountant/accounts_reports.js",
+    "accountant/api.js",
+    "accountant/context_reader.js",
+    "accountant/extensions/bill_route.js",
+    "accountant/finance_rules.js",
+    "accountant/leave_commands.js",
+    "accountant/profit_performance.js",
+    "accountant/spare_projection.js",
+    "database_fetch.js",
+    "deno.json",
+    "extensions/command_contracts.js",
+    "extensions/consumables_stock_api.js",
+    "extensions/employee_time_sections.js",
+    "extensions/invoice_price_apply_api.js",
+    "extensions/invoice_price_core.js",
+    "extensions/invoice_price_reconcile_api.js",
+    "extensions/material_nil_policy.js",
+    "extensions/mechanical_api.js",
+    "extensions/mechanical_delivery_api.js",
+    "extensions/mechanical_delivery_plan.js",
+    "extensions/mechanical_document.js",
+    "extensions/mechanical_inspection_api.js",
+    "extensions/mechanical_inspection_boundary.js",
+    "extensions/mechanical_inspection_contract.js",
+    "extensions/mechanical_inspection_read_adapter.js",
+    "extensions/mechanical_inspection_save_adapter.js",
+    "extensions/mechanical_inspection_session.js",
+    "extensions/mechanical_inspection_storage.js",
+    "extensions/mechanical_persistence_plan.js",
+    "extensions/mechanical_qc_boundary.js",
+    "extensions/mechanical_qc_overview.js",
+    "extensions/mechanical_qc_rules.js",
+    "extensions/mechanical_repeat_rules.js",
+    "extensions/mechanical_report.js",
+    "extensions/mechanical_report_periods.js",
+    "extensions/mechanical_route.js",
+    "extensions/mechanical_rules.js",
+    "extensions/mechanical_section_api.js",
+    "extensions/mechanical_signature.js",
+    "extensions/mechanical_signature_correction.js",
+    "extensions/mechanical_signed_document.js",
+    "extensions/mechanical_time_api.js",
+    "extensions/mechanical_time_rules.js",
+    "extensions/mechanical_tracking.js",
+    "extensions/painting_actual_api.js",
+    "extensions/qc_targeted_save.js",
+    "extensions/shared_workshop_sections.js",
+    "extensions/stock_master_api.js",
+    "extensions/vehicle_index_approval_api.js",
+    "extensions/vehicle_index_intake.js",
+    "extensions/vehicle_index_intake_queue_api.js",
+    "extensions/vehicle_index_read_api.js",
+    "index.ts",
+    "insurance_management_rules.js",
+    "job_edit_rules.js",
+    "job_number_rules.js",
+    "paint_order_rules.js",
+    "qc_delivery_rules.js",
+    "reception_dashboard_rules.js",
+    "receptionist_delivery_rules.js",
+    "sublet_rules.js",
+    "time_management_rules.js",
+    "vehicle_movement_rules.js",
+    "workshop_job_notes_editor.mjs"
+  ]
+}

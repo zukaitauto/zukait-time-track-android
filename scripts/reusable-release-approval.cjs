@@ -16,7 +16,7 @@ function validateApproval({candidate,approval,acceptance,previous,authorizedOwne
  assert.ok(typeof approval.approvedAt==='string'&&Number.isFinite(Date.parse(approval.approvedAt)));
  assert.match(approval.publishNonce,/^[a-zA-Z0-9_-]{16,}$/);
  if(candidate.versionName==='V443')assert.equal(backendChanged,true,'V443 requires protected backend evidence');
- if(backendChanged===true) require(candidate.versionName==='V443'?'./reusable-release-v443-backend.cjs':candidate.versionName==='V441'?'./reusable-release-v441-backend.cjs':candidate.versionName==='V440'?'./reusable-release-v440-backend.cjs':candidate.versionName==='V439'?'./reusable-release-v439-backend.cjs':candidate.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(candidate);
+ if(backendChanged===true) require(candidate.versionName==='V444'?'./reusable-release-v444-backend.cjs':candidate.versionName==='V443'?'./reusable-release-v443-backend.cjs':candidate.versionName==='V441'?'./reusable-release-v441-backend.cjs':candidate.versionName==='V440'?'./reusable-release-v440-backend.cjs':candidate.versionName==='V439'?'./reusable-release-v439-backend.cjs':candidate.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(candidate);
  else assert.equal(backendChanged,false);
  assert.equal(approval.productionBackendChanges,backendChanged);
  assert.equal(approval.backendDeploymentRequired,backendChanged);
