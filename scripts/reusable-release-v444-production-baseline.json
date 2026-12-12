@@ -1,9 +1,9 @@
 {
   "migration": {
-    "name": "ns2_stock_plus_qc_targeted",
-    "chunks": 2,
-    "digest": "a1b2c3d4e5f6",
-    "version": "20261212090000",
+    "name": "ns2_stock_only_seven_ordered_migrations",
+    "chunks": 1,
+    "digest": "097b471d1c08d5e8ab9fd59a2eb7e489",
+    "version": "20261211175819",
     "components": [
       30,
       2229,
@@ -11,8 +11,7 @@
       81463,
       93700,
       120445,
-      133348,
-      135000
+      133348
     ]
   },
   "frozen": true,
