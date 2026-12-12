@@ -134,13 +134,14 @@ const scheduler={api:{retryAfter:()=>0},Math:Object.assign(Object.create(Math),{
   setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,at:timerNow+ms});return id},clearTimeout:id=>timers.delete(id)};
 vm.createContext(scheduler);vm.runInContext(slice(cloudSource,'  function beginPolling(', '  async function init(')+slice(cloudSource,'  function stop(){','  // V100')+';this.start=beginPolling;this.halt=stop;',scheduler);
 async function advance(ms){const end=timerNow+ms;while(true){const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>end)break;timerNow=next[1].at;timers.delete(next[0]);await next[1].fn()}timerNow=end}
-scheduler.start(1);await advance(60000);assert.equal(probes,8);assert.equal(lives,4);
+scheduler.start(1);await advance(60000);assert.equal(probes,2);assert.equal(lives,4);
 scheduler.document.visibilityState='hidden';scheduler.start(++scheduler.pollGeneration);probes=0;lives=0;
 await advance(60000);assert.equal(probes,0);assert.equal(lives,0);
 scheduler.document.visibilityState='visible';scheduler.start(++scheduler.pollGeneration);probes=0;
-await advance(5000);assert.equal(probes,1,'resume restores foreground scheduled polling within 5s at zero jitter');
+await advance(29999);assert.equal(probes,0,'scheduled revision polling must not fire early');
+await advance(1);assert.equal(probes,1,'resume restores foreground scheduled polling at 30s at zero jitter');
 let finishProbe;scheduler.probeRevision=()=>new Promise(r=>finishProbe=r);
-const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];timers.delete(next[0]);const oldTick=next[1].fn();
+const next=[...timers].find(([,t])=>t.at===timerNow+30000);assert.ok(next,'next revision timer must exist');timers.delete(next[0]);const oldTick=next[1].fn();
 scheduler.start(++scheduler.pollGeneration);const count=timers.size;finishProbe();await oldTick;
 assert.equal(timers.size,count,'obsolete async loop cannot create a second timer');
 scheduler.probeRevision=async()=>{};scheduler.halt();await advance(60000);assert.equal(timers.size,0,'stop cannot resurrect polling');
@@ -152,7 +153,7 @@ for(let i=0;i<60;i++){await warningBaseline.c.probe();warningBaseline.tick()}
 assert.equal(warningBaseline.warnings(),60);
 const report={baseline,fixture:{jobs:1000,sparePartEvents:1000,pageSize:500},measurement:'UTF-8 JSON bodies through real client functions and synthetic fetch; excludes compression, headers, TLS and database traffic',scenarios,
   logging:{scenario:'60 revision-check failures at 1s intervals',beforeWarnings:warningBaseline.warnings(),afterWarnings:1,savingsPct:98.33},
-  scheduler:{foregroundRevisionChecksPer60s:8,backgroundRevisionChecksPer60s:0,foregroundLiveRepairPer60s:4,backgroundLiveRepairPer60s:0,visibilityResumeAndStopRace:'passed'}};
+  scheduler:{foregroundRevisionChecksPer60s:2,backgroundRevisionChecksPer60s:0,foregroundLiveRepairPer60s:4,backgroundLiveRepairPer60s:0,visibilityResumeAndStopRace:'passed'}};
 if(process.env.TRAFFIC_REPORT)fs.writeFileSync(process.env.TRAFFIC_REPORT,JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));
 console.log('Traffic regression: counts, cache parity, pagination completeness, overlap, error recovery, warning throttle and offline checks passed.');
