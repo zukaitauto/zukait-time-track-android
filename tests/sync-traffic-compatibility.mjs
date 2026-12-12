@@ -64,9 +64,9 @@ console.log(JSON.stringify({result:'legacy compatibility, conditional reads, rol
 
 const probeStart=client.indexOf('  async function probeRevision(){');
 const probeEnd=client.indexOf('  async function push(',probeStart);
-async function checkLiveRepair({remote=42,baseline=fixture,dirty=false,role=true,expected=true}={}){
+async function checkLiveRepair({remote=42,baseline=fixture,dirty=false,saveSucceeds=true,recent=false,role=true,expected=true}={}){
  const calls=[];
- const ctx={window:{},sessionEpoch:0,revisionProbeInFlight:false,pullInFlight:false,cloudPushing:false,cloudDirty:dirty,cloudRevision:42,lastSyncedState:baseline,lastSuccessfulSyncAt:0,lastRevisionProbeAt:0,lastProbedRevision:-1,navigator:{onLine:true},sessionToken:()=>true,api:async()=>({ok:true,revision:remote}),pollWarnings:new Set(),setServerConnection(){},liveRole:()=>role,pull:async()=>true,push:async()=>{ctx.cloudDirty=false},pullLiveStatus:async(scheduled=false)=>calls.push(scheduled),stale:()=>false,Date};
+ const ctx={window:{},sessionEpoch:0,revisionProbeInFlight:false,pullInFlight:false,cloudPushing:false,cloudDirty:dirty,cloudRevision:42,lastSyncedState:baseline,lastSuccessfulSyncAt:recent?Date.now():0,lastRevisionProbeAt:0,lastProbedRevision:-1,navigator:{onLine:true},sessionToken:()=>true,api:async()=>({ok:true,revision:remote}),pollWarnings:new Set(),setServerConnection(){},liveRole:()=>role,pull:async()=>true,push:async()=>{calls.push('save');if(saveSucceeds)ctx.cloudDirty=false},pullLiveStatus:async(scheduled=false)=>calls.push(scheduled),stale:()=>false,Date};
  vm.createContext(ctx);vm.runInContext(client.slice(start,client.indexOf('  async function pull(force){'))+client.slice(probeStart,probeEnd)+';this.probeRevision=probeRevision',ctx);
  assert.equal(await ctx.probeRevision(),expected);
  return calls;
@@ -74,7 +74,9 @@ async function checkLiveRepair({remote=42,baseline=fixture,dirty=false,role=true
 assert.deepEqual(await checkLiveRepair(),[true]);
 assert.deepEqual(await checkLiveRepair({remote:43}),[false]);
 assert.deepEqual(await checkLiveRepair({baseline:null}),[false]);
-assert.deepEqual(await checkLiveRepair({dirty:true,expected:false}),[]);
-assert.deepEqual(await checkLiveRepair({dirty:true,remote:43}),[false]);
+assert.deepEqual(await checkLiveRepair({recent:true,expected:false}),[]);
+assert.deepEqual(await checkLiveRepair({dirty:true,saveSucceeds:false,expected:false}),['save']);
+assert.deepEqual(await checkLiveRepair({dirty:true}),['save',false]);
+assert.deepEqual(await checkLiveRepair({dirty:true,remote:43}),['save',false]);
 assert.deepEqual(await checkLiveRepair({role:false}),[]);
-console.log('Live status cache repair routing: six scenarios passed');
+console.log('Live status cache repair routing: eight scenarios passed');
