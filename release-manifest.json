@@ -1,29 +1,29 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V442",
-    "versionCode": 405,
-    "sourceCommit": "a900bd7918d1f495fbd2d18b0222907d6828c618",
-    "signedAcceptanceRun": 48590392719,
-    "signedArtifactId": 16426334323,
-    "signedArtifactDigest": "sha256:0921a6c03267856712fb13a8f2c5c386d1942befb9b31e71acd94ea66cd8778f",
+    "versionName": "V443",
+    "versionCode": 406,
+    "sourceCommit": "92f35fd7174130f1406650c812b350e43b3cd7ac",
+    "signedAcceptanceRun": 48861145946,
+    "signedArtifactId": 16561653999,
+    "signedArtifactDigest": "sha256:702acd1be90f83c7c080d451f21e054527f9caf69a9ce35bd3284b7cf56a8b5b",
     "workflowRuns": {
-      "build-apk.yml": 48590392801,
-      "accountant-qa.yml": 48590392847,
-      "architecture-v2-android.yml": 48590392688,
-      "stock-live-data-safety.yml": 48590392842,
-      "connection-outage-safety.yml": 48590392664,
-      "mechanical-accounting-contracts.yml": 48590392633,
-      "build-signed-acceptance.yml": 48590392719,
-      "reception-check.yml": 48590392740
+      "build-apk.yml": 48861146025,
+      "accountant-qa.yml": 48861145865,
+      "architecture-v2-android.yml": 48861146036,
+      "stock-live-data-safety.yml": 48861146085,
+      "connection-outage-safety.yml": 48861145877,
+      "mechanical-accounting-contracts.yml": 48861145939,
+      "build-signed-acceptance.yml": 48861145946,
+      "reception-check.yml": 48861145846
     }
   },
   "previous": {
-    "versionName": "V441",
-    "versionCode": 404,
-    "sourceCommit": "6041c7fd243dcd789e5132e89f50840b1fd7f646",
-    "releaseTag": "release-V441-architecture-v2",
-    "apkSha256": "9eaa1a6bfa596f03e03a2aebf9c11106de255b5e615fd5d0b89b560e5e22faf2"
+    "versionName": "V442",
+    "versionCode": 405,
+    "sourceCommit": "a900bd7918d1f495fbd2d18b0222907d6828c618",
+    "releaseTag": "release-V442-architecture-v2",
+    "apkSha256": "618ebf6f2fd56fb6110a7e9c56384d201179c08cd43e052af99d348b4939aeeb"
   },
   "approval": {
     "approvedForStaff": true,
@@ -31,19 +31,19 @@
     "releaseHeldByOwner": false,
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-10T16:38:02.887Z",
-    "publishNonce": "V442-a900bd79-16426334323-ownerB",
-    "productionBackendChanges": false,
-    "backendDeploymentRequired": false,
+    "approvedAt": "2026-12-11T19:46:00Z",
+    "publishNonce": "V443-92f35fd7-16561653999-ownerB",
+    "productionBackendChanges": true,
+    "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
     "manualDeferral": {
-      "versionName": "V442",
-      "versionCode": 405,
-      "sourceCommit": "a900bd7918d1f495fbd2d18b0222907d6828c618",
-      "signedAcceptanceRun": 48590392719,
+      "versionName": "V443",
+      "versionCode": 406,
+      "sourceCommit": "92f35fd7174130f1406650c812b350e43b3cd7ac",
+      "signedAcceptanceRun": 48861145946,
       "authorizedBy": "zukaitauto",
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "reason": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "checks": [
         "client_https_restart",
         "physical_android",
@@ -60,56 +60,56 @@
     "client_https_restart": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly selected Option B for V442: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
+      "evidence": "Owner explicitly selected Option B for V443: defer all eight outstanding manual acceptance checks and approve Android and Web publication. Deferred checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     }
