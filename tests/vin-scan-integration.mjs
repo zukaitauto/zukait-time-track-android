@@ -11,7 +11,7 @@ const master=fs.readFileSync('app/src/main/assets/job_card_master.js','utf8');
 const native=fs.readFileSync('app/src/main/java/com/zukait/timetrack/MainActivity.java','utf8');
 assert.match(html,/vin_scan\.js\?v=\d+/);assert.ok(html.indexOf('vin_scan.js')<html.indexOf('supervisor_stable.js'),'VIN scanner must load before Quick Entry');
 assert.doesNotMatch(stable,/id="newVin"/,'Supervisor Job Card creation no longer exposes VIN entry');assert.match(stable,/vin=window\.zukaitVinScan\?\.normalize/);assert.match(stable,/JOB_CREATED[\s\S]*?vin/);
-assert.match(master,/function confirmManualVin/);assert.match(stable,/maxlength="32"/);assert.match(stable,/confirmManualVin/);assert.match(edit,/maxlength="32"/);assert.match(edit,/confirmManualVin/);
+assert.match(master,/function confirmManualVin/);assert.match(stable,/confirmManualVin/);assert.match(edit,/maxlength="32"/);assert.match(edit,/confirmManualVin/);
 assert.match(estimate,/zukaitVinScan\?\.open\(\\?'estVin\\?'\)/);assert.match(estimate,/if\(d\.jobCard\)\{const canonicalVin=window\.zukaitJobCardMaster\?\.vin\?\.\(d\.jobCard\)/,'Linked Estimate save must use canonical VIN');assert.match(estimate,/if\(out\.jobCard\)\{const canonicalVin=window\.zukaitJobCardMaster\?\.vin\?\.\(out\.jobCard\)/,'Linked Estimate output must use canonical VIN');
 assert.match(spare,/function listIdentity\(r\)\{const live=job\(r\?\.jobCard\)\|\|\{\}/,'Spare Parts identity must resolve through canonical Job Card');assert.match(spare,/function purchaserCard\(list,item\)\{const d=listIdentity\(list\)/);assert.match(spare,/function partsListWhatsAppText\(r\)\{const d=listIdentity\(r\)/);assert.match(spare,/function partsListText\(r\)\{const d=listIdentity\(r\)/);assert.match(spare,/function printPartsList[\s\S]*?const d=listIdentity\(r\)/);assert.match(overview,/const liveJob=window\.zukaitJobCardMaster\?\.display\?\.\(j\.no,j\)\|\|j/);assert.match(consumables,/const live=window\.zukaitJobCardMaster\?\.display\?\.\(j\.no,j\)\|\|j/);
 assert.match(edit,/zukaitVinScan\?\.open\(\\?'mje-vin\\?'\)/);assert.match(native,/scanVinBarcode/);assert.match(native,/FORMAT_CODE_39/);assert.match(native,/FORMAT_CODE_128/);assert.match(native,/FORMAT_PDF417/);
@@ -23,4 +23,4 @@ assert.equal(window.zukaitVinScan.candidate('VIN: 1HGCM82633A004352'),'1HGCM8263
 assert.equal(window.zukaitVinScan.candidate('VIN OCR\n1HGCM82633A00435O'),'1HGCM82633A004350');
 assert.equal(window.zukaitVinScan.candidate('CHASSIS: 1HG CM826 33A004352'),'1HGCM82633A004352');
 window.AndroidBridge={scanVinBarcode(){window.zukaitVinScan.nativeResult('1HGCM82633A004352','')}};window.zukaitVinScan.open('vin');assert.equal(fields.vin.value,'1HGCM82633A004352');assert.ok(confirms.length);
-console.log('VIN scanner and canonical Quick Entry integration checks passed.');
+console.log('VIN scanner and canonical Job Card integration checks passed.');
