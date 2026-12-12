@@ -66,6 +66,15 @@ jobs:
             console.log('PASS receipt independent of refresh; rejected receipts and stale session blocked');
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
+      - name: QC submission regression
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const s=require('node:fs').readFileSync('app/src/main/assets/qc_delivery.js','utf8');
+          const f=s.slice(s.indexOf('async function submit(no,operation,result)'),s.indexOf('window.zukaitOpenPaintingQC'));
+          const run=new Function('cfg',`return (async()=>{let busy=false,lastNotice='',alerts=[],requests=[],pages=[],cleared=0;const find=()=>({qcWorkflow:{revision:2}}),allowed=()=>true,document={getElementById:()=>({value:'reason'})},navigator={onLine:true},messages={},alert=x=>alerts.push(x),window={zukaitCloud:{syncNow:async()=>true,syncHealth:{ready:true}},zukaitAuth:{getToken:()=> 'test'}},openPage=x=>pages.push(x),projectionPilot=()=>false,fetch=async(u,p)=>{requests.push(JSON.parse(p.body));if(cfg.fail)throw Error('network');return {ok:true,json:async()=>({ok:true})}},setTimeout=(fn,ms)=>{if(ms!==45000)throw Error('wrong deadline');return 1},clearTimeout=()=>cleared++; ${f} await submit('123',cfg.operation,'PASS');return {busy,alerts,requests,pages,cleared}})()`);
+          (async()=>{for(const operation of ['PAINTING_QC','FINAL_QC']){const ok=await run({operation});assert.equal(ok.requests[0].operation,operation);assert.equal(ok.requests[0].expectedQcRevision,2);assert.equal(ok.busy,false);assert.equal(ok.cleared,1);assert.equal(ok.pages[0],'qc');const fail=await run({operation,fail:true});assert.match(fail.alerts[0],/confirmation unavailable/);assert.equal(fail.busy,false);assert.equal(fail.cleared,1);assert.equal(fail.pages.length,0);console.log('PASS '+operation)}})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
       - run: npm ci
       - run: node tests/shared-dashboard-read.mjs
       - name: Authenticated isolated QA regression
