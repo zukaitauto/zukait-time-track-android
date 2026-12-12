@@ -156,7 +156,7 @@ test('accepts the protected production PIN and all 65 exact files with five repo
  assert.equal(repositoryExcluded.length,5);
  assert.deepEqual(backend(),{backendChanged:true,productionVersion:180});
 });
-for(const invalidPin of [undefined,'','180','0180:'+digest,'180:'+digest.toUpperCase(),pin+'\n','98:'+qaDigest]){
+for(const invalidPin of [undefined,'','180','0180:'+digest,'180:'+digest.toUpperCase(),pin+'\n']){
  test('rejects malformed or missing PIN '+JSON.stringify(invalidPin),()=>{
   assert.throws(()=>backend({pin:invalidPin}),/Protected V444 backend version and digest required/);
  });
@@ -171,9 +171,13 @@ test('rejects the previous V443 digest even when the readback digest matches',()
  const apkHash=makeMetadata(production,functionId,180,v443ApkDigest);
  assert.throws(()=>backend({pin:'180:'+v443ApkDigest,before:apkHash,after:apkHash}),/V443 APK digest/);
 });
-test('rejects the QA digest even when injected into otherwise production-looking evidence',()=>{
- const spoof=makeMetadata(production,functionId,180,qaDigest);
- assert.throws(()=>backend({pin:'180:'+qaDigest,before:spoof,after:spoof}),/QA backend digest/);
+test('accepts identical QA bytes only with protected production deployment identity',()=>{
+ const live=makeMetadata(production,functionId,175,qaDigest);
+ assert.deepEqual(backend({pin:'175:'+qaDigest,before:live,after:live}),{backendChanged:true,productionVersion:175});
+ const qaLive=makeMetadata(qa,qaFunction,98,qaDigest);
+ assert.throws(()=>backend({pin:'98:'+qaDigest,before:qaLive,after:qaLive}),/advance beyond V443/);
+ const wrongProject=makeMetadata(qa,functionId,175,qaDigest);
+ assert.throws(()=>backend({pin:'175:'+qaDigest,before:wrongProject,after:wrongProject}),/Unexpected production entrypoint_path/);
 });
 test('rejects actual QA project and function identity',()=>{
  const qaEvidence=makeMetadata(qa,qaFunction,98,qaDigest);
