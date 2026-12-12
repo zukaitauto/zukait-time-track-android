@@ -26,7 +26,8 @@ WITH required_rpc(signature,service,definer) AS (VALUES
  ('zukait_ns2_freeze_guard()',false,true),
  ('zukait_qc_target_authorized(text,text)',true,false),
  ('zukait_read_workshop_qc_target(text,text,text,jsonb)',true,false),
- ('zukait_commit_workshop_state_qc_target(bigint,text,jsonb,boolean,text,text,jsonb)',true,false)
+ ('zukait_commit_workshop_state_qc_target(bigint,text,jsonb,boolean,text,text,jsonb)',true,false),
+ ('zukait_workshop_state_live_status_trigger()',true,false)
 ), rpcs AS (
  SELECT jsonb_object_agg(r.signature,jsonb_build_object(
   'present',p.oid IS NOT NULL,
@@ -39,11 +40,11 @@ WITH required_rpc(signature,service,definer) AS (VALUES
  FROM required_rpc r LEFT JOIN pg_proc p ON p.oid=to_regprocedure('public.'||r.signature)
 ), qc_table AS (
  SELECT
-  EXISTS(c.oid IS NOT NULL) as table_installed,
-  EXISTS(has_table_privilege('service_role','public.zukait_qc_request_receipts','SELECT,INSERT')) as service_privileges,
-  EXISTS(NOT has_table_privilege('anon','public.zukait_qc_request_receipts','SELECT,INSERT')) as anon_denied,
-  EXISTS(NOT has_table_privilege('authenticated','public.zukait_qc_request_receipts','SELECT,INSERT')) as authenticated_denied
- FROM pg_class c LEFT JOIN pg_namespace n ON c.oid=n.oid
+  (c.oid IS NOT NULL) as table_installed,
+  (has_table_privilege('service_role',c.oid,'SELECT') AND has_table_privilege('service_role',c.oid,'INSERT')) as service_privileges,
+  (NOT has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) as anon_denied,
+  (NOT has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) as authenticated_denied
+ FROM pg_class c LEFT JOIN pg_namespace n ON c.relnamespace=n.oid
  WHERE c.relname='zukait_qc_request_receipts' AND n.nspname='public'
 ), combined AS (
  SELECT version,name,cardinality(statements) chunks,md5(array_to_string(statements,E'\n')) digest,
@@ -65,7 +66,7 @@ WITH required_rpc(signature,service,definer) AS (VALUES
   'schema',pn.nspname,'columns',t.tgattr::text,'unconditional',t.tgqual IS NULL AND t.tgnargs=0
  )) evidence
  FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
- JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace pn ON pn.oid=p.prooname
+ JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace pn ON pn.oid=p.pronamespace
  WHERE c.relnamespace='public'::regnamespace AND t.tgname='ns2_freeze_guard' AND NOT t.tgisinternal
 ), ledger AS (
  SELECT material_id,brand_id,sum(physical_delta) physical,sum(reserved_delta) reserved,sum(cost_delta) value
@@ -110,7 +111,7 @@ WITH required_rpc(signature,service,definer) AS (VALUES
   UNION ALL SELECT 'stock_movements',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),'' ORDER BY id),''))
    FROM public.zukait_stock_movements t
   UNION ALL SELECT 'qc_receipts',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),'' ORDER BY request_id),''))
-   FROM public.zukait_qc_request_receipts
+   FROM public.zukait_qc_request_receipts t
  ) hashes
 )
 SELECT (SELECT to_jsonb(combined) FROM combined) migration,
@@ -119,8 +120,7 @@ SELECT (SELECT to_jsonb(combined) FROM combined) migration,
  (SELECT bool_and(NOT has_table_privilege(role,'public.zukait_ns2_write_control','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
   FROM unnest(ARRAY['anon','authenticated','service_role']) role) control_private,
  (SELECT evidence FROM freeze_guards) guards,(SELECT evidence FROM rpcs) functions,
- (SELECT table_installed AND service_privileges AND anon_denied AND authenticated_denied) qc_target_table,
- (SELECT evidence FROM qc_table) qc_table_evidence,
+ (SELECT table_installed AND service_privileges AND anon_denied AND authenticated_denied FROM qc_table) qc_target_table,
  (SELECT count(*) FROM public.zukait_stock_balances b FULL JOIN ledger l USING(material_id,brand_id)
    WHERE (coalesce(b.physical,0),coalesce(b.reserved,0),coalesce(b.stock_value,0)) IS DISTINCT FROM
    (coalesce(l.physical,0),coalesce(l.reserved,0),coalesce(l.value,0))) ledger_mismatches,
