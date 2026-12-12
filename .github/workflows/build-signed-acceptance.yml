@@ -68,6 +68,8 @@ jobs:
         shell: bash
         run: |
           bash scripts/ci-validate-js.sh
+      - name: Verify optimized traffic scheduler
+        run: npm run test:traffic
       - name: Run functional smoke tests
         shell: bash
         run: |
