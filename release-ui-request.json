@@ -1,6 +1,6 @@
 {
-  "versionName": "V443",
-  "versionCode": 406,
+  "versionName": "V444",
+  "versionCode": 407,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,13 +13,13 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Stock-only atomic Painting, signed stock, invoice correction and Reception runtime fix",
+  "reason": "Emergency refresh, backoff isolation, employee recovery and QC confirmation handling",
   "previousPublishedRelease": {
-    "versionName": "V442",
-    "versionCode": 405,
-    "sourceCommit": "a900bd7918d1f495fbd2d18b0222907d6828c618",
-    "releaseTag": "release-V442-architecture-v2",
-    "apkSha256": "618ebf6f2fd56fb6110a7e9c56384d201179c08cd43e052af99d348b4939aeeb"
+    "versionName": "V443",
+    "versionCode": 406,
+    "sourceCommit": "92f35fd7174130f1406650c812b350e43b3cd7ac",
+    "releaseTag": "release-V443-architecture-v2",
+    "apkSha256": "fd38bbb2575e6bb667a93bf6b490e5d0a42336704ad9fde9a807118d25e3a17b"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
