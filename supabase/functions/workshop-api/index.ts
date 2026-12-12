@@ -1518,9 +1518,9 @@ Deno.serve(async (req: Request) => {
       if(requested.some((l:any)=>!Number.isFinite(l.quantity)||l.quantity<=0))return reply({ok:false,code:'INVALID_QUANTITY'},400);
       const fingerprint=await sha256Hex(JSON.stringify({no,requested,...(kind==='additional'?{kind}:{})}));
       for(let attempt=0;attempt<3;attempt++){
-        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,jobs:data->jobs,consumables:data->consumables').eq('id','main').single();
         if(readError)throw readError;
-        const state=current.data,cons=state.consumables||{},issues=Array.isArray(cons.issues)?cons.issues:[],actuals=Array.isArray(cons.actuals)?cons.actuals:[];
+        const state={jobs:current.jobs,consumables:current.consumables},cons=state.consumables||{},issues=Array.isArray(cons.issues)?cons.issues:[],actuals=Array.isArray(cons.actuals)?cons.actuals:[];
         const prior=issues.find((x:any)=>x.clientRequestId===c.clientRequestId);
         if(prior){
           if(prior.createdBy!==user.id||prior.requestFingerprint!==fingerprint)return reply({ok:false,code:'REQUEST_CONFLICT'},409);
