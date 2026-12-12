@@ -43,6 +43,29 @@ jobs:
           const run=new Function('cfg',`return (async()=>{let sessionEpoch=1,revisionProbeInFlight=false,pullInFlight=false,cloudPushing=false,cloudDirty=cfg.dirty,cloudRevision=10,lastSyncedState=cfg.cache?{}:null,lastProbedRevision=-1,lastRevisionProbeAt=0,lastSuccessfulSyncAt=cfg.old?0:Date.now(),lastSyncError='',consecutiveSyncErrors=0;let calls=[];const sessionToken=()=> 'token',navigator={onLine:true},api=async()=>({ok:true,revision:cfg.rev}),pollWarnings=new Set(),setServerConnection=()=>{},identitySnapshotNeedsRefresh=()=>cfg.identity,liveRole=()=>cfg.live,pull=async()=>{calls.push('pull')},push=async()=>{calls.push('push');cloudDirty=!!cfg.fail},pullLiveStatus=async()=>calls.push('live'),stale=()=>false,warnPoll=()=>{},status=()=>{};${f} await probeRevision();return calls})()`);
           (async()=>{for(const [name,cfg,expected] of [['unchanged',{cache:true,rev:10},[]],['periodic local repair',{cache:true,rev:10,old:true},['pull']],['changed',{cache:true,rev:11},['pull']],['identity',{cache:true,rev:10,identity:true},['pull']],['no cache',{rev:10},['pull']],['dirty',{cache:true,rev:10,dirty:true},['push']],['failed save',{cache:true,rev:11,dirty:true,fail:true,live:true},['push']],['manager',{cache:true,rev:11,live:true},['pull','live']]]){assert.deepEqual(await run(cfg),expected,name);console.log('PASS '+name)}})().catch(e=>{console.error(e);process.exitCode=1});
           JS
+      - name: Consumables receipt regression
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const s=require('node:fs').readFileSync('app/src/main/assets/cloud_sync.js','utf8');
+          const f=s.slice(s.indexOf('  async function consumablesIssueCommand('),s.indexOf('  async function consumablesIssueMutationCommand('));
+          const make=new Function('api','refreshConfirmedPaintingIssue','me','stale','window','state','sessionEpoch',f+'return consumablesIssueCommand');
+          (async()=>{
+            const command={clientRequestId:'original-request-123'};
+            const receipt={ok:true,receipt:{clientRequestId:command.clientRequestId},server_revision:12};
+            let calls=0,refresh=0;
+            const run=make(async p=>{calls++;assert.equal(p.command,command);return receipt},()=>{refresh++;return new Promise(()=>{})},{role:'Supervisor'},()=>false,{}, {},1);
+            assert.equal(await Promise.race([run(command),new Promise((_,reject)=>setTimeout(()=>reject(Error('confirmation blocked')),100))]),receipt);
+            assert.equal(calls,1);assert.equal(refresh,1);
+            for(const result of [{ok:false,code:'TIMEOUT'},{...receipt,receipt:{clientRequestId:'wrong'}},{...receipt,server_revision:NaN}]){
+              const bad=make(async()=>result,()=>{throw Error('unexpected refresh')},{role:'Supervisor'},()=>false,{}, {},1);
+              await assert.rejects(bad(command),/TIMEOUT|ISSUE_COMMIT_UNCONFIRMED/);
+            }
+            const staleRun=make(async()=>receipt,()=>{throw Error('unexpected refresh')},{role:'Supervisor'},()=>true,{}, {},1);
+            await assert.rejects(staleRun(command),/STALE_SESSION/);
+            console.log('PASS receipt independent of refresh; rejected receipts and stale session blocked');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
       - run: npm ci
       - run: node tests/shared-dashboard-read.mjs
       - name: Authenticated isolated QA regression
