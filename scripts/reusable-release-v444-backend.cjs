@@ -82,7 +82,10 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  assert.equal(previous.versionName,'V443');
  assert.equal(previous.versionCode,406);
  assert.equal(previous.sourceCommit,previousSource);
- verifyMetadata(before,after,Number(pin?.split(':')[0]||'173'),pin?.split(':')[1]||v443BaseDigest);
+ const match=/^([1-9][0-9]{2,8}):([a-f0-9]{64})$/.exec(pin||'');
+ assert.ok(match&&match[2]!==v443BaseDigest,'Protected V444 backend version and digest required');
+ assert.equal(after.version,Number(match[1]));
+ verifyMetadata(before,after,Number(match[1]),match[2]);
  verifyInventory(candidate.sourceCommit,directory,run);
  verifySchemaEvidence(schema,candidate.sourceCommit,run);
  return {backendChanged:true,productionVersion:after.version};
