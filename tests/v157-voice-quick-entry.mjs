@@ -5,7 +5,7 @@ const html=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
 const voice=fs.readFileSync('app/src/main/assets/voice_quick_entry_intelligent.js','utf8');
 const supervisor=fs.readFileSync('app/src/main/assets/supervisor_stable.js','utf8');
 const stableTag=html.match(/supervisor_stable\.js\?v=(\d+)/),voiceTag=html.match(/voice_quick_entry_intelligent\.js\?v=(\d+)/);assert.ok(stableTag&&voiceTag&&html.indexOf(stableTag[0])<html.indexOf(voiceTag[0]),'intelligent voice authority must load after stable Supervisor UI');
-assert.match(supervisor,/window\.v143RenderVoiceReview\?\.\(\)/);
+assert.doesNotMatch(supervisor,/onclick="v143StartVoiceEntry\(\)"/,'Supervisor Job Card creation no longer exposes voice entry');
 const ids=['v143VoiceStatus','newNo','newVehicle','newYear','newReg','se','st'];
 const fields=Object.fromEntries(ids.map(id=>[id,{value:id==='newVehicle'?'Existing Make':'',innerHTML:'',textContent:'',classList:{remove(){},add(){}},focus(){},dispatchEvent(){},options:id==='se'?[{value:''},{value:'EMP001'}]:[]}]));
 const window={users:[{id:'EMP001',name:'Pramod',role:'Employee'}],v143StartVoiceEntry(){}};

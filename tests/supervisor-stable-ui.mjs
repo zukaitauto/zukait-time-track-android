@@ -62,18 +62,12 @@ assert.match(stable,/String\(j\.no\)\.trim\(\)\.toUpperCase\(\)!==H/,'ID001 must
 assert.match(stable,/sel\.value=no/,'selecting a result must write the selected Job Card to #sj');
 assert.match(stable,/Search and select a valid Job Card first\./,'invalid free text must not assign a stale Job Card');
 assert.match(stable,/window\.assignJobCore\(no,emp,mins\)/,'selected Job Card must reach the existing assignment core');
-assert.match(stable,/v143CreateJobOnly/,'Supervisor must be able to create a Job Card before technician assignment');
-assert.match(stable,/Create Job Card<\/b>/,'Quick Entry must expose Create Job Card');
-assert.match(stable,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,'Quick Entry actions must remain one three-column row');
-assert.match(stable,/v143-unassigned-action/,'Quick Entry must expose the unassigned Job Card queue');
-assert.match(stable,/data-v143-unassigned-count/,'Unassigned Job Cards must show a live notification count');
-assert.match(stable,/linear-gradient\(145deg,#f59e0b,#d97706\)/,'Create Job Card action must be orange');
-assert.match(stable,/linear-gradient\(145deg,#22c55e,#15803d\)/,'Create + Assign action must be green');
+const dashboard=stable.slice(stable.indexOf('function renderStable()'),stable.indexOf('window.v143OpenSpareParts=function'));
+assert.doesNotMatch(dashboard,/Quick Entry|v143CreateJobOnly|v143CreateAndAssignJob|v143StartVoiceEntry|id="newNo"/,'Supervisor must use Reception-created Job Cards');
+assert.doesNotMatch(html,/Quick Entry — Supervisor|onclick="createAndAssignJob\(\)"/,'fallback Supervisor renderers must also omit creation');
+assert.match(dashboard,/class="v143-primary v143-unassigned-action"[\s\S]*?Unassigned Job Cards/,'Supervisor dashboard must expose the unassigned Job Card queue');
+assert.match(dashboard,/data-v143-unassigned-count/,'Unassigned Job Cards must show a live notification count');
 assert.match(stable,/linear-gradient\(145deg,#3b82f6,#1d4ed8\)/,'Unassigned Job Cards action must be blue');
-assert.match(stable,/v143VoiceStop/,'voice Quick Entry must expose a STOP path');
-assert.match(stable,/STOP/,'voice control must visibly offer STOP while listening');
-assert.match(stable,/v143ClearQuickEntry/,'Quick Entry must expose clear authority');
-assert.match(stable,/v143-clear-x/,'Quick Entry must show a compact clear X control');
 assert.match(stable,/\.v143-results\{position:absolute/,'Job Card search results must float instead of expanding the Assign\/Update grid');
 assert.match(stable,/max-height:168px;overflow:auto/,'Job Card search dropdown must stay compact and scrollable on phones');
 assert.match(stable,/findJobs\(q\)\.slice\(0,5\)/,'Job Card dropdown must limit visible result rendering');
@@ -100,7 +94,7 @@ assert.match(stable,/supervisorEstimateTile[^\n]*openEstimateModule\(\)/,'Superv
 // V202 low-risk polish guard: visual organization must stay CSS-only and scoped to Supervisor.
 assert.match(stable,/id='v202SupervisorPolish'/,'Supervisor polish style authority must exist');
 assert.match(stable,/@media\(max-width:799px\)/,'Supervisor polish must remain mobile-scoped');
-assert.match(stable,/#supervisorView \.v143-create-actions \.v143-primary\{min-height:82px/,'Quick Entry polish must stay scoped to Supervisor');
+assert.match(stable,/#supervisorView \.v143-create-actions \.v143-primary\{min-height:82px/,'Unassigned Job Cards polish must stay scoped to Supervisor');
 assert.match(stable,/#supervisorView \.v143-tech strong\{font-size:18px/,'Technician counts must retain improved readability');
 assert.doesNotMatch(stable,/V202 low-risk Supervisor mobile polish:[\s\S]*?(onclick|addEventListener|MutationObserver|commitEvent|syncNow)/,'V202 visual polish must not introduce handlers, observers, server commits or sync logic');
 
