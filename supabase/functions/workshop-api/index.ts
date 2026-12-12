@@ -30,6 +30,7 @@ import { preserveJobTypeAuthority } from "./job_type_authority.js";
 import "./paint_order_rules.js";
 const paintOrderRules = (globalThis as any).zukaitPaintOrderRules;
 import { qcTransition, preserveQcAuthority } from "./qc_delivery_rules.js";
+import { saveTargetedQc } from "./extensions/qc_targeted_save.js";
 import { timeManagementTransition } from "./time_management_rules.js";
 import { receptionistDeliveryList, receptionistDeliveryRow, receptionistDeliveryTransition } from "./receptionist_delivery_rules.js";
 import { receptionDashboardProjection, receptionPromiseTransition, preserveReceptionPromiseAuthority } from "./reception_dashboard_rules.js";
@@ -2352,6 +2353,11 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "qc_delivery") {
+      if (body.operation === "PAINTING_QC" || body.operation === "FINAL_QC") {
+        const result=await saveTargetedQc(admin,user,body,Date.now(),sha256Hex);
+        return reply(result.body,result.status);
+      }
+
       for (let attempt=0;attempt<8;attempt++) {
         const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
         if(readError)throw readError;

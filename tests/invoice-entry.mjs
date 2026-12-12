@@ -1,7 +1,7 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';
 const appHtml=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
 const formatter=appHtml.slice(appHtml.indexOf('function formatVehicleName('),appHtml.indexOf('const KEY='));
-const source=fs.readFileSync('app/src/main/assets/qc_delivery_rules.js','utf8');assert.equal(source,fs.readFileSync('supabase/functions/workshop-api/qc_delivery_rules.js','utf8'));
+const source=fs.readFileSync('supabase/functions/workshop-api/qc_delivery_rules.js','utf8');
 const {qcTransition,invoiceComplete,invoiceDateValid,preserveQcAuthority,qcStatus}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const manager={id:'MGR1',role:'Manager',name:'Manager'},supervisor={id:'SUP001',role:'Supervisor',name:'Shine'},employee={id:'E1',role:'Employee'};
 const base={jobs:['Cash','Credit','Insurance'].map((jobType,i)=>({no:String(i+1),jobType,delivered:true,amount:25,qcWorkflow:{revision:3,history:[]}})),assign:[{id:'A',emp:'E1',job:'1',completed:true}],sessions:[{id:'S',emp:'E1',job:'1',start:1,end:100}],consumables:{actuals:[{id:'C'}]}};

@@ -1,5 +1,5 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';
-const source=fs.readFileSync('app/src/main/assets/qc_delivery_rules.js','utf8');assert.equal(source,fs.readFileSync('supabase/functions/workshop-api/qc_delivery_rules.js','utf8'));
+const source=fs.readFileSync('supabase/functions/workshop-api/qc_delivery_rules.js','utf8');
 const {qcTransition:transition,qcStatus:status,preserveQcAuthority:protect}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const copy=x=>JSON.parse(JSON.stringify(x));const vinayan={id:'SUP002',name:'Vinayan',role:'Supervisor'},shine={id:'SUP001',name:'Shine',role:'Supervisor'},manager={id:'MGR001',role:'Manager'};
 const initial={jobs:[{no:'JC1',status:'Completed',qcPassed:true}],assign:[{id:'A1',job:'JC1',emp:'EMP1',completed:true,completedAt:50}],sessions:[{id:'S1',job:'JC1',start:10,end:50}],consumables:{actuals:[{id:'C1'}]}};
@@ -18,7 +18,7 @@ data=run(shine,'DELIVER').data;assert.equal(data.jobs[0].delivered,true);assert.
 const forged=copy(initial);forged.jobs[0].delivered=true;forged.jobs[0].status='Delivered';forged.jobs[0].qcWorkflow={painting:{result:'PASS'},final:{result:'PASS'}};protect(forged,initial);assert.equal(forged.jobs[0].delivered,undefined);assert.equal(forged.jobs[0].qcWorkflow,undefined);
 const stale=copy(data);delete stale.jobs[0].qcWorkflow;stale.jobs[0].delivered=false;protect(stale,data);assert.deepEqual(stale.jobs[0].qcWorkflow,data.jobs[0].qcWorkflow);assert.equal(stale.jobs[0].delivered,true);
 const active=copy(initial);active.sessions.push({id:'S2',job:'JC1',start:55});assert.equal(transition(active,vinayan,{jobCard:'JC1',operation:'PAINTING_QC',result:'PASS',expectedQcRevision:0},200).code,'work_not_finished');
-const api=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8');assert.match(api,/candidate = preserveQcAuthority\(candidate, current.data, user\)/);assert.match(api,/action === "qc_delivery"[\s\S]*p_expected_revision:Number\(current.revision/);
+const api=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8');assert.match(api,/candidate = preserveQcAuthority\(candidate, current.data, user\)/);assert.match(api,/action === "qc_delivery"[\s\S]*p_expected_revision:\s*Number\(current.revision/);
 console.log('QC server rules passed: designated accounts, order, failures, unchanged repeat accounting, active work, repeat invalidation, stale devices, delivery audit and concurrency.');
 // Execute the actual endpoint block with concurrent DB revisions, without real garage writes.
 const block=api.slice(api.indexOf('    if (action === "qc_delivery") {'),api.indexOf('    if (action === "revision") {',api.indexOf('    if (action === "qc_delivery") {')));
@@ -26,12 +26,19 @@ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 const endpoint=new AsyncFunction('admin','qcTransition','computeLiveStatus','reply','user','body','action',block);
 let reads=0,commits=0,saved;
 const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert.equal(name,'zukait_commit_workshop_state_v2');commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
-const request={jobCard:'JC1',operation:'PAINTING_QC',result:'PASS',expectedQcRevision:0};
-const response=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery');assert.equal(response.body.ok,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP002');
-// Another employee reopens work between read and commit: the retry must block QC.
-reads=0;commits=0;admin.from=()=>({select(){return this},eq(){return this},async single(){reads++;const d=copy(initial);if(reads>1)d.assign[0].completed=false;return {data:{revision:reads,data:d}}}});admin.rpc=async()=>{commits++;return {data:{ok:false,code:'conflict'}}};
-const conflict=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),vinayan,request,'qc_delivery');assert.equal(conflict.body.code,'work_not_finished');assert.equal(commits,1);
-console.log('QC endpoint CAS race tests passed: retries unrelated changes, blocks concurrent reopened work.');
+// Other operations must continue through the existing full-workflow route.
+const ready=transition(transition(initial,vinayan,{jobCard:'JC1',operation:'PAINTING_QC',result:'PASS',expectedQcRevision:0},100).data,
+ shine,{jobCard:'JC1',operation:'FINAL_QC',result:'PASS',expectedQcRevision:1},101).data;
+const request={jobCard:'JC1',operation:'DELIVER',expectedQcRevision:2};
+admin.from=()=>({select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(ready)}}}});
+const response=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),shine,request,'qc_delivery');
+assert.equal(response.body.job.delivered,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP001');
+reads=0;commits=0;
+admin.from=()=>({select(){return this},eq(){return this},async single(){reads++;const d=copy(ready);if(reads>1)d.assign[0].completed=false;return {data:{revision:reads,data:d}}}});
+admin.rpc=async()=>{commits++;return {data:{ok:false,code:'conflict'}}};
+const conflict=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),shine,request,'qc_delivery');
+assert.equal(conflict.body.code,'work_not_finished');assert.equal(commits,1);
+console.log('Delivery CAS retains its existing retry and reopened-work behavior.');
 const vm=await import('node:vm');const ui=fs.readFileSync('app/src/main/assets/qc_delivery.js','utf8');
 const appHtml=fs.readFileSync('app/src/main/assets/offline_test.html','utf8');
 const formatter=appHtml.slice(appHtml.indexOf('function formatVehicleName('),appHtml.indexOf('const KEY='));

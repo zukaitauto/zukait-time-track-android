@@ -1,0 +1,30 @@
+name: Emergency Task 1 targeted QC QA
+on:
+  push:
+    branches: [hotfix/v443-refresh-control]
+    paths:
+      - '.github/workflows/targeted-qc-qa.yml'
+      - 'tests/targeted-qc-qa.mjs'
+      - 'supabase/functions/workshop-api/extensions/qc_targeted_save.js'
+      - 'supabase/migrations/20261212090000_workshop_targeted_qc.sql'
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      QA_DB_URL: ${{ secrets.QA_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify targeted QC against isolated Supabase
+        run: node tests/targeted-qc-qa.mjs
+      - name: Verify existing delivery, repeat work and invoice workflows
+        run: |
+          node tests/qc-delivery-authority.mjs
+          node tests/jobcard-additional-repeat-cycles.mjs
+          node tests/invoice-entry.mjs
