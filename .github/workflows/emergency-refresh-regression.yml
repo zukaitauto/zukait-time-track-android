@@ -1,0 +1,27 @@
+name: Emergency refresh regression
+on:
+  push:
+    branches: [hotfix/v443-refresh-control]
+    paths:
+      - app/src/main/assets/cloud_sync.js
+      - .github/workflows/emergency-refresh-regression.yml
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app/src/main/assets/cloud_sync.js
+      - name: Revision recovery regression
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const s=require('node:fs').readFileSync('app/src/main/assets/cloud_sync.js','utf8');
+          const f=s.slice(s.indexOf('  async function probeRevision(){'),s.indexOf('  async function push(retry=0)'));
+          const run=new Function('cfg',`return (async()=>{let sessionEpoch=1,revisionProbeInFlight=false,pullInFlight=false,cloudPushing=false,cloudDirty=cfg.dirty,cloudRevision=10,lastSyncedState=cfg.cache?{}:null,lastProbedRevision=-1,lastRevisionProbeAt=0,lastSuccessfulSyncAt=0,lastSyncError='',consecutiveSyncErrors=0;let calls=[];const sessionToken=()=> 'token',navigator={onLine:true},api=async()=>({ok:true,revision:cfg.rev}),pollWarnings=new Set(),setServerConnection=()=>{},identitySnapshotNeedsRefresh=()=>cfg.identity,liveRole=()=>cfg.live,pull=async()=>{calls.push('pull')},push=async()=>{calls.push('push');cloudDirty=!!cfg.fail},pullLiveStatus=async()=>calls.push('live'),stale=()=>false,warnPoll=()=>{},status=()=>{};${f} await probeRevision();return calls})()`);
+          (async()=>{for(const [name,cfg,expected] of [['unchanged',{cache:true,rev:10},[]],['changed',{cache:true,rev:11},['pull']],['identity',{cache:true,rev:10,identity:true},['pull']],['no cache',{rev:10},['pull']],['dirty',{cache:true,rev:10,dirty:true},['push']],['failed save',{cache:true,rev:11,dirty:true,fail:true,live:true},['push']],['manager',{cache:true,rev:11,live:true},['pull','live']]]){assert.deepEqual(await run(cfg),expected,name);console.log('PASS '+name)}})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
