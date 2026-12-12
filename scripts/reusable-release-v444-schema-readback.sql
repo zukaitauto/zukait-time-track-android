@@ -48,18 +48,15 @@ WITH required_rpc(signature,service,definer) AS (VALUES
  WHERE c.relname='zukait_qc_request_receipts' AND n.nspname='public'
 ), combined AS (
  SELECT version,name,cardinality(statements) chunks,md5(array_to_string(statements,E'\n')) digest,
-  ARRAY[position('-- NS2 Stock freeze for seven ordered migrations; install before V444 QC deployment.' in replace(statements[1],E'\r\n',E'\n')),
-  position('-- Install before activating the targeted Edge QC route. Retain existing QA receipts.' in replace(statements[1],E'\r\n',E'\n')),
+  ARRAY[position('-- Mechanical stock prerequisites for NS2; install before signed stock commands.' in replace(statements[1],E'\r\n',E'\n')),
+  position('-- Install after the compact stock schema and the existing Workshop state commit RPC.' in replace(statements[1],E'\r\n',E'\n')),
   position('-- Keep the existing counted-stock implementation where this RPC is already installed.' in replace(statements[1],E'\r\n',E'\n')),
   position('-- Upgrade candidate: reuse existing invoice and audit authority.' in replace(statements[1],E'\r\n',E'\n')),
   position('-- NS2 Task 3.3: historical Painting compatibility and legacy guard.' in replace(statements[1],E'\r\n',E'\n')),
   position('-- NS2 invoice signed quantity/value reconciliation. Existing invoice schema and audit required.' in replace(statements[1],E'\r\n',E'\n')),
-  position('CREATE TABLE IF NOT EXISTS public.zukait_ns2_write_control(id boolean PRIMARY KEY CHECK(id), frozen boolean NOT NULL DEFAULT false);' in replace(statements[1],E'\r\n',E'\n')),
-  position('CREATE OR REPLACE FUNCTION public.zukait_qc_target_authorized' in replace(statements[1],E'\r\n',E'\n')),
-  position('CREATE OR REPLACE FUNCTION public.zukait_read_workshop_qc_target' in replace(statements[1],E'\r\n',E'\n')),
-  position('CREATE OR REPLACE FUNCTION public.zukait_commit_workshop_state_qc_target' in replace(statements[1],E'\r\n',E'\n'))] components
+  position('CREATE TABLE IF NOT EXISTS public.zukait_ns2_write_control(id boolean PRIMARY KEY CHECK(id), frozen boolean NOT NULL DEFAULT false);' in replace(statements[1],E'\r\n',E'\n'))] components
  FROM supabase_migrations.schema_migrations
- WHERE version='20261212090000'
+ WHERE version='20261211175819'
 ), freeze_guards AS (
  SELECT jsonb_object_agg(c.relname,jsonb_build_object(
   'enabled',t.tgenabled::text,'type',t.tgtype,'function',p.proname,
