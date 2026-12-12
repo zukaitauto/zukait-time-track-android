@@ -295,7 +295,18 @@
         // The mutation response is authoritative. A complete, current receipt
         // can release the employee controls without waiting for snapshot reads.
         if(!me||me.role!=='Employee'||String(me.id)!==actorId)throw new Error('EMPLOYEE_TIME_ACTOR_CHANGED');
+        if(stale(epoch))throw Error('STALE_SESSION');
+        const confirmed=r.audit;
+        if(confirmed?.confirmed!==true||String(confirmed.emp)!==actorId||
+           String(confirmed.id)!==String(payload.action_id)||
+           String(confirmed.type)!==String(payload.event_type).toUpperCase()||
+           (payload.assignment_id&&String(confirmed.assignmentId)!==String(payload.assignment_id))||
+           (payload.session_id&&String(confirmed.sessionId)!==String(payload.session_id))||
+           (payload.job&&String(confirmed.job)!==String(payload.job)))
+          throw Error('EMPLOYEE_TIME_RECEIPT_UNCONFIRMED');
         const receiptRevision=Number(r.server_revision||0);
+        if(!Number.isSafeInteger(receiptRevision)||receiptRevision<1)
+          throw Error('EMPLOYEE_TIME_RECEIPT_UNCONFIRMED');
         // A mutation receipt is not a complete workshop snapshot. Never attach
         // the new revision to the old baseline and accept not_modified for it.
         if(receiptRevision>cloudRevision)lastSyncedState=null;
