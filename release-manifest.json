@@ -36,19 +36,6 @@
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
-    "previousPublishedRelease": {
-      "versionName": "V443",
-      "versionCode": 406,
-      "sourceCommit": "92f35fd7174130f1406650c812b350e43b3cd7ac",
-      "releaseTag": "release-V443-architecture-v2",
-      "apkSha256": "fd38bbb2575e6bb667a93bf6b490e5d0a42336704ad9fde9a807118d25e3a17b"
-    },
-    "versionName": "V444",
-    "versionCode": 407,
-    "sourceCommit": "e883d0b35fbd2ba8817583d277463c69d52a4b75",
-    "signedAcceptanceRun": 48990329149,
-    "signedArtifactId": 16623092812,
-    "signedArtifactDigest": "sha256:059a3ac7f3510576f458105714cf4dc8076db4498c6131b8bb7941af012c94c9",
     "manualDeferral": {
       "authorizedBy": "zukaitauto",
       "sourceCommit": "e883d0b35fbd2ba8817583d277463c69d52a4b75",
