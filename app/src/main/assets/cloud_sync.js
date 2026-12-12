@@ -890,7 +890,7 @@
       setServerConnection('connected');
       const remoteRevision=Number(r.revision||0);
       lastProbedRevision=remoteRevision;
-      if(!identitySnapshotNeedsRefresh()&&lastSyncedState&&remoteRevision===cloudRevision&&(cloudDirty||Date.now()-lastSuccessfulSyncAt<30000))return false;
+      if(!identitySnapshotNeedsRefresh()&&lastSyncedState&&remoteRevision===cloudRevision&&!cloudDirty)return false;
 
       // Never pull over a local click. Commit it first; the server will rebase
       // it transactionally if another device already advanced the revision.
