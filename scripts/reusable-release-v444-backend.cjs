@@ -10,7 +10,6 @@ const project='pjknotnjkufadqavcmii';
 const functionId='a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
 const v443BackendDigest='c757b03e97f8a2157830a7e9881e9e54dfade7e82cb4e0d72cef5bbf0de6a948';
 const v443ApkDigest='fd38bbb2575e6bb667a93bf6b490e5d0a42336704ad9fde9a807118d25e3a17b';
-const qaDigest='89bdc8a5bb5bbb76fe1bfac94b771cf057fee9444552d0a14e5a83d7f1633835';
 const previousSource='92f35fd7174130f1406650c812b350e43b3cd7ac';
 const prefix='supabase/functions/workshop-api/';
 const git=args=>execFileSync('git',args,{timeout:30000,maxBuffer:32*1024*1024});
@@ -114,7 +113,8 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  assert.ok(match&&match[0]===pin,'Protected V444 backend version and digest required');
  assert.notEqual(match[2],v443BackendDigest,'V443 backend digest cannot authorize V444');
  assert.notEqual(match[2],v443ApkDigest,'V443 APK digest cannot authorize a backend deployment');
- assert.notEqual(match[2],qaDigest,'QA backend digest cannot authorize production');
+ // Identical tested bytes may be deployed to both environments; production identity is verified below.
+ assert.ok(Number(match[1])>174,'V444 production deployment must advance beyond V443');
  assert.equal(after.version,Number(match[1]),'Unexpected production backend version');
  verifyMetadata(before,after,Number(match[1]),match[2]);
  verifyInventory(candidate.sourceCommit,directory,run);
