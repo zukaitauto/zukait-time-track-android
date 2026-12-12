@@ -9,6 +9,7 @@ const reviewed='d798791a961df326e1a0b9d9c56809a55cc99825';
 const project='pjknotnjkufadqavcmii';
 const functionId='a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
 const v443BaseDigest='fd38bbb2575e6bb667a93bf6b490e5d0a42336704ad9fde9a807118d25e3a17b';
+const qaDigest='89bdc8a5bb5bbb76fe1bfac94b771cf057fee9444552d0a14e5a83d7f1633835';
 const previousSource='92f35fd7174130f1406650c812b350e43b3cd7ac';
 const prefix='supabase/functions/workshop-api/';
 const git=args=>execFileSync('git',args,{timeout:30000,maxBuffer:32*1024*1024});
@@ -55,12 +56,14 @@ function verifySchemaEvidence(rows){
 }
 
 function verifyMetadata(before,after,version,digest){
- for(const k of ['id','slug','name','version','status','verify_jwt','import_map','entrypoint_path','import_map_path','ezbr_sha256','updated_at'])
+ for(const k of ['id','slug','name','version','status','verify_jwt','import_map','entrypoint_path','import_map_path','ezbr_sha256','created_at','updated_at'])
   assert.equal(before[k],after[k],'Backend metadata changed during download: '+k);
  assert.equal(after.id,functionId);
  assert.equal(after.slug,'workshop-api');assert.equal(after.name,'workshop-api');
  assert.equal(after.status,'ACTIVE');assert.equal(after.verify_jwt,false);assert.equal(after.import_map,true);
- assert.equal(after.ezbr_sha256,digest);
+ assert.equal(after.ezbr_sha256,digest,'Unexpected production backend digest');
+ assert.ok(Number.isSafeInteger(after.created_at)&&after.created_at>0&&
+  Number.isSafeInteger(after.updated_at)&&after.updated_at>=after.created_at,'Invalid backend metadata timestamps');
  for(const [key,file] of [['entrypoint_path','index.ts'],['import_map_path','deno.json']]){
   const expected='/tmp/user_fn_'+project+'_'+functionId+'_'+version+'/source/'+file;
   assert.ok([expected,'file://'+expected].includes(after[key]),'Unexpected production '+key);
@@ -68,16 +71,28 @@ function verifyMetadata(before,after,version,digest){
 }
 
 function verifyInventory(source,directory,run){
- const repo=run(['ls-tree','-r','--name-only',source,'--',prefix]).toString().trim().split('\n');
+ const entries=run(['ls-tree','-rz',source,'--',prefix]).toString().split('\0');
+ assert.equal(entries.pop(),'','Incomplete repository backend inventory');
+ const repo=entries.map(entry=>{
+  const match=/^100(?:644|755) blob [a-f0-9]{40}\t([^\r\n]+)$/.exec(entry);
+  assert.ok(match,'Unexpected repository backend entry: '+entry);
+  return match[1];
+ });
  assert.deepEqual(repo.sort(),[...baseline.deployedFiles,...baseline.repositoryExcluded].map(n=>prefix+n).sort(),
   'Unexpected repository backend inventory');
+ const expectedDirectories=new Set();
+ for(const file of baseline.deployedFiles){
+  for(let dir=path.posix.dirname(file);dir!=='.';dir=path.posix.dirname(dir)) expectedDirectories.add(dir);
+ }
  const names=[];
  function walk(dir,relative=''){
   for(const e of fs.readdirSync(dir,{withFileTypes:true})){
    assert.match(e.name,/^[\w.-]+$/);
    const file=path.join(dir,e.name), name=relative+e.name;
-   if(e.isDirectory())walk(file,name+'/');
-   else{
+   if(e.isDirectory()){
+    assert.ok(expectedDirectories.has(name),'Unexpected deployed directory: '+name);
+    walk(file,name+'/');
+   }else{
     assert.ok(e.isFile()&&baseline.deployedFiles.includes(name),'Unexpected deployed entry: '+name);
     assert.deepEqual(fs.readFileSync(file),run(['show',source+':'+prefix+name]),'Deployed backend bytes differ: '+name);
     names.push(name);
@@ -94,9 +109,11 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  assert.equal(previous.versionName,'V443');
  assert.equal(previous.versionCode,406);
  assert.equal(previous.sourceCommit,previousSource);
- const match=/^([1-9][0-9]{2,8}):([a-f0-9]{64})$/.exec(pin||'');
- assert.ok(match&&match[2]!==v443BaseDigest,'Protected V444 backend version and digest required');
- assert.equal(after.version,Number(match[1]));
+ const match=typeof pin==='string'&&/^([1-9][0-9]{2,8}):([a-f0-9]{64})$/.exec(pin);
+ assert.ok(match&&match[0]===pin,'Protected V444 backend version and digest required');
+ assert.notEqual(match[2],v443BaseDigest,'V443 backend digest cannot authorize V444');
+ assert.notEqual(match[2],qaDigest,'QA backend digest cannot authorize production');
+ assert.equal(after.version,Number(match[1]),'Unexpected production backend version');
  verifyMetadata(before,after,Number(match[1]),match[2]);
  verifyInventory(candidate.sourceCommit,directory,run);
  verifySchemaEvidence(schema);
