@@ -26,20 +26,32 @@ function verifyPublisherSource(candidate,run=git){
  return true;
 }
 
-function verifySchemaEvidence(rows,source,run=git){
+function verifyQcEvidence(qc){
+ assert.ok(Array.isArray(qc?.migrations)&&qc.migrations.length===1,'Expected one targeted QC migration registration');
+ const [{version,...migration}]=qc.migrations;
+ const {sourceVersion,...expected}=baseline.qc.migration;
+ // Supabase's Management API sets the version to the application timestamp.
+ assert.ok(typeof version==='string'&&/^\d{14}$/.test(version)&&version>=sourceVersion,
+  'Invalid targeted QC migration registration version');
+ assert.deepEqual(migration,expected,'Targeted QC migration name, chunk count or digest differs');
+ assert.deepEqual(qc.functions,baseline.qc.functions,'Targeted QC function fingerprints, ownership or permissions differ');
+ assert.deepEqual(qc.receipt,baseline.qc.receipt,'Targeted QC receipt table, ownership, RLS, policy or permissions differ');
+}
+
+function verifySchemaEvidence(rows){
  assert.ok(Array.isArray(rows)&&rows.length===1,'Expected one V444 readback row');
  const row=rows[0];
  assert.deepEqual(row.migration,baseline.migration,'Migration components must match reviewed V444 state');
  assert.equal(row.frozen,true,'NS2 stock writes must remain frozen');
  assert.equal(row.control_rls,true,'Stock freeze control RLS missing');
  assert.equal(row.control_private,true,'Stock freeze control exposed');
- assert.deepEqual(row.guards,baseline.guards,'Expected all 13+ NS2 freeze guards; plus QC_target table guard');
- assert.deepEqual(row.functions,baseline.functions,'Stock RPCs, QC target functions, body fingerprints, ownership or permissions differ');
+ assert.deepEqual(row.guards,baseline.guards,'Expected all 13 NS2 freeze guards');
+ assert.deepEqual(row.functions,baseline.functions,'Stock RPCs, body fingerprints, ownership or permissions differ');
  assert.equal(Number(row.historical_guards),2,'Historical baseline or legacy-write protection missing');
  assert.ok([0,'0'].includes(row.ledger_mismatches),'Current stock balances do not reconcile to the ledger');
  assert.deepEqual(row.december,baseline.december,'December baseline audit or reconciliation differs');
  assert.deepEqual(row.preserved,baseline.preserved,'Frozen historical records, prices or stock ledger changed');
- assert.ok(row.qc_target_table===true,'QC target table not installed');
+ verifyQcEvidence(row.qc);
 }
 
 function verifyMetadata(before,after,version,digest){
@@ -87,8 +99,8 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  assert.equal(after.version,Number(match[1]));
  verifyMetadata(before,after,Number(match[1]),match[2]);
  verifyInventory(candidate.sourceCommit,directory,run);
- verifySchemaEvidence(schema,candidate.sourceCommit,run);
+ verifySchemaEvidence(schema);
  return {backendChanged:true,productionVersion:after.version};
 }
 
-module.exports={verifyPublisherSource,verifySchemaEvidence,verifyDownloadedProduction};
+module.exports={verifyPublisherSource,verifyQcEvidence,verifySchemaEvidence,verifyDownloadedProduction};

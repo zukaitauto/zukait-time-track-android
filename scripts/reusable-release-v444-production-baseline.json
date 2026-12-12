@@ -14,6 +14,82 @@
       133348
     ]
   },
+  "qc": {
+    "migration": {
+      "name": "workshop_targeted_qc",
+      "chunks": 1,
+      "digest": "fc1796da9797016cc5f0bb1ac2b2e2af",
+      "sourceVersion": "20261212090000"
+    },
+    "functions": {
+      "zukait_qc_target_authorized(text,text)": {
+        "anon": false,
+        "body": "2d2bd578b1163b107dd630287b9d5086",
+        "owner": "postgres",
+        "definer": false,
+        "present": true,
+        "service": true,
+        "search_path": [
+          "search_path=\"\""
+        ],
+        "authenticated": false,
+        "definition": "72c04dd014562830c0205e87eb5030b6",
+        "acl_private": true
+      },
+      "zukait_read_workshop_qc_target(text,text,text,jsonb)": {
+        "anon": false,
+        "body": "48167235af0dfcc1fabe9e99fa7b81e9",
+        "owner": "postgres",
+        "definer": false,
+        "present": true,
+        "service": true,
+        "search_path": [
+          "search_path=\"\""
+        ],
+        "authenticated": false,
+        "definition": "e1dc4ddd5d7749bd8f79a69db8f35418",
+        "acl_private": true
+      },
+      "zukait_commit_workshop_state_qc_target(bigint,text,jsonb,boolean,text,text,jsonb)": {
+        "anon": false,
+        "body": "742152aed56fe02ecc68b4ac4f5b24f5",
+        "owner": "postgres",
+        "definer": false,
+        "present": true,
+        "service": true,
+        "search_path": [
+          "search_path=\"\""
+        ],
+        "authenticated": false,
+        "definition": "6e243fb55b9808e3c031104a00d1d528",
+        "acl_private": true
+      },
+      "zukait_workshop_state_live_status_trigger()": {
+        "anon": false,
+        "body": "f10cdb38aef9051aab280e6952ec11b4",
+        "owner": "postgres",
+        "definer": false,
+        "present": true,
+        "service": true,
+        "search_path": [
+          "search_path=public"
+        ],
+        "authenticated": false,
+        "definition": "02824fcad08f89a11166c148ff2162c0",
+        "acl_private": true
+      }
+    },
+    "receipt": {
+      "present": true,
+      "owner": "postgres",
+      "rls": true,
+      "service": true,
+      "anon": false,
+      "authenticated": false,
+      "acl_private": true,
+      "policy": true
+    }
+  },
   "frozen": true,
   "control_rls": true,
   "control_private": true,
@@ -409,54 +485,6 @@
       "service": true,
       "search_path": [
         "search_path=\"\""
-      ],
-      "authenticated": false
-    },
-    "zukait_qc_target_authorized(text,text)": {
-      "anon": false,
-      "body": "2d2bd578b1163b107dd630287b9d5086",
-      "owner": "postgres",
-      "definer": false,
-      "present": true,
-      "service": true,
-      "search_path": [
-        "search_path=\"\""
-      ],
-      "authenticated": false
-    },
-    "zukait_read_workshop_qc_target(text,text,text,jsonb)": {
-      "anon": false,
-      "body": "48167235af0dfcc1fabe9e99fa7b81e9",
-      "owner": "postgres",
-      "definer": false,
-      "present": true,
-      "service": true,
-      "search_path": [
-        "search_path=\"\""
-      ],
-      "authenticated": false
-    },
-    "zukait_commit_workshop_state_qc_target(bigint,text,jsonb,boolean,text,text,jsonb)": {
-      "anon": false,
-      "body": "742152aed56fe02ecc68b4ac4f5b24f5",
-      "owner": "postgres",
-      "definer": false,
-      "present": true,
-      "service": true,
-      "search_path": [
-        "search_path=\"\""
-      ],
-      "authenticated": false
-    },
-    "zukait_workshop_state_live_status_trigger()": {
-      "anon": false,
-      "body": "f10cdb38aef9051aab280e6952ec11b4",
-      "owner": "postgres",
-      "definer": false,
-      "present": true,
-      "service": true,
-      "search_path": [
-        "search_path=public"
       ],
       "authenticated": false
     }
