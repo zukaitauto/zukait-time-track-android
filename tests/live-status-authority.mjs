@@ -20,8 +20,10 @@ assert.ok(html.indexOf(liveTag[0])>html.indexOf(stableTag[0]),'server live autho
 assert.match(cloud,/action:'live_status'/,'cloud layer must call the server live-status endpoint');
 assert.match(cloud,/livePollTimer=setTimeout/,'cloud layer must keep a slower server-live recovery heartbeat');
 assert.match(cloud,/action:'revision'/,'cloud layer must use a lightweight authenticated revision heartbeat');
-assert.match(cloud,/quietTicks<3\?5000\+Math\.floor\(Math\.random\(\)\*1000\):8000\+Math\.floor\(Math\.random\(\)\*2000\)/,'visible clients must detect shared-state revisions on the adaptive 5–10 second heartbeat');
-assert.match(cloud,/document\.visibilityState==='hidden'\?120000:/,'hidden clients must retain the slower heartbeat');
+assert.match(cloud,/quietTicks<3\?30000\+Math\.floor\(Math\.random\(\)\*5000\):45000\+Math\.floor\(Math\.random\(\)\*5000\)/,'visible clients must detect shared-state revisions on the adaptive 30–50 second heartbeat');
+assert.match(cloud,/document\.visibilityState==='hidden'\?120000:/,'hidden scheduler must use slower wakeups');
+assert.match(cloud,/if\(document\.visibilityState!=='hidden'&&sessionToken\(\)&&navigator\.onLine&&liveRole\(\)/,'hidden clients must not request live status');
+assert.match(cloud,/15000\+Math\.floor\(Math\.random\(\)\*3000\)/,'live authority must refresh every 15–18 seconds in foreground');
 assert.match(cloud,/dirtyGeneration\+\+/,'every local save must advance a monotonic mutation generation');
 assert.match(cloud,/const newerPending=dirtyGeneration!==pushGeneration/,'a save acknowledgement must not clear a newer in-flight click');
 assert.match(cloud,/pushTimer=setTimeout\(\(\)=>push\(0\),0\)/,'Start/Pause/Stop/Assign saves must be dispatched immediately');
