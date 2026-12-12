@@ -212,7 +212,7 @@
   const syncRecovery=new Map();
   let syncRequestSequence=0;
   const syncRecoveryKey=action=>action==='save'?'save':['revision','load','live_status','monthly_followup'].includes(action)?'read':null;
-  const retryDelay=()=>Math.max(0,...[...syncRecovery.values()].map(x=>x.until-Date.now()));
+  const retryDelay=key=>Math.max(0,(syncRecovery.get(key)?.until||0)-Date.now());
   async function api(payload,deadlineMs){
     const epoch=sessionEpoch;
     const token=sessionToken();
@@ -220,9 +220,9 @@
     if(!token)throw new Error('NO_SESSION');
     if(!navigator.onLine)throw new Error('NETWORK');
     const key=syncRecoveryKey(payload.action);
-    if(key&&retryDelay()>0){
+    if(key&&retryDelay(key)>0){
       const e=new Error('SYNC_BACKOFF');e.code='SYNC_BACKOFF';
-      e.retryAfterMs=retryDelay();e.httpStatus=503;throw e;
+      e.retryAfterMs=retryDelay(key);e.httpStatus=503;throw e;
     }
     const sequence=++syncRequestSequence;
     const controller=new AbortController();requestControllers.add(controller);
@@ -239,7 +239,7 @@
         if(!prior||sequence>=prior.sequence)syncRecovery.set(key,{until:Date.now()+delay,failures,sequence});
       }
       const e=new Error(code);e.code=code;e.httpStatus=httpStatus||0;
-      e.retryAfterMs=key?retryDelay():0;return e;
+      e.retryAfterMs=key?retryDelay(key):0;return e;
     }
     try{
       res=await fetch(API_URL,{
@@ -275,7 +275,7 @@
       throw failed(e?.name==='AbortError'?'TIMEOUT':'NETWORK',0);
     }finally{clearTimeout(timer);requestControllers.delete(controller)}
   }
-  api.retryAfter=action=>syncRecoveryKey(action)?retryDelay():0;
+  api.retryAfter=action=>retryDelay(syncRecoveryKey(action));
 
   async function employeeTimeAction(command){
     const epoch=sessionEpoch;
