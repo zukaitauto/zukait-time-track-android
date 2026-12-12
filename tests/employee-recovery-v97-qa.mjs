@@ -66,6 +66,22 @@ try{
  }
  assert.throws(()=>validate({...receipt,server_revision:0},payload,'e',()=>false,1),/RECEIPT_UNCONFIRMED/);
  assert.throws(()=>validate(receipt,payload,'e',()=>true,1),/STALE_SESSION/);
- console.log('PASS client receipt gate: valid receipt and nine rejection cases; browser pending queue NOT_RUN');
+ const fn=source.slice(source.indexOf('  async function employeeTimeAction(command){'),source.indexOf('  async function editSublet(command){'));
+ assert.ok(fn.includes('localStorage.removeItem(PENDING_KEY)'));
+ const run=new Function('response','command','removed',`
+ let sessionEpoch=1,me={role:'Employee',id:'e'},dirtyGeneration=0,cloudDirty=false,cloudRevision=1,lastSyncedState={},liveStatusRevision=0;
+ const navigator={onLine:true},stale=()=>false,api=async()=>response,state={},clone=x=>structuredClone(x),persistLocal=()=>{},pull=async()=>{},pullLiveStatus=async()=>{},REV_KEY='rev',DIRTY_KEY='dirty',PENDING_KEY='pending';
+ const localStorage={setItem(){},removeItem(k){removed.push(k)}};
+ `+fn+'return employeeTimeAction(command);');
+ for(const type of ['START','PAUSE','FINISH','STOP_ID001']){
+  const cmd={...payload,event_type:type,job:type==='STOP_ID001'?'ID001':payload.job};
+  const good={...receipt,audit:{...receipt.audit,type,job:cmd.job}};
+  const removed=[];
+  await assert.rejects(run({...good,audit:{...good.audit,id:'wrong'}},cmd,removed),/RECEIPT_UNCONFIRMED/);
+  assert.deepEqual(removed,[]);
+  await run(good,cmd,removed);
+  assert.ok(removed.includes('pending'));
+ }
+ console.log('PASS actual cloud_sync employeeTimeAction: pending storage retained on invalid receipt and cleared on valid receipt for four action types; native UI NOT_RUN');
 }catch(e){console.error('FAIL',String(e.message).replace(/postgres(?:ql)?:\/\/\S+/g,'[redacted]'));process.exitCode=1;}
 finally{if(connected){try{await db.query('delete from public.staff_sessions where user_id=$1',[id]);await db.query('delete from public.staff_credentials where user_id=$1',[id]);}finally{await db.end();}}}
