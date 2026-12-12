@@ -1596,9 +1596,12 @@
   }
 
   // V100 shared-dashboard consistency: every logged-in device refreshes immediately when the app becomes visible again.
+  let visibleRefreshInFlight=false;
   async function refreshVisibleSharedState(){
+    if(visibleRefreshInFlight)return;
     if(!sessionToken()||!navigator.onLine||document.visibilityState==='hidden')return;
     const ts=Date.now();if(ts-lastVisibleSyncAt<700)return;lastVisibleSyncAt=ts;
+    visibleRefreshInFlight=true;
     try{
       if(cloudDirty&&!cloudPushing)await push(0);
       let refreshed=false;
@@ -1607,7 +1610,7 @@
         else await pull(true);
       }
       if(liveRole()&&!refreshed)await pullLiveStatus();
-    }catch(e){console.warn('Visible shared-state refresh failed',e)}
+    }catch(e){console.warn('Visible shared-state refresh failed',e)}finally{visibleRefreshInFlight=false;}
   }
   document.addEventListener('visibilitychange',()=>{
     if(pollActive)beginPolling(++pollGeneration);
@@ -1617,7 +1620,7 @@
   window.addEventListener('focus',refreshVisibleSharedState);
 
   window.addEventListener('zukait-connection-restored',()=>{void refreshVisibleSharedState();});
-  window.addEventListener('online',async()=>{if(window.zukaitSessionPrivacy?.interrupted)return;setServerConnection('connecting','Internet restored. Confirming workshop server connection…');status(cloudDirty?'ONLINE — SYNCING QUEUED CHANGES':'ONLINE','info');try{const pending=(()=>{try{return JSON.parse(localStorage.getItem(PENDING_KEY)||'null')}catch(_){return null}})();if(pending&&pending.user&&me?.id&&String(pending.user)!==String(me.id)){localStorage.removeItem(PENDING_KEY);cloudDirty=false;localStorage.removeItem(DIRTY_KEY)}await init(false)}catch(e){lastSyncError=String(e?.code||e?.message||'RECONNECT_FAILED');consecutiveSyncErrors++;console.warn('Reconnect sync failed',e)}});
+  window.addEventListener('online',async()=>{if(window.zukaitSessionPrivacy?.interrupted)return;if(document.visibilityState==='hidden'&&!cloudDirty)return;setServerConnection('connecting','Internet restored. Confirming workshop server connection…');status(cloudDirty?'ONLINE — SYNCING QUEUED CHANGES':'ONLINE','info');try{const pending=(()=>{try{return JSON.parse(localStorage.getItem(PENDING_KEY)||'null')}catch(_){return null}})();if(pending&&pending.user&&me?.id&&String(pending.user)!==String(me.id)){localStorage.removeItem(PENDING_KEY);cloudDirty=false;localStorage.removeItem(DIRTY_KEY)}await init(false)}catch(e){lastSyncError=String(e?.code||e?.message||'RECONNECT_FAILED');consecutiveSyncErrors++;console.warn('Reconnect sync failed',e)}});
   window.addEventListener('pagehide',()=>{if(cloudDirty)try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:payloadState()}))}catch(_){}});
   window.addEventListener('beforeunload',()=>{if(cloudDirty)try{localStorage.setItem(PENDING_KEY,JSON.stringify({savedAt:Date.now(),user:me?.id||'',revision:cloudRevision,data:payloadState()}))}catch(_){} });
   window.addEventListener('offline',()=>{
