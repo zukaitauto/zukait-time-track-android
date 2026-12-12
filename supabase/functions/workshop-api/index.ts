@@ -2187,7 +2187,12 @@ Deno.serve(async (req: Request) => {
              s.end!=null || !Number.isFinite(Number(s.start)) || at<Number(s.start) || at>Date.now())
             return reply({ok:false,code:"job_identity_stale"},409);
         }
-        const result:any=employeeTimeTransition(current.data,user,body,Date.now());
+        const recoveryAt=Date.now();
+        const result:any=employeeTimeTransition(current.data,user,body,recoverStalePause?Number(body.client_time):recoveryAt);
+        if(recoverStalePause&&result.ok&&!result.duplicate&&result.audit){
+          result.audit.recoveredAt=recoveryAt;
+          result.audit.serverAt=recoveryAt;
+        }
         if(!result.ok)return reply({ok:false,code:result.code,server_time:Date.now()},result.code==="employee_time_forbidden"?403:409);
         if(result.duplicate){
           const row=computeLiveStatus(current.data,Number(current.revision||0),String(user.id)).find((x:any)=>String(x.employee_id)===String(user.id))||null;
