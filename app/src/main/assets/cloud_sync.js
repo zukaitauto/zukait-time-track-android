@@ -1719,7 +1719,8 @@
     const result=await api({action:'consumables_issue_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
     if(stale(epoch))throw Error('STALE_SESSION');
     if(!result?.ok||result.receipt?.clientRequestId!==command.clientRequestId||!Number.isSafeInteger(Number(result.server_revision)))throw Error(result?.code||'ISSUE_COMMIT_UNCONFIRMED');
-    await refreshConfirmedPaintingIssue(result,epoch);
+    // A validated commit receipt is authoritative; do not wait for a wide read.
+    void refreshConfirmedPaintingIssue(result,epoch).catch(e=>console.warn('Painting assignment confirmed; dashboard refresh pending',e));
     return result;
   }
   async function consumablesIssueMutationCommand(command){
