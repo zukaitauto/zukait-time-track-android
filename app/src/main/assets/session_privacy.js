@@ -105,13 +105,13 @@
   let retryTimer=null;
   function cancelRetry(){if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null;}}
   function retryVerification(){
-    if(retryTimer!==null||!navigator.onLine)return;
+    if(retryTimer!==null||!navigator.onLine||document.visibilityState==='hidden')return;
     let attempt=0;
     try{attempt=Math.max(0,Math.min(5,Number(sessionStorage.getItem('zukait_session_retry_attempt')||0)||0));}catch(_){}
-    const delay=Math.min(30000,3000*Math.pow(2,attempt));
+    const delay=Math.min(60000,3000*Math.pow(2,attempt))*(0.75+Math.random()*0.5);
     retryTimer=setTimeout(async()=>{
       retryTimer=null;
-      if(!locked||!navigator.onLine)return;
+      if(!locked||!navigator.onLine||document.visibilityState==='hidden')return;
       try{sessionStorage.setItem('zukait_session_retry_attempt',String(Math.min(5,attempt+1)));}catch(_){}
       await reconnect();
     },delay);
@@ -123,7 +123,7 @@
   // second recursive privacy lock. It is read-only and verifies the exact
   // server-authenticated user before exposing any saved workshop UI.
   async function reconnect(manual=false){
-    if(recovering)return false;
+    if(recovering||(!manual&&document.visibilityState==='hidden'))return false;
     if(!locked)return interrupted?probeConnection():true;
     if(!navigator.onLine){
       recoveryMessage('Device reports no internet connection. Check Wi-Fi or mobile data, then press Reconnect.');
@@ -213,7 +213,7 @@
   }
   function cancelProbe(){if(probeTimer!==null)clearTimeout(probeTimer);probeTimer=null;}
   function scheduleProbe(){
-    if(probeTimer!==null||probeBusy||!interrupted||locked||!navigator.onLine)return;
+    if(probeTimer!==null||probeBusy||!interrupted||locked||!navigator.onLine||document.visibilityState==='hidden')return;
     const delay=Math.min(60000,2000*2**Math.min(probeAttempt,5))*(0.75+Math.random()*0.5);
     probeTimer=setTimeout(()=>{probeTimer=null;void probeConnection();},delay);
   }
@@ -224,7 +224,7 @@
     scheduleProbe();return true;
   }
   async function probeConnection(){
-    if(!interrupted||locked||probeBusy||!navigator.onLine)return false;
+    if(!interrupted||locked||probeBusy||!navigator.onLine||document.visibilityState==='hidden')return false;
     const actor=identity(),ticket=generation;probeBusy=true;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
     try{
@@ -325,6 +325,7 @@
   window.addEventListener('offline',()=>{if(!connectionLost()){invalidate();window.zukaitCloud?.stop?.();}});
   // A fresh document verifies identity and reloads the snapshot on reconnect.
   window.addEventListener('online',()=>{if(locked)retryVerification();else if(interrupted)scheduleProbe();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){cancelRetry();cancelProbe();}else if(locked)retryVerification();else if(interrupted)scheduleProbe();});
   window.addEventListener('pageshow',event=>{if(event.persisted){invalidate();location.reload();}});
   window.addEventListener('storage',event=>{if(event.key===null||event.key==='zukait_secure_session_v42'){invalidate();location.reload();}});
 })();
