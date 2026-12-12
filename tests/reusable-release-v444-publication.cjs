@@ -175,7 +175,7 @@ test('accepts identical QA bytes only with protected production deployment ident
  const live=makeMetadata(production,functionId,175,qaDigest);
  assert.deepEqual(backend({pin:'175:'+qaDigest,before:live,after:live}),{backendChanged:true,productionVersion:175});
  const qaLive=makeMetadata(qa,qaFunction,98,qaDigest);
- assert.throws(()=>backend({pin:'98:'+qaDigest,before:qaLive,after:qaLive}),/advance beyond V443/);
+ assert.throws(()=>backend({pin:'98:'+qaDigest,before:qaLive,after:qaLive}),/Protected V444 backend version and digest required/);
  const wrongProject=makeMetadata(qa,functionId,175,qaDigest);
  assert.throws(()=>backend({pin:'175:'+qaDigest,before:wrongProject,after:wrongProject}),/Unexpected production entrypoint_path/);
 });
