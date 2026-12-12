@@ -50,9 +50,7 @@ begin
      or jsonb_typeof(p_data) is distinct from 'object'
      or v_current->'assign' is distinct from p_data->'assign'
      or v_current->'lastActions' is distinct from p_data->'lastActions' then
-    if (jsonb_typeof(v_current) = 'object' and jsonb_typeof(p_data) = 'object' and not exists (select 1 from jsonb_object_keys(v_current) k(key) where k.key not in ('assign','lastActions') and (v_current->k.key) is distinct from (p_data->k.key)) and not exists (select 1 from jsonb_object_keys(p_data) k(key) where k.key not in ('assign','lastActions') and not (v_current ? k.key))) then
-      v_assignment_delta:=private.workshop_time_edit_delta(v_current,p_data);
-    end if;
+    v_assignment_delta:=private.workshop_time_edit_delta(v_current,p_data);
   end if;
   if v_consumables_delta is null and v_paint_delta is null and v_assignment_delta is null then
   insert into public.workshop_state_history(revision,data,updated_at,updated_by)
@@ -98,9 +96,7 @@ begin
   elsif v_assignment_delta is not null then
     if v_saved is distinct from p_data then
       v_assignment_delta:=null;
-      if (jsonb_typeof(v_current) = 'object' and jsonb_typeof(v_saved) = 'object' and not exists (select 1 from jsonb_object_keys(v_current) k(key) where k.key not in ('assign','lastActions') and (v_current->k.key) is distinct from (v_saved->k.key)) and not exists (select 1 from jsonb_object_keys(v_saved) k(key) where k.key not in ('assign','lastActions') and not (v_current ? k.key))) then
-        v_assignment_delta:=private.workshop_time_edit_delta(v_current,v_saved);
-      end if;
+      v_assignment_delta:=private.workshop_time_edit_delta(v_current,v_saved);
     end if;
     if v_assignment_delta is not null and
        private.undo_workshop_time_edit(v_saved,v_assignment_delta)=v_current then
