@@ -35,7 +35,7 @@ function cloud(before){
   const code=slice(source,apiBoundary,'  async function employeeTimeAction')+
     slice(source,'  async function pullLiveStatus(','  function payloadState')+
     slice(source,'  async function pull(force){','  async function push(')+
-    slice(source,'  async function refreshVisibleSharedState(){',"  document.addEventListener('visibilitychange'");
+    slice(source,source.includes('  let visibleRefreshInFlight=false;')?'  let visibleRefreshInFlight=false;':'  async function refreshVisibleSharedState(){',"  document.addEventListener('visibilitychange'");
   if(!before)vm.runInContext(slice(source,'  function warnPoll(', '  function ensureServerConnectionUi'),c);
   if(!before)vm.runInContext(slice(source,'  function identitySnapshotNeedsRefresh(){','  async function pull(force){'),c);
   vm.runInContext(code+';this.probe=probeRevision;this.focus=refreshVisibleSharedState;this.live=pullLiveStatus;',c);
