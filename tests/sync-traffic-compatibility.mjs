@@ -1,3 +1,4 @@
+import {rowAuthorityPreviewPath,rowAuthorityPreview} from '../supabase/functions/workshop-api/extensions/row_authority_preview.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm, {SourceTextModule,SyntheticModule} from 'node:vm';
@@ -21,7 +22,7 @@ const module=new SourceTextModule(stripTypeScriptTypes(source));
 await module.link(async spec=>{
  const line=source.split('\n').find(s=>s.includes('from')&&s.includes(spec));
  const names=line?.match(/import\s*\{([^}]+)\}/)?.[1].split(',').map(n=>n.trim())||[];
- return new SyntheticModule(names,function(){for(const name of names)this.setExport(name,name==='createDatabaseFetch'?createDatabaseFetch:name==='createClient'?()=>admin:name==='accountantApi'?async()=>({body:{ok:false,code:'accountant_forbidden'},status:403}):()=>{throw Error('unexpected import '+name)})});
+ return new SyntheticModule(names,function(){for(const name of names)this.setExport(name,name==='rowAuthorityPreviewPath'?rowAuthorityPreviewPath:name==='rowAuthorityPreview'?rowAuthorityPreview:name==='createDatabaseFetch'?createDatabaseFetch:name==='createClient'?()=>admin:name==='accountantApi'?async()=>({body:{ok:false,code:'accountant_forbidden'},status:403}):()=>{throw Error('unexpected import '+name)})});
 });
 await module.evaluate();
 async function call(body,scenario='valid',key='qa-key'){
