@@ -16,7 +16,8 @@ const repo='zukaitauto/zukait-time-track-android', prefix='supabase/functions/wo
 const production='pjknotnjkufadqavcmii', functionId='a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
 const qa='omqgkqknbdcnotabffek', qaFunction='56f135d2-ac48-4b21-a2e7-1eecedf1bd86';
 const qaDigest='89bdc8a5bb5bbb76fe1bfac94b771cf057fee9444552d0a14e5a83d7f1633835';
-const v443Digest='fd38bbb2575e6bb667a93bf6b490e5d0a42336704ad9fde9a807118d25e3a17b';
+const v443BackendDigest='c757b03e97f8a2157830a7e9881e9e54dfade7e82cb4e0d72cef5bbf0de6a948';
+const v443ApkDigest='fd38bbb2575e6bb667a93bf6b490e5d0a42336704ad9fde9a807118d25e3a17b';
 const digest='f'.repeat(64), pin='180:'+digest, owner='fixture-owner';
 const previous={versionName:'V443',versionCode:406,sourceCommit:'92f35fd7174130f1406650c812b350e43b3cd7ac',
  releaseTag:'release-V443-architecture-v2',apkSha256:'e'.repeat(64)};
@@ -137,7 +138,7 @@ beforeEach(()=>{
  putEvidence();
  process.env.ZUKAIT_PRODUCTION_READBACK=root;
  process.env.ZUKAIT_V444_BACKEND_PIN=pin;
- process.env.ZUKAIT_V443_BACKEND_PIN='179:'+v443Digest;
+ process.env.ZUKAIT_V443_BACKEND_PIN='179:'+v443BackendDigest;
 });
 afterEach(()=>{
  fs.rmSync(root,{recursive:true,force:true});
@@ -165,8 +166,10 @@ test('rejects incorrect PIN digest and incorrect deployment version',()=>{
  assert.throws(()=>backend({pin:'181:'+digest}),/Unexpected production backend version/);
 });
 test('rejects the previous V443 digest even when the readback digest matches',()=>{
- const old=makeMetadata(production,functionId,179,v443Digest);
- assert.throws(()=>backend({pin:'179:'+v443Digest,before:old,after:old}),/V443 backend digest/);
+ const old=makeMetadata(production,functionId,174,v443BackendDigest);
+ assert.throws(()=>backend({pin:'174:'+v443BackendDigest,before:old,after:old}),/V443 backend digest/);
+ const apkHash=makeMetadata(production,functionId,180,v443ApkDigest);
+ assert.throws(()=>backend({pin:'180:'+v443ApkDigest,before:apkHash,after:apkHash}),/V443 APK digest/);
 });
 test('rejects the QA digest even when injected into otherwise production-looking evidence',()=>{
  const spoof=makeMetadata(production,functionId,180,qaDigest);

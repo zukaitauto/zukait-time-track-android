@@ -22,12 +22,12 @@ Math:Object.assign(Object.create(Math),{random:()=>0}),api:{retryAfter:()=>backo
 sessionToken:()=>true,navigator:{onLine:true},probeRevision:async()=>{probes++;return changed},pullLiveStatus:async()=>live++,liveRole:()=>true};
 vm.createContext(c);vm.runInContext(cloud.slice(start,end)+'beginPolling(1);',c);
 assert.equal(tasks[0].ms,120000);await tasks[0].fn();await tasks[1].fn();assert.equal(probes,0,'hidden periodic revision reads are paused');assert.equal(live,0,'hidden periodic live reads are paused');
-c.document.visibilityState='visible';vm.runInContext('beginPolling(++pollGeneration);',c);const fresh=tasks.slice(-2);assert.equal(fresh[0].ms,5000);assert.equal(fresh[1].ms,15000);
-await fresh[0].fn();assert.equal(tasks.at(-1).ms,5000);
-await tasks.at(-1).fn();await tasks.at(-1).fn();assert.equal(tasks.at(-1).ms,8000,'quiet foreground adapts to slower polling');
-changed=true;await tasks.at(-1).fn();assert.equal(tasks.at(-1).ms,5000,'changed revision restores faster polling');
-backoff=45000;await tasks.at(-1).fn();assert.equal(tasks.at(-1).ms,45000,'server retry deadline governs next poll');
-await fresh[1].fn();assert.equal(live,0,'live polling respects cooldown');assert.equal(tasks.at(-1).ms,45000);
+c.document.visibilityState='visible';vm.runInContext('beginPolling(++pollGeneration);',c);const fresh=tasks.slice(-2);assert.equal(fresh[0].ms,30000);assert.equal(fresh[1].ms,15000);
+await fresh[0].fn();assert.equal(tasks.at(-1).ms,30000);
+await tasks.at(-1).fn();await tasks.at(-1).fn();assert.equal(tasks.at(-1).ms,45000,'quiet foreground adapts to slower polling');
+changed=true;await tasks.at(-1).fn();assert.equal(tasks.at(-1).ms,30000,'changed revision restores faster polling');
+backoff=60000;await tasks.at(-1).fn();assert.equal(tasks.at(-1).ms,60000,'server retry deadline governs next poll');
+await fresh[1].fn();assert.equal(live,0,'live polling respects cooldown');assert.equal(tasks.at(-1).ms,60000);
 backoff=0;c.revisionProbeInFlight=true;await tasks.at(-1).fn();assert.equal(live,0,'live refresh cannot overlap revision probe');
 c.revisionProbeInFlight=false;await tasks.at(-1).fn();assert.equal(live,1);
 assert.equal(tasks.at(-1).ms,15000,'normal live cadence retained');
@@ -52,7 +52,7 @@ lc.liveStatusLastFetchedAt=0;await vm.runInContext('pullLiveStatus(true)',lc);as
 // Conditional report reads and session isolation.
 const reportStart=cloud.indexOf('  async function readLatest()'),reportEnd=cloud.indexOf('  let monthlyReadInFlight=',reportStart);
 const calls=[],pending=[];
-const rc={navigator:{onLine:true},sessionEpoch:1,readLatestInFlight:null,confirmedReadState:null,confirmedReadRevision:-1,clone:x=>JSON.parse(JSON.stringify(x)),api:p=>{calls.push(p);return new Promise(resolve=>pending.push(resolve))}};
+const rc={navigator:{onLine:true},sessionEpoch:1,readLatestInFlight:null,confirmedReadState:null,confirmedReadRevision:-1,confirmedReadIdentityEpoch:null,clone:x=>JSON.parse(JSON.stringify(x)),api:p=>{calls.push(p);return new Promise(resolve=>pending.push(resolve))}};
 rc.stale=e=>e!==rc.sessionEpoch;
 vm.createContext(rc);vm.runInContext(cloud.slice(reportStart,reportEnd),rc);
 const read=()=>vm.runInContext('readLatest()',rc);
