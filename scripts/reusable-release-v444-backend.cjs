@@ -51,7 +51,14 @@ function verifySchemaEvidence(rows){
  assert.equal(Number(row.historical_guards),2,'Historical baseline or legacy-write protection missing');
  assert.ok([0,'0'].includes(row.ledger_mismatches),'Current stock balances do not reconcile to the ledger');
  assert.deepEqual(row.december,baseline.december,'December baseline audit or reconciliation differs');
- assert.deepEqual(row.preserved,baseline.preserved,'Frozen historical records, prices or stock ledger changed');
+ // QC receipts are live append-only transaction evidence, not frozen stock history.
+ const {qc_receipts:receipts,...stockPreserved}=row.preserved;
+ const {qc_receipts:initial,...expectedStock}=baseline.preserved;
+ assert.deepEqual(stockPreserved,expectedStock,'Frozen historical records, prices or stock ledger changed');
+ assert.ok(receipts&&Number.isSafeInteger(receipts.rows)&&receipts.rows>=initial.rows&&
+  typeof receipts.digest==='string'&&/^[a-f0-9]{32}$/.test(receipts.digest)&&
+  (receipts.rows===initial.rows?receipts.digest===initial.digest:receipts.digest!=='d41d8cd98f00b204e9800998ecf8427e'),
+  'Invalid live QC receipt evidence');
  verifyQcEvidence(row.qc);
 }
 
