@@ -1321,6 +1321,7 @@ const databaseAdmin=admin;
 Deno.serve(async (req: Request) => {
   let numberCodec: any = null;
   let identityContext: any=null;
+  let recoverStalePause=false;
   let admin=databaseAdmin;
   const reply = (body: any,status=200) => {
     if(identityContext?.enabled&&body?.number_rows){
@@ -1408,7 +1409,13 @@ Deno.serve(async (req: Request) => {
             return reply(user.role==='Receptionist'?receptionistProjection(recovered.data):recovered.data);
           }
         }
-        return reply({ok:false,code:'job_identity_stale',message:'Job Card numbers changed. Reload the current job before saving. Saved drafts are preserved.'},409);
+        // Only an explicit PAUSE with immutable targets may reach the CAS validator.
+        // The current directory must still resolve the original displayed number.
+        recoverStalePause=action==="employee_time_action" && user.role==="Employee" &&
+          String(body.event_type||"").toUpperCase()==="PAUSE" &&
+          !!body.action_id && !!body.assignment_id && !!body.session_id && !!body.job &&
+          String(body.job)!=="ID001" && Number.isSafeInteger(Number(body.client_time)) && Number(body.client_time)>0;
+        if(!recoverStalePause)return reply({ok:false,code:'job_identity_stale',message:'Job Card numbers changed. Reload the current job before saving. Saved drafts are preserved.'},409);
       }
       let expected=Number(identityContext.epoch);
       admin=new Proxy(databaseAdmin,{get(target,property){
@@ -2166,6 +2173,20 @@ Deno.serve(async (req: Request) => {
         const current:any = reducedRead && raw ? {revision:(raw as unknown as {revision:unknown}).revision,data:Object.fromEntries(["users","sessions","assign","jobs","employeeTimeActionAudit","lastActions"].map(key=>[key,(raw as any)[key]]))} : raw;
         if(readError)throw readError;
         if(reducedRead && (!current || !Number.isSafeInteger(Number(current.revision)) || Number(current.revision)<1 || !["users","sessions","assign","jobs"].every(key=>Array.isArray(current.data[key])))) return reply({ok:false,code:"employee_time_reduced_read_invalid_state"},503);
+        if(recoverStalePause){
+          const d=current.data;
+          const actor=String(user.id),job=String(body.job);
+          const assignments=(Array.isArray(d?.assign)?d.assign:[]).filter((a:any)=>String(a?.id)===String(body.assignment_id));
+          const sessions=(Array.isArray(d?.sessions)?d.sessions:[]).filter((s:any)=>String(s?.id)===String(body.session_id));
+          const jobs=(Array.isArray(d?.jobs)?d.jobs:[]).filter((j:any)=>String(j?.no)===job);
+          const a=assignments[0],s=sessions[0],at=Number(body.client_time);
+          const receipts=(Array.isArray(d?.employeeTimeActionAudit)?d.employeeTimeActionAudit:[]).filter((x:any)=>String(x?.id)===String(body.action_id));
+          if(receipts.length || assignments.length!==1 || sessions.length!==1 || jobs.length!==1 ||
+             String(a.emp)!==actor || String(s.emp)!==actor || String(a.job)!==job || String(s.job)!==job ||
+             String(s.assignmentId)!==String(a.id) || a.cancelled || a.completed || s.cancelled ||
+             s.end!=null || !Number.isFinite(Number(s.start)) || at<Number(s.start) || at>Date.now())
+            return reply({ok:false,code:"job_identity_stale"},409);
+        }
         const result:any=employeeTimeTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code,server_time:Date.now()},result.code==="employee_time_forbidden"?403:409);
         if(result.duplicate){
