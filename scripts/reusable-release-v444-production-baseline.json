@@ -415,7 +415,7 @@
     },
     "zukait_qc_target_authorized(text,text)": {
       "anon": false,
-      "body": "a1b2c3d4e5f6",
+      "body": "2d2bd578b1163b107dd630287b9d5086",
       "owner": "postgres",
       "definer": false,
       "present": true,
@@ -427,7 +427,7 @@
     },
     "zukait_read_workshop_qc_target(text,text,text,jsonb)": {
       "anon": false,
-      "body": "b2c3d4e5f6a7",
+      "body": "48167235af0dfcc1fabe9e99fa7b81e9",
       "owner": "postgres",
       "definer": false,
       "present": true,
@@ -439,13 +439,25 @@
     },
     "zukait_commit_workshop_state_qc_target(bigint,text,jsonb,boolean,text,text,jsonb)": {
       "anon": false,
-      "body": "c3d4e5f6a7b8",
+      "body": "742152aed56fe02ecc68b4ac4f5b24f5",
       "owner": "postgres",
       "definer": false,
       "present": true,
       "service": true,
       "search_path": [
         "search_path=\"\""
+      ],
+      "authenticated": false
+    },
+    "zukait_workshop_state_live_status_trigger()": {
+      "anon": false,
+      "body": "f10cdb38aef9051aab280e6952ec11b4",
+      "owner": "postgres",
+      "definer": false,
+      "present": true,
+      "service": true,
+      "search_path": [
+        "search_path=public"
       ],
       "authenticated": false
     }
@@ -560,8 +572,7 @@
     "accountant/extensions/bill_contracts.js",
     "accountant/extensions/payables_rules.js",
     "accountant/extensions/supplier_contracts.js",
-    "accountant/extensions/supplier_reads.js",
-    "job_number_rules.js"
+    "accountant/extensions/supplier_reads.js"
   ],
   "deployedFiles": [
     "accountant/accounts_parts_cost.js",
