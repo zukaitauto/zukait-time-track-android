@@ -3,19 +3,19 @@
   "candidate": {
     "versionName": "V444",
     "versionCode": 407,
-    "sourceCommit": "366d3188e4bd756fd31e9bba68ccfd5208972e31",
-    "signedAcceptanceRun": 48992282601,
-    "signedArtifactId": 16624586005,
-    "signedArtifactDigest": "sha256:71be92d250d20505d0abbdaf32b0d60b5a75aca90e4d79c56fafd06437f6379f",
+    "sourceCommit": "e51210dbadf247bc490613d393dc92b623ccbcac",
+    "signedAcceptanceRun": 48994092743,
+    "signedArtifactId": 16624788841,
+    "signedArtifactDigest": "sha256:c04ad1c7de23abc53524d80c56a12dd4427201690312716369c1543447e3ff92",
     "workflowRuns": {
-      "build-apk.yml": 48992282510,
-      "accountant-qa.yml": 48992282544,
-      "architecture-v2-android.yml": 48992282526,
-      "stock-live-data-safety.yml": 48992282518,
-      "connection-outage-safety.yml": 48992282503,
-      "mechanical-accounting-contracts.yml": 48992282576,
-      "build-signed-acceptance.yml": 48992282601,
-      "reception-check.yml": 48992282483
+      "build-apk.yml": 48994092714,
+      "accountant-qa.yml": 48994092745,
+      "architecture-v2-android.yml": 48994092721,
+      "stock-live-data-safety.yml": 48994092679,
+      "connection-outage-safety.yml": 48994092719,
+      "mechanical-accounting-contracts.yml": 48994092697,
+      "build-signed-acceptance.yml": 48994092743,
+      "reception-check.yml": 48994092670
     }
   },
   "previous": {
@@ -31,17 +31,17 @@
     "releaseHeldByOwner": false,
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-12T15:48:12.492Z",
-    "publishNonce": "V444-emergency-20261212-16624586005",
+    "approvedAt": "2026-12-12T16:08:02.714Z",
+    "publishNonce": "V444-emergency-20261212-16624788841",
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
     "manualDeferral": {
       "authorizedBy": "zukaitauto",
-      "sourceCommit": "366d3188e4bd756fd31e9bba68ccfd5208972e31",
+      "sourceCommit": "e51210dbadf247bc490613d393dc92b623ccbcac",
       "versionName": "V444",
       "versionCode": 407,
-      "signedAcceptanceRun": 48992282601,
+      "signedAcceptanceRun": 48994092743,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "reason": "Owner explicitly approved emergency V444 publication with outstanding manual tests deferred.",
       "checks": [
