@@ -148,7 +148,12 @@ assert.match(updates, /currentRemaining',!hasAlloc\?'—':left<=0\?'\+'\+fm/, 'z
 assert.match(updates, /NO ALLOCATED TIME/, 'zero allocation must show a clear no allocated time state');
 
 // Shared data consistency contracts
-assert.match(cloud, /quietTicks<3\?5000\+Math\.floor\(Math\.random\(\)\*1000\):8000\+Math\.floor\(Math\.random\(\)\*2000\)/, 'foreground heartbeat must be jittered and adaptive, with at most ten seconds between quiet probes');
+assert.match(cloud, /quietTicks<3\?30000\+Math\.floor\(Math\.random\(\)\*5000\):45000\+Math\.floor\(Math\.random\(\)\*5000\)/, 'foreground revision heartbeat must be jittered and adaptive within 30–50 seconds');
+assert.match(cloud, /const liveMs=\(\)=>document\.visibilityState==='hidden'\?60000:15000\+Math\.floor\(Math\.random\(\)\*3000\)/, 'live status must retain 15–18 second foreground cadence');
+assert.match(cloud, /if\(document\.visibilityState!=='hidden'&&sessionToken\(\)&&navigator\.onLine\)\{\s*try\{\s*const changed=await probeRevision\(\)/, 'hidden tabs must not probe revisions');
+assert.match(cloud, /if\(document\.visibilityState!=='hidden'&&sessionToken\(\)&&navigator\.onLine&&liveRole\(\)&&!revisionProbeInFlight/, 'hidden tabs must not poll live status or overlap revision probes');
+assert.match(cloud, /if\(visibleRefreshInFlight\)return;/, 'focus and visibility refresh must be single flight');
+assert.match(cloud, /async function syncNow\(\)\{[\s\S]*?if\(cloudDirty\)await push\(0\);\s*if\(cloudDirty\)return false;\s*const refreshed=await pull\(true\)/, 'manual sync must immediately save pending edits before refreshing');
 assert.match(cloud, /visibilitychange[\s\S]*?refreshVisibleSharedState/, 'dashboard must refresh shared state when the app becomes visible');
 assert.match(cloud, /window\.addEventListener\('focus',refreshVisibleSharedState\)/, 'dashboard must refresh shared state when the app regains focus');
 assert.match(cloud, /if\(cloudDirty&&!cloudPushing\)await push\(0\)/, 'local changes must be pushed before a forced shared-state refresh');
