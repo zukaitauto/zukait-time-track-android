@@ -572,7 +572,8 @@
     "accountant/extensions/bill_contracts.js",
     "accountant/extensions/payables_rules.js",
     "accountant/extensions/supplier_contracts.js",
-    "accountant/extensions/supplier_reads.js"
+    "accountant/extensions/supplier_reads.js",
+    "job_number_rules.js"
   ],
   "deployedFiles": [
     "accountant/accounts_parts_cost.js",
@@ -631,7 +632,7 @@
     "index.ts",
     "insurance_management_rules.js",
     "job_edit_rules.js",
-    "job_number_rules.js",
+    "job_type_authority.js",
     "paint_order_rules.js",
     "qc_delivery_rules.js",
     "reception_dashboard_rules.js",
