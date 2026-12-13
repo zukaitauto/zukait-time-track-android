@@ -9,6 +9,7 @@ on:
       - 'tests/fixtures/reception-postgres17-baseline.sql'
       - 'supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql'
       - 'supabase/qa/job-edit-archive-activated-cas.sql'
+      - 'supabase/qa/job-edit-archive-rollback-rehearsal.sql'
       - 'tests/job-edit-archive-authenticated-isolated.mjs'
       - 'supabase/functions/workshop-api/**'
   workflow_dispatch:
@@ -134,3 +135,6 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Authenticated Edge archive integration with real PG17
         run: node tests/job-edit-archive-authenticated-isolated.mjs
+
+      - name: Rehearse revision-checked activation and lossless rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/qa/job-edit-archive-rollback-rehearsal.sql
