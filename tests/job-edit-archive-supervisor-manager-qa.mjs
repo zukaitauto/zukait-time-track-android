@@ -79,7 +79,17 @@ try{
  });
  await test('Existing history preserved and Manager authenticated retrieval',async()=>{
   const loaded=ok(await req(mgr,{action:'load'}));const edits=loaded.data.jobEdits||[];
-  assert.deepEqual(edits.slice(0,originalEdits.length),originalEdits);
+  // The database retains stable identities; the API intentionally exposes current numbers.
+  const persisted=(await state()).data.jobEdits||[];
+  assert.deepEqual(persisted.slice(0,originalEdits.length),originalEdits);
+  const {readFileSync}=await import('node:fs');
+  const source=readFileSync('supabase/functions/workshop-api/index.ts','utf8');
+  const begin=source.indexOf("const key=v=>String(v??'').trim().toUpperCase();");
+  const end=source.indexOf('function jobNumberChange(',begin);
+  assert.ok(begin>=0&&end>begin,'Server number codec not found');
+  const rows=(await db.query('select a.number,n.stable_job,n.current_number from public.workshop_job_number_aliases a join public.workshop_job_numbers n using(stable_job)')).rows;
+  const codec=new Function('rows',source.slice(begin,end)+'return jobNumberCodec(rows);')(rows);
+  assert.deepEqual(edits.slice(0,originalEdits.length),codec.toPublic(originalEdits));
   assert.ok(edits.some(x=>x.job===job&&x.reason===tag));
  });
  // Synthetic archive remains transaction-local. Never bypass activation assertion on shared QA.
