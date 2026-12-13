@@ -123,6 +123,36 @@ try {
   await assert.rejects(allocate('stale-revision', {
     ...args, jobCard: 'JC-RENAMED', jobIdentityEpoch: 21, targetEmployeeId: 'other'
   }), /stale_snapshot/);
+  // Operational candidate against a simulated revision-checked commit contract.
+  await db.exec(`
+    update public.staff_credentials set department='Bodyshop' where user_id='sup';
+    update public.workshop_state set data=jsonb_set(data,'{jobs,0,department}','"Bodyshop"') where id='main';
+    create function public.zukait_commit_workshop_state_v2(bigint,jsonb,text,jsonb) returns jsonb language plpgsql as $
+    begin
+      update public.workshop_state set data=$2,revision=revision+1 where id='main' and revision=$1;
+      if not found then return jsonb_build_object('ok',false,'code','conflict'); end if;
+      return jsonb_build_object('ok',true,'revision',$1+1);
+    end $;
+  `);
+  await db.exec(await load('operational-allocation-rpc.sql'));
+  const operational = async (suffix, rev=11, actor='sup', employee='tech', card='JC-RENAMED', epoch=21, minutes=45) =>
+    (await db.query("select public.zukait_e1_allocate_candidate($1,$2,$3,$4,'STABLE-1',$5,$6,$7,'[]'::jsonb) as result",
+      [rev,actor,'tm-1111111111111111-'+suffix,employee,card,epoch,minutes])).rows[0].result;
+  assert.equal((await operational('wrong-role',11,'reception')).code,'time_permission_denied');
+  assert.equal((await operational('mechanical',11,'sup','mechanic')).code,'time_permission_denied');
+  assert.equal((await operational('stale-rev',10)).code,'conflict');
+  assert.equal((await operational('stale-card',11,'sup','tech','JC-OLD')).code,'job_identity_stale');
+  assert.equal((await operational('stale-epoch',11,'sup','tech','JC-RENAMED',20)).code,'job_identity_stale');
+  const op = await operational('valid');
+  assert.equal(op.ok,true);
+  assert.equal(op.revision,12);
+  assert.equal((await operational('valid')).duplicate,true);
+  assert.equal((await operational('valid',12,'sup','tech','JC-RENAMED',21,46)).code,'time_request_reused');
+  assert.equal((await operational('duplicate',12)).code,'time_assignment_exists');
+  await eq("select jsonb_array_length(data->'assign') as result from public.workshop_state where id='main'",[],1);
+  await eq("select jsonb_array_length(data->'additionalActions') as result from public.workshop_state where id='main'",[],1);
+  await eq("select jsonb_array_length(data->'jobs') as result from public.workshop_state where id='main'",[],3);
+  console.log('PASS operational allocation candidate with simulated commit contract');
   console.log('PASS E1/B8 candidate: immutable job identity, department and role scope, permissions, retries, ID001 handoff, pause/resume/finish, and stale revision.');
 } finally {
   await db.close();
