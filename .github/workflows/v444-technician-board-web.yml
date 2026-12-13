@@ -1,0 +1,49 @@
+name: Publish V444 Technician Board web update
+
+on:
+  push:
+    branches: [architecture-v2]
+    paths: [scripts/v444-technician-board-web.py]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage the V444 Technician Board web files
+        run: |
+          python3 scripts/v444-technician-board-web.py prepare
+          node --check _site/supervisor_stable.js
+          node --check _site/live_status_authority.js
+          node -e 'const fs = require("node:fs"); const { verifyRelease } = require("./scripts/verify-coordinated-release.cjs"); verifyRelease(JSON.parse(fs.readFileSync("_site/release-integrity.json", "utf8"))).catch(error => { console.error(error.message); process.exitCode = 1; });'
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: github-pages-technician-board-${{ github.run_attempt }}
+      - name: Publish the web update
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-technician-board-${{ github.run_attempt }}
+      - name: Verify published web assets and unchanged APK
+        run: |
+          python3 scripts/v444-technician-board-web.py verify
+          node -e 'const fs = require("node:fs"); const { verifyRelease } = require("./scripts/verify-coordinated-release.cjs"); verifyRelease(JSON.parse(fs.readFileSync("_site/release-integrity.json", "utf8"))).catch(error => { console.error(error.message); process.exitCode = 1; });'
