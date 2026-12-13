@@ -60,7 +60,7 @@ RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' AS 
 DECLARE result jsonb; k text; d jsonb; restored jsonb;
 BEGIN
  IF p_audit.field_delta IS NULL THEN
-  IF p_record IS DISTINCT FROM CASE WHEN p_reverse THEN p_audit.after_data ELSE p_audit.before_data END THEN RAISE EXCEPTION 'reception_audit_baseline_mismatch'; END IF;
+  IF p_record IS DISTINCT FROM (CASE WHEN p_reverse THEN p_audit.after_data ELSE p_audit.before_data END) THEN RAISE EXCEPTION 'reception_audit_baseline_mismatch'; END IF;
   RETURN CASE WHEN p_reverse THEN p_audit.before_data ELSE p_audit.after_data END;
  END IF;
  result:=private.workshop_apply_field_audit(p_record,p_audit.field_delta||jsonb_build_object('before',p_audit.before_data,'after',p_audit.after_data),p_reverse);
