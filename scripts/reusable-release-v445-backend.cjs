@@ -30,11 +30,11 @@ function verifyPublisherSource(candidate,run=git){
 function verifyQcEvidence(qc){
  assert.ok(Array.isArray(qc?.migrations)&&qc.migrations.length===1,'Expected one targeted QC migration registration');
  const [{version,...migration}]=qc.migrations;
- const {sourceVersion,...expected}=baseline.qc.migration;
+ const {sourceVersion,...expectedMigration}=baseline.qc.migration;
  // Supabase's Management API sets the version to the application timestamp.
  assert.ok(typeof version==='string'&&/^\d{14}$/.test(version)&&version>=sourceVersion,
   'Invalid targeted QC migration registration version');
- assert.deepEqual(migration,expected,'Targeted QC migration name, chunk count or digest differs');
+ assert.deepEqual(migration,expectedMigration,'Targeted QC migration name, chunk count or digest differs');
  const expected=structuredClone(baseline.qc.functions);
  // The targeted QC migration deliberately retains preexisting live-status skip rules.
  // Reviewed production variant: skip only when all four projection inputs are unchanged.
