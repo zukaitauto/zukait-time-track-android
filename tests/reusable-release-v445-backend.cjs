@@ -34,3 +34,11 @@ for(const name of Object.keys(bodies)){
 for(const [label,alter] of [['stock freeze',r=>r.frozen=false],['ledger mismatch',r=>r.ledger_mismatches=1],['historical cost drift',r=>r.preserved.locked_painting_lots.digest='0'.repeat(32)],['QC permission drift',r=>r.qc.receipt.authenticated=true]]){
  test('rejects '+label,()=>{const row=structuredClone(evidence);alter(row);assert.throws(()=>verifySchemaEvidence([row],live));});
 }
+
+test('accepts exact optimized production QC trigger without relaxing ACLs',()=>{
+ const row=structuredClone(evidence), trigger=row.qc.functions['zukait_workshop_state_live_status_trigger()'];
+ trigger.body='d9dc5d0daf6aa56e5e430dfe883e9ac6';trigger.definition='524b07bb8211d939e57a77c9479d9fad';
+ verifySchemaEvidence([row],live);
+ trigger.anon=true;assert.throws(()=>verifySchemaEvidence([row],live),/Targeted QC function/);
+ trigger.anon=false;trigger.definition='0'.repeat(32);assert.throws(()=>verifySchemaEvidence([row],live),/Targeted QC function/);
+});
