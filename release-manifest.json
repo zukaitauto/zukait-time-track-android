@@ -54,13 +54,7 @@
         "production_authenticated_acceptance",
         "production_backend_smoke"
       ]
-    },
-    "versionName": "V445",
-    "versionCode": 408,
-    "sourceCommit": "bed776b9754ff5c288ed74379c0a4e9db0ea75b1",
-    "signedAcceptanceRun": 49126841936,
-    "signedArtifactId": 16681856169,
-    "signedArtifactDigest": "sha256:192601a0b5ab8962aaa01231533b86132400f5649d41ff50660a984ef8021b37"
+    }
   },
   "acceptance": {
     "client_https_restart": {
