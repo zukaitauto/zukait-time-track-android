@@ -59,3 +59,15 @@ assert.throws(()=>collect({...liveCandidate,workflowRuns:{}},repository,fixtureA
 assert.throws(()=>collect(liveCandidate,'bad/repo/extra',fixtureApi));
 assert.throws(()=>collect({...liveCandidate,signedArtifactId:-1},repository,fixtureApi));
 console.log('PASS: eight live evidence collector fixtures including API failure and tampering.');
+
+// Exercise the real V445 approval path, not only the isolated backend validator.
+const v445=structuredClone(ap);
+Object.assign(v445.candidate,{versionName:'V445',versionCode:408,sourceCommit:'aea7e35a85f72b45e3b3d83ad11a743ca2345dfa'});
+v445.previous={versionName:'V444',versionCode:407,sourceCommit:'e51210dbadf247bc490613d393dc92b623ccbcac'};
+Object.assign(v445.approval,v445.candidate,{previousPublishedRelease:v445.previous,productionBackendChanges:true,backendDeploymentRequired:true});
+Object.assign(v445.approval.manualDeferral,v445.candidate);
+v445.backendChanged=true;
+assert.equal(validateApproval(v445),true);
+assert.throws(()=>validateApproval({...v445,backendChanged:false}),/V445 requires protected backend evidence/);
+reject(validateApproval,v445,x=>{x.candidate.sourceCommit='1ab22455b4b8fc86c12c321e87f06420c5ace826';x.approval.sourceCommit=x.candidate.sourceCommit;x.approval.manualDeferral.sourceCommit=x.candidate.sourceCommit;});
+console.log('PASS: actual V445 approval routing and mandatory backend evidence.');
