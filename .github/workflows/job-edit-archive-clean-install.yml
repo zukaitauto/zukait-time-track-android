@@ -152,3 +152,30 @@ jobs:
           DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM qa_states c CROSS JOIN qa_states f WHERE c.mode='compact' AND f.mode='full' AND private.expand_job_edit_archive(c.data)=f.data) THEN RAISE EXCEPTION 'benchmark history mismatch'; END IF; END $$;
           ROLLBACK;
           SQL
+
+      - name: Compact audit candidate installation and reversible data checks (disposable PG17)
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f supabase/staged/WORKSHOP_CHANGED_FIELD_AUDIT.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/staged/DELIVERED_MATERIAL_ELIGIBILITY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/staged/WORKSHOP_PAINT_ISSUE_COMPACT_AUDIT.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/staged/WORKSHOP_RECEPTION_COMPACT_AUDIT.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $test$
+          DECLARE b jsonb; a jsonb; d jsonb;
+          BEGIN
+            b:='{"notes":"preserved","removed":null,"amount":20}';
+            a:='{"notes":"preserved","added":null,"amount":25}';
+            d:=private.workshop_changed_field_audit(b,a);
+            IF private.workshop_apply_field_audit(b,d,false) IS DISTINCT FROM a OR private.workshop_apply_field_audit(a,d,true) IS DISTINCT FROM b OR d->'before'?'notes' THEN RAISE EXCEPTION 'field audit mismatch'; END IF;
+            b:='[{"id":"a","qty":1},{"id":"b","qty":2}]';
+            a:='[{"id":"c","qty":3},{"id":"a","qty":4}]';
+            d:=private.workshop_changed_item_audit(b,a);
+            IF private.workshop_apply_item_audit(b,d,false) IS DISTINCT FROM a OR private.workshop_apply_item_audit(a,d,true) IS DISTINCT FROM b THEN RAISE EXCEPTION 'item audit mismatch'; END IF;
+            b:='{"lines":[{"materialId":"m","brandId":"b","qty":1,"lockedPrice":2}],"status":"ISSUED"}';
+            a:='{"lines":[{"materialId":"m","brandId":"b","qty":2,"lockedPrice":2}],"status":"ISSUED"}';
+            d:=private.workshop_paint_issue_audit(b,a);
+            IF private.workshop_apply_paint_issue_audit(b,d,false) IS DISTINCT FROM a OR private.workshop_apply_paint_issue_audit(a,d,true) IS DISTINCT FROM b THEN RAISE EXCEPTION 'paint audit mismatch'; END IF;
+            IF has_function_privilege('authenticated','private.workshop_changed_field_audit(jsonb,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'audit privilege exposed'; END IF;
+            RAISE NOTICE 'PASS compact field, item and painting audit round trips and permissions';
+          END $test$;
+          SQL
