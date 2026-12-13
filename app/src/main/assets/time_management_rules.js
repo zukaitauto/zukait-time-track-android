@@ -33,6 +33,7 @@ export function timeManagementTransition(current,actor,request,at=Date.now()){
  const fail=code=>({ok:false,code});
  if(!actor||!['Manager','Supervisor'].includes(actor.role))return fail('time_permission_denied');
  request=request||{};
+ if(request.operation==='ALLOCATE_NEW')return allocateExistingJob(current,actor,request,at);
  if(request.operation==='CANCEL_UNSTARTED')return cancelUnstartedAssignment(current,actor,request,at);
  // Preserve the deployed correction contract used by older clients.
  if(request.operation==='CORRECT_SESSION'&&request.expectedSessions===undefined&&'startAt' in request){
@@ -262,4 +263,47 @@ function cancelUnstartedAssignment(current,actor,request,at){
  const audit={id,type:'Cancel Allotted Work',command,managerTime:true,assignmentId:a.id,job:a.job,emp:a.emp,minutes:0,reason,by:actor.id,at,source:'Time Management',before:a,after:JSON.parse(JSON.stringify(row))};
  data.additionalActions=data.additionalActions||[];data.additionalActions.push(audit);
  return {ok:true,data,audit,duplicate:false};
+}
+
+
+function allocateExistingJob(current,actor,request,at){
+ const fail=code=>({ok:false,code});
+ const id=String(request.requestId||''),job=String(request.job||''),emp=String(request.targetEmployeeId||'');
+ const minutes=Number(request.minutes);
+ if(actor.role!=='Supervisor')return fail('time_permission_denied');
+ if(!/^tm-[a-zA-Z0-9-]{16,100}$/.test(id)||!job||job.toUpperCase()==='ID001'||!emp||
+   !Number.isSafeInteger(minutes)||minutes<1||minutes>60000||
+   !(request.expectedSource===null||typeof request.expectedSource==='string'))return fail('invalid_time_change');
+ const command={operation:'ALLOCATE_NEW',job,targetEmployeeId:emp,minutes,expectedSource:request.expectedSource};
+ const prior=(current.additionalActions||[]).find(row=>row?.id===id);
+ if(prior)return prior.by===actor.id&&sameTimeCommand(prior.command,command)
+   ? {ok:true,audit:prior,duplicate:true,data:current}:fail('time_request_reused');
+ const jobs=(current.jobs||[]).filter(row=>String(row?.no)===job);
+ const card=jobs[0];
+ if(jobs.length!==1||card.delivered||card.archived||card.deleted||card.cancelled)return fail('time_job_inactive');
+ const employee=(current.users||[]).find(row=>String(row?.id)===emp&&row.role==='Employee'&&row.active!==false);
+ if(!employee)return fail('split_technician_invalid');
+ const matching=(current.assign||[]).filter(row=>row&&String(row.job)===job&&String(row.emp)===emp&&!row.cancelled&&!row.rework);
+ const open=matching.filter(row=>!row.completed);
+ if(open.length>1||allocationToken(open[0])!==request.expectedSource)return fail('time_allocation_changed');
+ if(!open.length&&matching.some(row=>row.completed))return fail('time_assignment_inactive');
+ const data=JSON.parse(JSON.stringify(current));
+ let assignment;
+ if(open.length){
+  assignment=data.assign.find(row=>row&&row.id===open[0].id&&row.job===open[0].job&&row.emp===open[0].emp&&!row.cancelled&&!row.rework&&!row.completed);
+  assignment.suggested=minutes;
+  assignment.assignedBy=actor.id;
+  assignment.updatedAt=at;
+  assignment.timeManagementRevision=(Number(assignment.timeManagementRevision)||0)+1;
+  assignment.serverAllocation=true;
+  data.suggestedEdits=[...(data.suggestedEdits||[]),{id:id+'-edit',assignmentId:assignment.id,job,emp,old:open[0].suggested,newValue:minutes,by:actor.id,at,source:'Supervisor update existing open assignment'}];
+ }else{
+  if(data.assign.some(row=>row?.id===id+'-assignment'))return fail('time_request_reused');
+  assignment={id:id+'-assignment',job,emp,suggested:minutes,completed:false,rework:false,assignedBy:actor.id,assignedAt:at,timeManagementRevision:1,v79Integrity:true,serverAllocation:true};
+  data.assign.push(assignment);
+ }
+ const audit={id,type:open.length?'Updated Allocation':'New Allocation',command,assignmentId:assignment.id,job,emp,by:actor.id,at,before:open[0]||null,after:{...assignment}};
+ data.additionalActions=[...(data.additionalActions||[]),audit];
+ data.lastActions={...data.lastActions,[actor.id]:{text:(open.length?'Updated assignment ':'Assigned ')+job+' for '+(employee.name||emp),at}};
+ return {ok:true,data,audit};
 }
