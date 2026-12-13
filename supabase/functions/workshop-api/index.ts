@@ -1528,7 +1528,7 @@ Deno.serve(async (req: Request) => {
           return reply({ok:true,receipt:prior,server_revision:current.revision,replayed:true});
         }
         const job=(state.jobs||[]).find((j:any)=>String(j.no).toUpperCase()===no);
-        if(!job||job.deleted||job.archived||job.cancelled||job.delivered||['CANCELLED','ARCHIVED','DELETED','DELIVERED'].includes(String(job.status||'').toUpperCase()))return reply({ok:false,code:'JOB_CARD_INELIGIBLE'},409);
+        if(!job||job.deleted||job.archived||job.cancelled||['CANCELLED','ARCHIVED','DELETED'].includes(String(job.status||'').toUpperCase()))return reply({ok:false,code:'JOB_CARD_INELIGIBLE'},409);
         if(kind==='issued'&&issues.some((x:any)=>!x.voided&&x.type==='issued'&&x.department==='Painting'&&x.jobCard===no))return reply({ok:false,code:'ISSUED_ALREADY_FINISHED'},409);
         if(actuals.some((x:any)=>!x.voided&&x.locked&&x.department==='Painting'&&x.jobCard===no))return reply({ok:false,code:'ACTUAL_ALREADY_FINISHED'},409);
         const lines=[];
