@@ -63,3 +63,46 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION private.workshop_changed_item_audit(jsonb,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.workshop_changed_item_audit(jsonb,jsonb) TO service_role;
+
+-- Reversible keyed-list audit. Validate every source item and final ordering.
+CREATE OR REPLACE FUNCTION private.workshop_apply_item_audit(p_list jsonb,p_audit jsonb,p_reverse boolean DEFAULT false)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' AS $fn$
+DECLARE items jsonb; entry jsonb; k text; op text; src jsonb; dst jsonb; item_map jsonb; order_keys jsonb; expected_order jsonb; result jsonb; original_order jsonb;
+BEGIN
+ IF jsonb_typeof(p_list) IS DISTINCT FROM 'array' OR p_audit->>'auditVersion' IS DISTINCT FROM '2' OR jsonb_typeof(p_audit->'items') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_item_audit'; END IF;
+ PERFORM private.workshop_changed_item_audit(p_list,p_list);
+ SELECT coalesce(jsonb_object_agg(value->>'id',value),'{}') INTO item_map FROM jsonb_array_elements(p_list);
+ SELECT coalesce(jsonb_agg(value->'id' ORDER BY ordinality),'[]') INTO original_order FROM jsonb_array_elements(p_list) WITH ORDINALITY;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_audit->'items') GROUP BY value->>'id' HAVING count(*)>1) THEN RAISE EXCEPTION 'audit_duplicate_item_id'; END IF;
+ expected_order:=p_audit->(CASE WHEN p_reverse THEN 'afterOrder' ELSE 'beforeOrder' END);
+ order_keys:=p_audit->(CASE WHEN p_reverse THEN 'beforeOrder' ELSE 'afterOrder' END);
+ IF (expected_order IS NULL)<>(order_keys IS NULL) OR (expected_order IS NOT NULL AND expected_order IS DISTINCT FROM original_order) THEN RAISE EXCEPTION 'item_audit_order_mismatch'; END IF;
+ FOR entry IN SELECT value FROM jsonb_array_elements(p_audit->'items') LOOP
+  k:=entry->>'id'; op:=entry->>'operation';
+  IF coalesce(k,'')='' THEN RAISE EXCEPTION 'audit_item_id_required'; END IF;
+  IF op='EDIT' THEN
+   IF NOT item_map?k THEN RAISE EXCEPTION 'item_audit_baseline_mismatch'; END IF;
+   dst:=private.workshop_apply_field_audit(item_map->k,entry->'delta',p_reverse);
+   IF dst->>'id' IS DISTINCT FROM k THEN RAISE EXCEPTION 'audit_item_id_changed'; END IF;
+   item_map:=jsonb_set(item_map,ARRAY[k],dst,true);
+  ELSIF op IN ('ADD','REMOVE') THEN
+   IF (op='ADD')<>p_reverse THEN
+    dst:=entry->(CASE WHEN p_reverse THEN 'before' ELSE 'after' END);
+    IF item_map?k OR jsonb_typeof(dst) IS DISTINCT FROM 'object' OR dst->>'id' IS DISTINCT FROM k THEN RAISE EXCEPTION 'item_audit_baseline_mismatch'; END IF;
+    item_map:=jsonb_set(item_map,ARRAY[k],dst,true);
+   ELSE
+    src:=entry->(CASE WHEN p_reverse THEN 'after' ELSE 'before' END);
+    IF NOT item_map?k OR item_map->k IS DISTINCT FROM src THEN RAISE EXCEPTION 'item_audit_baseline_mismatch'; END IF;
+    item_map:=item_map-k;
+   END IF;
+  ELSE RAISE EXCEPTION 'invalid_item_audit_operation';
+  END IF;
+ END LOOP;
+ order_keys:=coalesce(order_keys,original_order);
+ IF jsonb_typeof(order_keys) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_item_audit_order'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(order_keys) WHERE jsonb_typeof(value)<>'string' OR NOT item_map?(value#>>'{}')) OR jsonb_array_length(order_keys)<>(SELECT count(*) FROM jsonb_object_keys(item_map)) OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(order_keys) GROUP BY value HAVING count(*)>1) THEN RAISE EXCEPTION 'invalid_item_audit_order'; END IF;
+ SELECT coalesce(jsonb_agg(item_map->value ORDER BY ordinality),'[]') INTO result FROM jsonb_array_elements_text(order_keys) WITH ORDINALITY;
+ RETURN result;
+END $fn$;
+REVOKE ALL ON FUNCTION private.workshop_apply_item_audit(jsonb,jsonb,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.workshop_apply_item_audit(jsonb,jsonb,boolean) TO service_role;
