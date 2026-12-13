@@ -3,19 +3,19 @@
   "candidate": {
     "versionName": "V445",
     "versionCode": 408,
-    "sourceCommit": "e90aaf4d30a50143aaf5851053e8241d61b5a059",
-    "signedAcceptanceRun": 49121960062,
-    "signedArtifactId": 16679687451,
-    "signedArtifactDigest": "sha256:a582e71f56acb3c0773858b607ba31b089a9316edaee5e6053cf851aff653ab7",
+    "sourceCommit": "aea7e35a85f72b45e3b3d83ad11a743ca2345dfa",
+    "signedAcceptanceRun": 49125489463,
+    "signedArtifactId": 16680658877,
+    "signedArtifactDigest": "sha256:c29f8aaa91b8acb94f45e60faa3bd39a64db5eb003f5a4a312e40c9d63584464",
     "workflowRuns": {
-      "build-apk.yml": 49121960005,
-      "accountant-qa.yml": 49121959954,
-      "architecture-v2-android.yml": 49121959969,
-      "stock-live-data-safety.yml": 49121959909,
-      "connection-outage-safety.yml": 49121959929,
-      "mechanical-accounting-contracts.yml": 49121959879,
-      "build-signed-acceptance.yml": 49121960062,
-      "reception-check.yml": 49121959980
+      "build-apk.yml": 49125489442,
+      "accountant-qa.yml": 49125489537,
+      "architecture-v2-android.yml": 49125489487,
+      "stock-live-data-safety.yml": 49125489500,
+      "connection-outage-safety.yml": 49125489448,
+      "mechanical-accounting-contracts.yml": 49125489493,
+      "build-signed-acceptance.yml": 49125489463,
+      "reception-check.yml": 49125489470
     }
   },
   "previous": {
@@ -32,16 +32,16 @@
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
     "approvedAt": "2026-12-13T14:19:00.000Z",
-    "publishNonce": "V445-material-20261213-16679687451",
+    "publishNonce": "V445-material-20261213-16680658877",
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
     "manualDeferral": {
       "authorizedBy": "zukaitauto",
-      "sourceCommit": "e90aaf4d30a50143aaf5851053e8241d61b5a059",
+      "sourceCommit": "aea7e35a85f72b45e3b3d83ad11a743ca2345dfa",
       "versionName": "V445",
       "versionCode": 408,
-      "signedAcceptanceRun": 49121960062,
+      "signedAcceptanceRun": 49125489463,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "reason": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
       "checks": [
