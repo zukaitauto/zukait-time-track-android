@@ -193,7 +193,17 @@ export function preserveJobEditAuthority(candidate,current,user){
   // Keep the stored representation and its aliases stable across snapshot saves.
   // Explicit job edits remain separately audited. Do not guess model aliases.
   const equivalentLabel=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.trim().toUpperCase()===b.trim().toUpperCase();
-  if((same(j.make,old.make)||equivalentLabel(j.make,old.make))&&(same(j.model,old.model)||equivalentLabel(j.model,old.model))){
+  // Scoped catalogue spelling variants only; no generic punctuation stripping.
+  const modelKey=(make,model)=>{
+   if(typeof make!=='string'||typeof model!=='string')return null;
+   const m=make.trim().toUpperCase(),v=model.trim().toUpperCase();
+   if(m==='TOYOTA'&&(v==='RAV 4'||v==='RAV4'))return 'toyota:RAV4';
+   if(m==='MAZDA'&&(v==='CX9'||v==='CX-9'))return 'mazda:CX-9';
+   return null;
+  };
+  const oldKey=modelKey(old.make,old.model);
+  const modelEquivalent=same(j.model,old.model)||equivalentLabel(j.model,old.model)||(oldKey!==null&&oldKey===modelKey(j.make,j.model));
+  if((same(j.make,old.make)||equivalentLabel(j.make,old.make))&&modelEquivalent){
    for(const k of ['make','model','vehicle','brand','vehicleMake','vehicleModel']){
     if(k in old)j[k]=copy(old[k]);else delete j[k];
    }
