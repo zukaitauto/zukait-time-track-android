@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/job-edit-archive-api-regression.yml'
       - 'tests/**'
+      - 'app/src/main/assets/cloud_sync.js'
       - 'app/src/main/assets/consumables.js'
       - 'supabase/functions/workshop-api/**'
   workflow_dispatch:
@@ -41,3 +42,5 @@ jobs:
           node tests/consumables-correction-attribution.mjs
 
       - run: node tests/employee-work-view.mjs
+
+      - run: node tests/employee-work-view-client.mjs

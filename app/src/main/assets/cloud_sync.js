@@ -408,7 +408,17 @@
   async function inspectObsoleteEmployeeStart(command){
     const epoch=sessionEpoch,actor=String(me?.id||''),token=sessionToken();
     if(me?.role!=='Employee'||!actor||!token||command?.event_type!=='START'||!command.assignment_id||!command.action_id||command.job==='ID001')return null;
-    const r=await api({action:'load'},15000);
+    // Prefer the narrow read for terminal reconciliation; retain the old
+    // authoritative fallback for disabled or older servers.
+    let r;
+    try{
+      const scoped=await readEmployeeWorkView();
+      r={ok:true,revision:scoped.revision,job_identity:scoped.job_identity,data:{assign:scoped.view.assignments,sessions:scoped.view.sessions}};
+    }catch(error){
+      if(stale(epoch)||sessionToken()!==token||String(me?.id)!==actor||me?.role!=='Employee')return null;
+      if(!['employee_view_disabled','unsupported_action','unknown_action','bad_action'].includes(String(error?.message)))throw error;
+      r=await api({action:'load'},15000);
+    }
     if(stale(epoch)||sessionToken()!==token||String(me?.id)!==actor||me?.role!=='Employee')return null;
     if(!r?.ok||r.not_modified||!Number.isSafeInteger(r.revision)||r.revision<cloudRevision||!Array.isArray(r.data?.assign)||!Array.isArray(r.data?.sessions))return null;
     const identity=window.zukaitJobIdentity;
