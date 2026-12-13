@@ -1,6 +1,6 @@
 {
-  "versionName": "V444",
-  "versionCode": 407,
+  "versionName": "V445",
+  "versionCode": 408,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,7 +13,7 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Emergency refresh, backoff isolation, employee recovery and QC confirmation handling",
+  "reason": "Delivered vehicle material eligibility and Pending Consumables UI",
   "previousPublishedRelease": {
     "versionName": "V443",
     "versionCode": 406,
@@ -27,8 +27,8 @@
   "approvedAt": null,
   "publishNonce": null,
   "releasePreparation": {
-    "status": "V444_PENDING_ACCEPTANCE",
-    "change": "Emergency refresh, backoff isolation, employee recovery and QC confirmation handling",
+    "status": "V445_PENDING_ACCEPTANCE",
+    "change": "Delivered vehicle material eligibility and Pending Consumables UI",
     "manifest": "release-manifest.json"
   },
   "receptionVerificationRun": null,
