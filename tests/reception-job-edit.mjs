@@ -180,3 +180,30 @@ console.log('PASS: real staff full edit UI and delivery-after-opening denial.');
   }
  }
  console.log('PASS: all three roles accept unrelated revisions and protect changed fields, lifecycle, aliases, allocations and history.');
+
+
+ // Production regression: repeated vehicle display normalization must not create audit records.
+ {
+ const base={jobs:[{no:'QA-FORMAT',make:'TOYOTA',model:'LAND CRUISER',vehicle:'TOYOTA LAND CRUISER',brand:'TOYOTA',vehicleMake:'TOYOTA',vehicleModel:'LAND CRUISER',editRevision:4,amount:20,notes:''}],jobEdits:[{job:'QA-FORMAT',operation:'JOB_CARD_EDIT',at:1}]};
+ for(const role of ['Manager','Supervisor','Employee']){
+  let current=clone(base);
+  for(let i=0;i<100;i++){
+   const candidate=clone(current);
+   Object.assign(candidate.jobs[0],{make:' Toyota ',model:'Land Cruiser',vehicle:'Toyota Land Cruiser',brand:'Toyota',vehicleMake:'Toyota',vehicleModel:'Land Cruiser'});
+   preserveJobEditAuthority(candidate,current,{id:'qa',role});
+   assert.deepEqual(candidate,current,'format-only sync must preserve job and audit: '+role);
+   current=candidate;
+  }
+ }
+ const genuine=clone(base);genuine.jobs[0].model='Prado';genuine.jobs[0].vehicle='TOYOTA Prado';
+ preserveJobEditAuthority(genuine,base,{id:'qa',role:'Manager'});
+ assert.equal(genuine.jobs[0].model,'Prado');assert.equal(genuine.jobs[0].editRevision,5);assert.equal(genuine.jobEdits.length,2);
+ assert.equal(genuine.jobEdits[1].operation,'JOB_CARD_SNAPSHOT_EDIT');
+ const financial=clone(base);financial.jobs[0].amount=25;financial.jobs[0].make='Toyota';
+ preserveJobEditAuthority(financial,base,{id:'qa',role:'Manager'});
+ assert.equal(financial.jobs[0].make,'TOYOTA');assert.equal(financial.jobs[0].amount,25);assert.equal(financial.jobEdits.length,2);
+ const stale=clone(base);stale.jobs[0].editRevision=3;stale.jobs[0].model='Prado';
+ preserveJobEditAuthority(stale,base,{id:'qa',role:'Manager'});
+ assert.deepEqual(stale,base);
+ console.log('PASS 300 repeated format-only syncs; genuine model and financial edits audited; stale edits rejected');
+ }
