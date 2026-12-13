@@ -14,7 +14,7 @@ export function planMaterialNil(snapshot,command,actor,now){
  }
  const job=rows(snapshot?.jobs).find(j=>key(j?.no)===no);
  if(!job)throw Error('material_nil_job_not_found');
- if(operation==='MARK'&&(job.deleted||job.archived||job.delivered||job.cancelled||['CANCELLED','DELIVERED','ARCHIVED','DELETED'].includes(key(job.status))))throw Error('material_nil_job_ineligible');
+ if(operation==='MARK'&&(job.deleted||job.archived||job.cancelled||['CANCELLED','ARCHIVED','DELETED'].includes(key(job.status))))throw Error('material_nil_job_ineligible');
  const same=r=>active(r)&&key(r.jobCard)===no;
  const painting=r=>!r.department||r.department==='Painting';
  const assigned=kind==='paint'?rows(snapshot.paintPurchasing?.orders).some(same):
