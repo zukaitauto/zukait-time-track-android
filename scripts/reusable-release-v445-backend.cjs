@@ -44,6 +44,10 @@ function verifySchemaEvidence(rows,liveBaseline){
  const row=rows[0];
  assert.deepEqual(row.migration,baseline.migration,'Migration components must match reviewed V444 state');
  assert.ok(liveBaseline&&typeof liveBaseline.frozen==='boolean','Independent pre-deployment live baseline required');
+ assert.deepEqual(Object.keys(liveBaseline.preserved||{}).sort(),Object.keys(baseline.preserved).sort(),'Incomplete live preservation baseline');
+ for(const entry of Object.values(liveBaseline.preserved)){
+  assert.ok(Number.isSafeInteger(entry.rows)&&entry.rows>=0&&/^[a-f0-9]{32}$/.test(entry.digest),'Invalid live preservation evidence');
+ }
  assert.equal(row.frozen,liveBaseline.frozen,'Stock freeze state changed during release');
  assert.equal(row.control_rls,true,'Stock freeze control RLS missing');
  assert.equal(row.control_private,true,'Stock freeze control exposed');
@@ -61,7 +65,7 @@ function verifySchemaEvidence(rows,liveBaseline){
  // QC receipts are live append-only transaction evidence, not frozen stock history.
  const {qc_receipts:receipts,...stockPreserved}=row.preserved;
  const {qc_receipts:initial,...expectedStock}=liveBaseline.preserved;
- assert.deepEqual(stockPreserved,expectedStock,'Frozen historical records, prices or stock ledger changed');
+ assert.deepEqual(stockPreserved,expectedStock,'Live historical records, prices or stock ledger changed');
  assert.ok(receipts&&Number.isSafeInteger(receipts.rows)&&receipts.rows>=initial.rows&&
   typeof receipts.digest==='string'&&/^[a-f0-9]{32}$/.test(receipts.digest)&&
   (receipts.rows===initial.rows?receipts.digest===initial.digest:receipts.digest!=='d41d8cd98f00b204e9800998ecf8427e'),
