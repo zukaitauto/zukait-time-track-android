@@ -182,7 +182,7 @@ export function jobEditTransition(data,user,request,now){
    if(prior.suggested!==update.minutes)(candidate.suggestedEdits??=[]).push({job:old.no,assignmentId:a.id,emp:a.emp,oldMinutes:prior.suggested,newMinutes:update.minutes,reason,by:user.id,at:now});
   }
  }
- (candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_EDIT',before:full?copy(old):jobEditProjection(old),after:full?copy(next):jobEditProjection(next),reason,by:user.id,byName:user.name||user.id,at:now});
+ (candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_EDIT',...changedFieldAudit(full?old:jobEditProjection(old),full?next:jobEditProjection(next)),reason,by:user.id,byName:user.name||user.id,at:now});
  return {ok:true,data:candidate,job:next};
 }
 export function preserveJobEditAuthority(candidate,current,user){
