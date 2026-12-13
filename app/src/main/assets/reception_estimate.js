@@ -7,7 +7,7 @@
   else{previous=JSON.stringify(command);localStorage.setItem(storage,previous);if(localStorage.getItem(storage)!==previous)throw Error('Could not retain the Estimate retry.');}
   try{const result=await call(command);
    if(command.operation==='ALLOCATE'&&!result.estimate?.estimate_no)throw Error('The response did not confirm the saved Estimate number. Retry the original action.');
-   if(command.operation==='SAVE'&&(result.estimate?.id!==command.estimate.id||result.estimate?.estimateNo!==command.estimate.estimateNo||result.estimate?.receptionNo!==command.rc_no||result.estimate?.revision!==Number(command.expected_revision)+1))throw Error('The response did not confirm the saved Estimate. Retry the original action.');
+   if(command.operation==='SAVE'&&(result.estimate?.id!==command.estimate.id||result.estimate?.estimateNo!==command.estimate.estimateNo||result.estimate?.receptionNo!==command.rc_no||(result.unchanged===true?result.estimate?.revision!==Number(command.expected_revision):result.estimate?.revision!==Number(command.expected_revision)+1)))throw Error('The response did not confirm the saved Estimate. Retry the original action.');
    if(localStorage.getItem(storage)===previous)localStorage.removeItem(storage);return result;}
   catch(e){if(['reception_stale_revision','reception_case_closed','reception_invalid_estimate'].includes(e.code))localStorage.removeItem(storage);throw e;}
  }
