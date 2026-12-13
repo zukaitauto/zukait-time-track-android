@@ -9,6 +9,8 @@ on:
       - 'tests/fixtures/reception-postgres17-baseline.sql'
       - 'supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql'
       - 'supabase/qa/job-edit-archive-activated-cas.sql'
+      - 'tests/job-edit-archive-authenticated-isolated.mjs'
+      - 'supabase/functions/workshop-api/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -123,3 +125,12 @@ jobs:
           SQL
       - name: Activated synthetic archive CAS (disposable database only)
         run: psql -X -v ON_ERROR_STOP=1 -f supabase/qa/job-edit-archive-activated-cas.sql
+
+      - name: Install pinned Node dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Authenticated Edge archive integration with real PG17
+        run: node tests/job-edit-archive-authenticated-isolated.mjs
