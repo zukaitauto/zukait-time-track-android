@@ -1,7 +1,7 @@
 name: Job edit archive authenticated QA
 on:
   push:
-    branches: [optimisation/job-edit-archive-integration-20261213]
+    branches: [optimisation/v445-safe-integration]
     paths:
       - '.github/workflows/job-edit-archive-authenticated-qa.yml'
       - 'tests/job-edit-archive-supervisor-manager-qa.mjs'
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   employee-regression:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/optimisation/job-edit-archive-integration-20261213'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/optimisation/v445-safe-integration'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,7 +28,7 @@ jobs:
         run: node tests/employee-recovery-v97-qa.mjs
 
   supervisor-manager-regression:
-    if: github.ref == 'refs/heads/optimisation/job-edit-archive-integration-20261213'
+    if: github.ref == 'refs/heads/optimisation/v445-safe-integration'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
