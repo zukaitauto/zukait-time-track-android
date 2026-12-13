@@ -50,12 +50,27 @@
   const paint=rows.filter(j=>paintStatus(snapshot,j.no)==='PENDING');
   return {rows,consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
  }
+ // Delivered backlog is derived from confirmed records only; no new persisted state.
+ function deliveredPending(snapshot,jobs){
+  if(!snapshot||!Array.isArray(jobs))throw new Error('CONFIRMED_STATE_AND_ELIGIBLE_JOBS_REQUIRED');
+  const unique=new Map();
+  for(const j of jobs){
+   const no=key(j?.no),status=key(j?.status);
+   if(!no||no==='ID001'||j.deleted||j.archived||j.cancelled||['CANCELLED','ARCHIVED','DELETED'].includes(status))continue;
+   if(j.delivered!==true&&status!=='DELIVERED')continue;
+   if(!unique.has(no))unique.set(no,j);
+  }
+  return [...unique.values()].sort((a,b)=>key(b.no).localeCompare(key(a.no),'en',{numeric:true})).map(job=>{
+   const consumables=materialStatus(snapshot,job.no),paint=paintStatus(snapshot,job.no);
+   return {job,consumables,paint,consumablesPending:!['FINALISED','NIL PURCHASE'].includes(consumables),paintPending:!['RECEIVED','NIL PURCHASE'].includes(paint)};
+  }).filter(x=>x.consumablesPending||x.paintPending);
+ }
  const colours=Object.freeze({
   SUGGESTED:Object.freeze({background:'#FFF3DA',border:'#E9A32B',text:'#986000'}),
   FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
   'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
  });
- return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,colours});
+ return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,deliveredPending,colours});
 });
 
 (function(){
@@ -128,9 +143,11 @@ function pendingMaterialsProjection(){
  if(!snapshot||!Array.isArray(snapshot.jobs)||!window.ZukaitPendingMaterials)return null;
  return window.ZukaitPendingMaterials.project(snapshot,snapshot.jobs);
 }
-let pendingMaterialsFilter='ALL';
+let pendingMaterialsFilter='ALL',pendingMaterialsQuery='';
 const pendingMaterialsStyle='<style>'+
 '.cons-department-menu #pendingMaterialsCard{background:linear-gradient(135deg,#eff6ff,#dbeafe)!important;border-top-color:#2563eb!important;color:#1e40af!important}.cons-department-menu #pendingMaterialsCard b,.cons-department-menu #pendingMaterialsCard small{color:#1e40af!important}.cons-department-menu #pendingMaterialsCard .cons-menu-icon{display:inline-grid;place-items:center;background:#dbeafe;color:#2563eb;border-radius:9px;width:32px;height:32px;font-size:19px}.cons-department-menu #pendingMaterialsCard .cons-menu-arrow{color:#2563eb}.pm-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}.pm-tabs button{display:flex!important;align-items:center;gap:8px;text-align:left;padding:10px!important;border:2px solid transparent!important;border-radius:12px;color:#1e40af;background:#e8f2ff!important;min-width:0;width:100%}.pm-tabs button.pm-paint{background:#fff0df!important;color:#9a3412}.pm-tabs button[aria-pressed=true]{border-color:currentColor!important}.pm-tabs b{font-size:12px}.pm-tabs strong{margin-left:auto;font-size:20px}.pm-filter{display:flex;align-items:center;gap:8px;margin:8px 0}.pm-filter{flex-wrap:wrap;gap:8px}.pm-filter button{width:auto!important;min-width:0!important;min-height:38px!important;margin:0!important;padding:7px 14px!important;border:1px solid var(--f-border)!important;border-bottom:3px solid var(--f-border)!important;border-radius:9px;background:var(--f-bg)!important;color:var(--f-text)!important;font-size:12px!important;font-weight:700}.pm-filter button[aria-pressed=true]{background:var(--f-text)!important;color:#fff!important;outline:2px solid var(--f-border);outline-offset:2px}.pm-filter .f-pending{--f-bg:#fce5dc;--f-border:#ea8056;--f-text:#873d27}.pm-filter .f-assigned{--f-bg:#eee7fa;--f-border:#9e82c4;--f-text:#65438c}.pm-filter .f-done{--f-bg:#e0f2e7;--f-border:#57a67a;--f-text:#236743}.pm-filter .f-nil{--f-bg:#e1edf9;--f-border:#719fc7;--f-text:#315c8a}.pm-filter .f-all{--f-bg:#e8edf3;--f-border:#94a3b8;--f-text:#405168}.pm-tabs svg{width:20px;height:20px;flex:0 0 20px}.pm-tabs button:focus-visible,.pm-filter button:focus-visible{outline:2px solid #334155;outline-offset:2px}.pm-actions button{border-radius:8px!important;background:#345982!important;color:#fff!important;border:1px solid #345982!important}.pm-actions button[aria-label="MARK NIL"],.pm-actions button[aria-label="VIEW"],.pm-actions button[aria-label="REVERSE NIL"]{background:#fff!important;color:#345982!important;border:1px solid #a9bfd4!important}.pm-table{display:grid;gap:4px;min-width:0}.pm-row{display:grid;grid-template-columns:65px minmax(0,1fr) 115px 125px 160px;gap:8px;align-items:center;padding:5px 8px;border-left:4px solid var(--pm-border,#94a3b8);border-radius:5px;background:var(--pm-bg,#f1f5f9);color:#172033;min-height:36px;box-sizing:border-box;font-size:12px}.pm-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pm-row .pm-status{font-weight:800;color:var(--pm-text,#475569)}.pm-row .pm-actions{display:flex;align-items:center;gap:4px;white-space:nowrap}.pm-actions button{width:auto!important;min-width:0!important;min-height:30px!important;height:30px!important;padding:3px 7px!important;margin:0!important;font-size:10px!important;white-space:nowrap}.pm-head{font-weight:800;background:#f1f5f9}.pm-mobile-reg{display:none}.pm-short{display:none}.pm-pending{--pm-bg:#fce5dc;--pm-border:#ea8056;--pm-text:#873d27}.pm-assigned{--pm-bg:#eee7fa;--pm-border:#9e82c4;--pm-text:#65438c}.pm-done{--pm-bg:#e0f2e7;--pm-border:#57a67a;--pm-text:#236743}.pm-nil{--pm-bg:#e1edf9;--pm-border:#719fc7;--pm-text:#315c8a}@media(max-width:600px){.pm-row{grid-template-columns:40px minmax(0,1fr) 67px 70px;gap:4px;padding:4px;font-size:10px;min-height:44px}.pm-row .pm-reg{display:none}.pm-mobile-reg{display:block;font-size:9px;color:#475569}.pm-row .pm-vehicle{white-space:normal;line-height:1.2}.pm-row .pm-vehicle b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.pm-row .pm-status{white-space:normal;line-height:1.15}.pm-actions button{padding:3px 5px!important;min-height:32px!important;height:32px!important}.pm-long{display:none}.pm-short{display:inline}.pm-tabs b{font-size:10px}.pm-tabs button{padding:8px!important}.pm-tabs strong{font-size:17px}}'+
+'.pm-search{box-sizing:border-box;width:100%!important;min-height:34px!important;margin:0 0 8px!important;padding:6px 10px!important;border:1px solid #cbd5e1!important;border-radius:8px;background:#fff!important;color:#172033!important}.pm-filter{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-items:stretch}.pm-filter button{box-sizing:border-box;align-self:stretch;display:flex!important;align-items:center;justify-content:center;text-align:center}.pm-filter button{width:100%!important;padding:5px 2px!important;white-space:normal;overflow-wrap:normal;min-width:0!important;line-height:1.15}@media(max-width:600px){.pm-filter{gap:3px;margin:6px 0}.pm-filter button{font-size:clamp(8px,2.6vw,11px)!important;padding:4px 1px!important;min-height:34px!important;letter-spacing:0!important}.pm-row{grid-template-columns:38px minmax(0,1fr) 60px 88px;gap:3px}.pm-actions button{font-size:9px!important;padding:3px 4px!important}.pm-actions{gap:3px!important}}'+
+'.pm-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.pm-tabs button.pm-delivered{background:#f9e3e7!important;color:#9e4054}.pm-tabs button.pm-cleared{background:#e0f2e7!important;color:#236743}.pm-del-row{background:#fce5dc;border-left:4px solid #ea8056;border-radius:8px;padding:8px;margin:6px 0;color:#172033}.pm-del-row>small{display:block}.pm-del-category{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:5px;align-items:center;padding:6px 0;font-size:11px}.pm-del-note{font-size:11px;padding:8px;color:#873d27}.pm-clear-note{color:#236743;background:#e0f2e7;border-radius:8px}@media(max-width:600px){.pm-tabs button{flex-direction:column;gap:3px;text-align:center;padding:5px 2px!important}.pm-tabs b{font-size:9px;overflow-wrap:anywhere}.pm-tabs strong{margin:0}.pm-tabs svg{width:18px;height:18px}}'+
 '</style>';
 function pendingMaterialsCard(){
  const p=pendingMaterialsProjection();
@@ -138,36 +155,54 @@ function pendingMaterialsCard(){
 }
 window.openPendingMaterials=function(view){
  if(!['Manager','Supervisor'].includes(role()))return;
- pendingMaterialsView=view==='paint'?'paint':'consumables';pendingMaterialsFilter='ALL';
+ pendingMaterialsView=['paint','delivered'].includes(view)?view:'consumables';pendingMaterialsFilter='ALL';pendingMaterialsQuery='';
  modal('Pending Consumables',pendingMaterialsStyle+'<div id="pendingMaterialsRows"></div>','openConsumablesModule()');
  renderPendingMaterials();
  void refreshPendingMaterialsConfirmed();
 };
 window.pendingMaterialsSwitch=function(kind){
- if(!['consumables','paint'].includes(kind))return;
+ if(!['consumables','paint','delivered'].includes(kind))return;
  pendingMaterialsView=kind;pendingMaterialsFilter='ALL';renderPendingMaterials();
 };
 window.pendingMaterialsSetFilter=function(value){
  if(!['ALL','PENDING','ASSIGNED','DONE','NIL'].includes(value))return;
  pendingMaterialsFilter=value;renderPendingMaterials();
 };
+window.pendingMaterialsSearch=function(input){
+ pendingMaterialsQuery=String(input.value||'');
+ const start=input.selectionStart,end=input.selectionEnd;
+ renderPendingMaterials();
+ const next=document.getElementById('pmSearch');if(next){next.focus();next.setSelectionRange(start,end)}
+};
 function renderPendingMaterials(){
  const out=document.getElementById('pendingMaterialsRows');if(!out)return;
  const p=pendingMaterialsProjection();
  if(!p){out.innerHTML='<div class="notice">Confirmed server records unavailable. Counts cannot be verified.</div>';return}
- const snapshot=window.zukaitCloud.confirmedState,api=window.ZukaitPendingMaterials,paint=pendingMaterialsView==='paint';
+ const snapshot=window.zukaitCloud.confirmedState,api=window.ZukaitPendingMaterials,paint=pendingMaterialsView==='paint',delivered=pendingMaterialsView==='delivered';
+ const backlog=api.deliveredPending(snapshot,snapshot.jobs);
  const labels={PENDING:'Pending',ASSIGNED:paint?'PO Issued':'Suggested',DONE:paint?'Paint Received':'Finalised',NIL:'NIL',ALL:'All'};
  const classify=j=>{const raw=paint?api.paintStatus(snapshot,j.no):api.materialStatus(snapshot,j.no);return raw==='NIL PURCHASE'?'NIL':raw==='FINALISED'||raw==='RECEIVED'?'DONE':raw==='SUGGESTED'||raw==='ASSIGNED'?'ASSIGNED':'PENDING'};
- const rows=p.rows.map(j=>({j,status:classify(j)})).filter(x=>pendingMaterialsFilter==='ALL'||x.status===pendingMaterialsFilter);
- const tabs='<div class="pm-tabs"><button type="button" aria-pressed="'+(!paint)+'" onclick="pendingMaterialsSwitch(\'consumables\')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7 12 2l9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg><b>CONSUMABLES</b><strong>'+p.counts.consumables+'</strong></button><button type="button" class="pm-paint" aria-pressed="'+paint+'" onclick="pendingMaterialsSwitch(\'paint\')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12l3 2v3H9l-2 6H3l2-6H3zM7 9V3h7v6M18 12h3m-1-4 2-1m-2 10 2 1"/></svg><b>PAINT</b><strong>'+p.counts.paint+'</strong></button></div>';
+ const query=pendingMaterialsQuery.trim().toLowerCase().replace(/^#/,'');
+ const rows=p.rows.map(j=>({j,status:classify(j)})).filter(x=>(pendingMaterialsFilter==='ALL'||x.status===pendingMaterialsFilter)&&(!query||[x.j.no,x.j.vehicle,x.j.make,x.j.model,x.j.year,x.j.reg,x.j.registration,x.j.registrationNo].filter(Boolean).join(' ').toLowerCase().includes(query)));
+ const tabs='<div class="pm-tabs"><button type="button" aria-pressed="'+(!paint&&!delivered)+'" onclick="pendingMaterialsSwitch(\'consumables\')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7 12 2l9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg><b>CONSUMABLES</b><strong>'+p.counts.consumables+'</strong></button><button type="button" class="pm-paint" aria-pressed="'+paint+'" onclick="pendingMaterialsSwitch(\'paint\')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h12l3 2v3H9l-2 6H3l2-6H3zM7 9V3h7v6M18 12h3m-1-4 2-1m-2 10 2 1"/></svg><b>PAINT</b><strong>'+p.counts.paint+'</strong></button><button type="button" class="pm-delivered '+(backlog.length?'':'pm-cleared')+'" aria-pressed="'+delivered+'" onclick="pendingMaterialsSwitch(\'delivered\')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 5h12v12H2zM14 10h4l4 4v3h-8M5 17a2 2 0 1 0 4 0M16 17a2 2 0 1 0 4 0"/></svg><b>DELIVERED PENDING</b><strong>'+backlog.length+'</strong></button></div>';
  const filter='<div class="pm-filter" role="group" aria-label="Material status filter">'+Object.entries(labels).map(([k,v])=>'<button type="button" class="f-'+k.toLowerCase()+'" data-filter="'+k+'" aria-pressed="'+(pendingMaterialsFilter===k)+'" onclick="pendingMaterialsSetFilter(this.dataset.filter)">'+v+'</button>').join('')+'</div>';
  const header='<div class="pm-row pm-head"><span>JC No.</span><span>Vehicle<span class="pm-mobile-reg"> / Reg.</span></span><span class="pm-reg">Reg. No.</span><span>Status</span><span>Action</span></div>';
  const btn=(j,label,short,handler,extra='')=>'<button type="button" data-jc="'+esc(j.no)+'" '+extra+' onclick="'+handler+'" aria-label="'+label+'"><span class="pm-long">'+label+'</span><span class="pm-short">'+short+'</span></button>';
- out.innerHTML=tabs+filter+'<div class="pm-table">'+header+(rows.length?rows.map(({j,status})=>{
+ if(delivered){
+  const items=backlog.filter(({job:j})=>!query||[j.no,j.vehicle,j.make,j.model,j.year,j.reg,j.registration,j.registrationNo].filter(Boolean).join(' ').toLowerCase().includes(query));
+  const category=(item,kind)=>{
+   const status=item[kind],pending=item[kind+'Pending'],j=item.job;
+   const nil=pending&&api.canMarkNil(snapshot,j.no,kind);
+   return '<div class="pm-del-category"><b>'+esc(kind==='paint'?'Paint':'Consumables')+'</b><span>'+esc(status)+(status==='NIL PURCHASE'?' · 0.000 OMR':'')+'</span><span class="pm-actions">'+btn(j,'VIEW','View',"pendingMaterialsReviewDelivered(this.dataset.jc,this.dataset.kind)",'data-kind="'+kind+'"')+(nil?btn(j,'MARK NIL','NIL',"pendingMaterialsNil(this.dataset.jc,this.dataset.kind,'MARK')",'data-kind="'+kind+'"'):'')+'</span></div>';
+  };
+  out.innerHTML=tabs+'<input id="pmSearch" class="pm-search" type="search" aria-label="Search Job Card, vehicle or registration" placeholder="Search JC, vehicle or registration" value="'+esc(pendingMaterialsQuery)+'" oninput="pendingMaterialsSearch(this)">'+(backlog.length?'<div class="pm-del-note">Target: 0 · Issue/finalisation pending backend verification.</div>':'<div class="pm-del-note pm-clear-note">All delivered vehicles cleared · 0 pending</div>')+items.map(item=>{const j=item.job;return '<article class="pm-del-row"><b>'+esc(j.no)+' · '+esc(j.vehicle||[j.make,j.model,j.year].filter(Boolean).join(' ')||'Vehicle')+'</b><small>'+esc(j.reg||j.registration||j.registrationNo||'—')+'</small>'+category(item,'consumables')+category(item,'paint')+'</article>'}).join('')+(backlog.length&&!items.length?'<div class="notice">No matching entries.</div>':'');
+  return;
+ }
+ out.innerHTML=tabs+filter+'<input id="pmSearch" class="pm-search" type="search" aria-label="Search Job Card, vehicle or registration" placeholder="Search JC, vehicle or registration" value="'+esc(pendingMaterialsQuery)+'" oninput="pendingMaterialsSearch(this)"><div class="pm-table">'+header+(rows.length?rows.map(({j,status})=>{
  const vehicle=j.vehicle||[j.make,j.model,j.year].filter(Boolean).join(' ')||'Vehicle',reg=j.reg||j.registration||j.registrationNo||'—';
  let actions='';
  if(status==='PENDING'){
-  actions=btn(j,paint?'ISSUE PO':'ISSUE','+', 'pendingMaterialsAssign(this.dataset.jc)');
+  actions=btn(j,paint?'ISSUE PO':'ISSUE','Issue', 'pendingMaterialsAssign(this.dataset.jc)');
   if(api.canMarkNil(snapshot,j.no,pendingMaterialsView))actions+=btn(j,'MARK NIL','NIL',"pendingMaterialsNil(this.dataset.jc,this.dataset.kind,'MARK')",'data-kind="'+pendingMaterialsView+'"');
  }else if(status==='ASSIGNED'||status==='DONE'||(status==='NIL'&&paint&&!api.nilStatus(snapshot,j.no,pendingMaterialsView))){
   actions=btn(j,'VIEW','↗','pendingMaterialsOpenRecord(this.dataset.jc)');
@@ -178,6 +213,13 @@ function renderPendingMaterials(){
  return '<div class="pm-row pm-'+status.toLowerCase()+'"><span><b>'+esc(j.no)+'</b></span><span class="pm-vehicle"><b title="'+esc(vehicle)+'">'+esc(vehicle)+'</b><small class="pm-mobile-reg">'+esc(reg)+'</small></span><span class="pm-reg">'+esc(reg)+'</span><span class="pm-status">'+labels[status].toUpperCase()+'</span><span class="pm-actions">'+actions+'</span></div>';
  }).join(''):'<div class="notice">No matching entries.</div>')+'</div>';
 }
+window.pendingMaterialsReviewDelivered=function(no,kind){
+ if(!['Manager','Supervisor'].includes(role())||!['paint','consumables'].includes(kind))return;
+ const snapshot=window.zukaitCloud?.confirmedState;
+ if(!snapshot||!window.ZukaitPendingMaterials.deliveredPending(snapshot,snapshot.jobs).some(x=>String(x.job.no)===String(no)))return;
+ if(typeof window.zukaitOpenDeliveredMaterials==='function')return window.zukaitOpenDeliveredMaterials(no,kind);
+ alert('Delivered material review is unavailable. Refresh the application.');
+};
 window.pendingMaterialsOpenRecord=function(no){
  if(!['Manager','Supervisor'].includes(role()))return;
  const snapshot=window.zukaitCloud?.confirmedState,api=window.ZukaitPendingMaterials,p=pendingMaterialsProjection();
