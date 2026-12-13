@@ -16,7 +16,12 @@ assert.deepEqual(initial.paintPurchasing,marked.paintPurchasing);
 assert.equal(plan(marked,command,actor,now+1).replay,true);
 fail(()=>plan(marked,command,supervisor,now),'material_nil_request_conflict');
 fail(()=>plan(initial,command,{id:'e',role:'Employee'},now),'material_nil_forbidden');
-fail(()=>plan(initial,{...command,jobCard:'12346'},actor,now),'material_nil_job_ineligible');
+const delivered=plan(initial,{...command,jobCard:'12346'},actor,now);
+assert.equal(delivered.sections.pendingMaterialNil[0].active,true);
+assert.equal(Object.hasOwn(delivered.sections,'jobs'),false);
+for(const job of [{no:'12347',status:'Archived'},{no:'12347',deleted:true},{no:'12347',status:'Cancelled'},{no:'12347',archived:true}]){
+ fail(()=>plan({...initial,jobs:[job]},{...command,jobCard:job.no},actor,now),'material_nil_job_ineligible');
+}
 fail(()=>plan(marked,{...command,requestId:'request-000000000002'},actor,now),'material_nil_conflict');
 const paint=plan(marked,{...command,kind:'paint',requestId:'request-000000000003'},supervisor,now);
 assert.equal(paint.sections.pendingMaterialNil.length,2);
