@@ -128,7 +128,7 @@ const off=cloud(false);off.c.navigator.onLine=false;await off.c.focus();await of
 // Execute the real scheduler with a deterministic clock, including lifecycle races.
 const cloudSource=read(paths.cloud,false);
 let timerNow=0,timerId=0,probes=0,lives=0;const timers=new Map();
-const scheduler={api:{retryAfter:()=>0},Math:Object.assign(Object.create(Math),{random:()=>0}),Date:{now:()=>timerNow},revisionProbeInFlight:false,liveStatusLastFetchedAt:0,sessionEpoch:0,requestControllers:new Set(),managerEditInFlight:false,dashboardRenderPending:false,pollGeneration:1,pollActive:false,pollTimer:null,livePollTimer:null,pushTimer:null,dashboardRenderTimer:null,
+const scheduler={api:{retryAfter:()=>0},Math:Object.assign(Object.create(Math),{random:()=>0}),Date:{now:()=>timerNow},revisionProbeInFlight:false,liveStatusLastFetchedAt:0,sessionEpoch:0,employeeWorkCache:null,employeeWorkSequence:0,requestControllers:new Set(),managerEditInFlight:false,dashboardRenderPending:false,pollGeneration:1,pollActive:false,pollTimer:null,livePollTimer:null,pushTimer:null,dashboardRenderTimer:null,
   document:{visibilityState:'visible'},navigator:{onLine:true},sessionToken:()=>true,liveRole:()=>true,
   probeRevision:async()=>{probes++},pullLiveStatus:()=>{lives++},
   setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,at:timerNow+ms});return id},clearTimeout:id=>timers.delete(id)};
