@@ -127,12 +127,12 @@ try {
   await db.exec(`
     update public.staff_credentials set department='Bodyshop' where user_id='sup';
     update public.workshop_state set data=jsonb_set(data,'{jobs,0,department}','"Bodyshop"') where id='main';
-    create function public.zukait_commit_workshop_state_v2(bigint,jsonb,text,jsonb) returns jsonb language plpgsql as $
+    create function public.zukait_commit_workshop_state_v2(bigint,jsonb,text,jsonb) returns jsonb language plpgsql as $fixture$
     begin
       update public.workshop_state set data=$2,revision=revision+1 where id='main' and revision=$1;
       if not found then return jsonb_build_object('ok',false,'code','conflict'); end if;
       return jsonb_build_object('ok',true,'revision',$1+1);
-    end $;
+    end $fixture$;
   `);
   await db.exec(await load('operational-allocation-rpc.sql'));
   const operational = async (suffix, rev=11, actor='sup', employee='tech', card='JC-RENAMED', epoch=21, minutes=45) =>
