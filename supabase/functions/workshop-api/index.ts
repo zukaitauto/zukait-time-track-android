@@ -2274,7 +2274,7 @@ Deno.serve(async (req: Request) => {
         return error ? null : data;
       };
       const priorReceipt = await findReceipt();
-      if (priorReceipt?.ok) return savedReply(priorReceipt);
+      if (priorReceipt?.ok) return await savedReply(priorReceipt);
       for(let attempt=0;attempt<8;attempt++){
         const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
         if(readError)throw readError;
@@ -2288,11 +2288,11 @@ Deno.serve(async (req: Request) => {
           for (const pause of [0, 300, 700]) {
             if (pause) await new Promise(resolve => setTimeout(resolve, pause));
             const saved = await findReceipt();
-            if (saved?.ok) return savedReply(saved);
+            if (saved?.ok) return await savedReply(saved);
           }
         }
         if(error){if(String(error.code||'')==='57014'||/statement timeout|connection timeout/i.test(String(error.message||'')))return reply({ok:false,code:"job_edit_timeout",message:"The database did not confirm the correction. Reopen the Job Card and check its current location before retrying."},503);const code=String(error.message||'').match(/job_identity_[a-z0-9_]+|job_number_[a-z0-9_]+|job_edit_manager_required|reception_[a-z0-9_]+|insurance_job_requires_approved_reception/)?.[0];return reply({ok:false,code:code||"job_edit_unavailable",message:code||'Job Card correction could not be saved.'},409);}
-        if(committed?.ok) return savedReply(committed);
+        if(committed?.ok) return await savedReply(committed);
         if(committed?.code!=="conflict")return reply({ok:false,code:"job_edit_unavailable"},503);
       }
       return reply({ok:false,code:"job_edit_conflict"},409);
@@ -2970,7 +2970,8 @@ Deno.serve(async (req: Request) => {
       const { data: created, error: backupError } = await admin.from("workshop_backups").insert({
         created_by: user.id,
         revision: current.revision,
-        data: current.data
+        // Backups must be self-contained even if the live audit prefix is archived.
+        data: await archiveCompat().expand(current.data)
       }).select("id,created_at,revision").single();
       if (backupError) throw backupError;
       return reply({ ok:true, backup:created });
