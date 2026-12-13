@@ -60,4 +60,31 @@ BEGIN
  RETURN jsonb_build_object('ok',true,'revision',s.revision+1,'moved',moved,'prefixCount',n+moved);
 END $fn$;
 REVOKE ALL ON FUNCTION private.rotate_job_edit_archive_review(bigint,integer) FROM PUBLIC,anon,authenticated,service_role;
+-- Rotate within the same authoritative write, only after the existing
+-- assertion trigger has validated the unrotated candidate. No scheduler,
+-- extra revision, full archive copy or separate maintenance transaction.
+CREATE OR REPLACE FUNCTION private.rotate_job_edit_archive_on_write()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE marker jsonb; r bigint; n bigint; moved integer; actual bigint; hi bigint; tail jsonb;
+BEGIN
+ IF NEW.id<>'main' OR OLD.data->'jobEditArchive' IS NULL OR NEW.data->'jobEditArchive' IS DISTINCT FROM OLD.data->'jobEditArchive' THEN RETURN NEW; END IF;
+ IF jsonb_typeof(NEW.data->'jobEdits') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'archive_invalid_tail'; END IF;
+ -- Batch rotation to avoid archive work for every individual edit.
+ IF jsonb_array_length(NEW.data->'jobEdits')<200 THEN RETURN NEW; END IF;
+ PERFORM private.normalize_job_edit_archive_candidate(OLD.data,NEW.data);
+ marker:=NEW.data->'jobEditArchive'; r:=(marker->>'snapshotRevision')::bigint; n:=(marker->>'prefixCount')::bigint;
+ moved:=jsonb_array_length(NEW.data->'jobEdits')-100;
+ SELECT count(*),max(position) INTO actual,hi FROM private.workshop_job_edit_audit_baseline WHERE snapshot_revision=r;
+ IF actual<>n OR hi<>n THEN RAISE EXCEPTION 'archive_stream_head_mismatch'; END IF;
+ INSERT INTO private.workshop_job_edit_audit_baseline(snapshot_revision,position,job_no,payload)
+ SELECT r,n+e.pos,coalesce(e.payload->>'job',''),e.payload FROM jsonb_array_elements(NEW.data->'jobEdits') WITH ORDINALITY e(payload,pos) WHERE e.pos<=moved;
+ SELECT coalesce(jsonb_agg(e.payload ORDER BY e.pos),'[]') INTO tail FROM jsonb_array_elements(NEW.data->'jobEdits') WITH ORDINALITY e(payload,pos) WHERE e.pos>moved;
+ NEW.data:=jsonb_set(jsonb_set(NEW.data,'{jobEdits}',tail),'{jobEditArchive,prefixCount}',to_jsonb(n+moved));
+ RETURN NEW;
+END $fn$;
+REVOKE ALL ON FUNCTION private.rotate_job_edit_archive_on_write() FROM PUBLIC,anon,authenticated,service_role;
+-- Explicit enablement is deferred until return-value/CAS and history
+-- compatibility are verified. A BEFORE trigger would change NEW.data,
+-- while some existing commands verify the original candidate exactly.
+-- Therefore install no trigger in this review file.
 COMMIT;
