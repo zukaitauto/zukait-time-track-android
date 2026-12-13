@@ -1,0 +1,92 @@
+name: Job edit archive clean installation PG17
+on:
+  push:
+    branches: [optimisation/job-edit-archive-integration-20261213]
+    paths:
+      - '.github/workflows/job-edit-archive-clean-install.yml'
+      - 'supabase/migrations/20261213090000_job_edit_archive_infrastructure.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive-install:
+    if: github.ref == 'refs/heads/optimisation/job-edit-archive-integration-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_archive_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable_archive_only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install repository prerequisite fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/reception-postgres17-baseline.sql
+      - name: Clean installation and preservation
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -c "insert into public.workshop_state(id,revision,data) values('main',10,'{\"jobs\":[],\"jobEdits\":[],\"sessions\":[]}') on conflict(id) do nothing"
+          before=$(psql -XAtc "select md5(data::text)||':'||revision from public.workshop_state where id='main'")
+          f=supabase/migrations/20261213090000_job_edit_archive_infrastructure.sql
+          psql -X -v ON_ERROR_STOP=1 -1 -f "$f"
+          test "$before" = "$(psql -XAtc "select md5(data::text)||':'||revision from public.workshop_state where id='main'")"
+          psql -X -v ON_ERROR_STOP=1 -c "insert into private.workshop_job_edit_audit_baseline values(123456,1,'QA-A','{\"job\":\"QA-A\"}')"
+          psql -X -v ON_ERROR_STOP=1 -1 -f "$f"
+          test "$before" = "$(psql -XAtc "select md5(data::text)||':'||revision from public.workshop_state where id='main'")"
+          test "$(psql -XAtc "select count(*) from private.workshop_job_edit_audit_baseline where snapshot_revision=123456")" = 1
+          echo 'PASS clean installation, reinstallation and state/baseline preservation'
+      - name: Permissions and commit integration
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $check$
+          DECLARE f regprocedure; r text; d text;
+          BEGIN
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='private.workshop_job_edit_audit_baseline'::regclass) THEN RAISE EXCEPTION 'RLS missing'; END IF;
+            FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+              IF has_table_privilege(r,'private.workshop_job_edit_audit_baseline','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'table exposed'; END IF;
+            END LOOP;
+            IF NOT has_table_privilege('service_role','private.workshop_job_edit_audit_baseline','SELECT') OR has_table_privilege('service_role','private.workshop_job_edit_audit_baseline','INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'service access incorrect'; END IF;
+            FOREACH f IN ARRAY ARRAY['private.expand_job_edit_archive(jsonb)'::regprocedure,'private.normalize_job_edit_archive_candidate(jsonb,jsonb)'::regprocedure,'private.preview_compact_job_edit_archive(jsonb,bigint)'::regprocedure,'public.zukait_job_edit_archive_prefix(bigint,bigint)'::regprocedure,'private.assert_workshop_job_edit_archive()'::regprocedure] LOOP
+              IF has_function_privilege('anon',f,'EXECUTE') OR has_function_privilege('authenticated',f,'EXECUTE') OR NOT has_function_privilege('service_role',f,'EXECUTE') THEN RAISE EXCEPTION 'function grants: %',f; END IF;
+            END LOOP;
+            IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.workshop_state'::regclass AND tgname='zukait_job_edit_archive_assertion' AND tgfoid='private.assert_workshop_job_edit_archive()'::regprocedure AND tgenabled='O') THEN RAISE EXCEPTION 'trigger missing'; END IF;
+            d:=pg_get_functiondef('public.zukait_commit_workshop_state_v2(bigint,jsonb,text,jsonb)'::regprocedure);
+            IF position('p_data := private.normalize_job_edit_archive_candidate' in d)=0 THEN RAISE EXCEPTION 'CAS integration missing'; END IF;
+          END $check$;
+          SET ROLE service_role;
+          DO $$ BEGIN IF public.zukait_job_edit_archive_prefix(123456,1)->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'prefix read failed'; END IF; END $$;
+          RESET ROLE;
+          DO $test$
+          DECLARE s public.workshop_state; result jsonb;
+          BEGIN
+            SELECT * INTO s FROM public.workshop_state WHERE id='main';
+            result:=public.zukait_commit_workshop_state_v2(s.revision-1,s.data,'QA','[]');
+            IF result->>'code' IS DISTINCT FROM 'conflict' THEN RAISE EXCEPTION 'stale CAS accepted'; END IF;
+            BEGIN
+              UPDATE public.workshop_state SET data=data||'{"jobEditArchive":{"snapshotRevision":123456,"prefixCount":1}}' WHERE id='main';
+              RAISE EXCEPTION 'activation accepted';
+            EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'job_edit_archive_activation_required' THEN RAISE; END IF; END;
+          END $test$;
+          SQL
+          echo 'PASS permissions, retrieval, stale CAS and activation safeguard'
+      - name: Synthetic archive recovery and regression
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          \i supabase/qa/job-edits-synthetic-fixture.sql
+          \i supabase/qa/job-edit-archive-fast-path-regression.sql
+          ROLLBACK;
+          SQL
