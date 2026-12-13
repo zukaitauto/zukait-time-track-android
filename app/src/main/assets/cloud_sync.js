@@ -384,6 +384,26 @@
     return r;
   }
 
+  // Independent read-only view: never assign to state, lastSyncedState or cloudRevision.
+  let employeeWorkCache=null,employeeWorkSequence=0;
+  async function readEmployeeWorkView(){
+    const epoch=sessionEpoch,actor=String(me?.id||''),token=sessionToken();
+    if(me?.role!=='Employee'||!actor||!token)throw Error('employee_view_forbidden');
+    const sequence=++employeeWorkSequence;
+    const r=await api({action:'employee_work_view'},15000);
+    if(stale(epoch)||sessionToken()!==token||String(me?.id)!==actor||me?.role!=='Employee')throw Error('STALE_SESSION');
+    if(!r?.ok)throw Error(r?.code||'employee_view_unavailable');
+    const v=r.view,identity=window.zukaitJobIdentity;
+    if(v?.scope!=='employee-work-view-v1'||!Number.isSafeInteger(r.revision)||r.revision<cloudRevision||
+      !Array.isArray(v.assignments)||!Array.isArray(v.sessions)||!Array.isArray(v.jobs)||
+      [...v.assignments,...v.sessions].some(x=>String(x.emp)!==actor)||
+      (identity?.required&&(r.job_identity?.protocol!==1||r.job_identity.epoch!==identity.epoch)))throw Error('employee_view_invalid');
+    if(sequence!==employeeWorkSequence)throw Error('employee_view_superseded');
+    if(employeeWorkCache&&employeeWorkCache.epoch===epoch&&employeeWorkCache.actor===actor&&employeeWorkCache.revision>r.revision)throw Error('employee_view_stale');
+    employeeWorkCache={epoch,actor,revision:r.revision,view:clone(v)};
+    return {revision:r.revision,view:clone(v),job_identity:r.job_identity};
+  }
+
   // Read-only terminal START reconciliation; never replay a stale job number.
   async function inspectObsoleteEmployeeStart(command){
     const epoch=sessionEpoch,actor=String(me?.id||''),token=sessionToken();
@@ -1588,7 +1608,7 @@
   }
 
   function stop(){
-    sessionEpoch++;managerEditInFlight=false;for(const c of requestControllers)c.abort();requestControllers.clear();
+    sessionEpoch++;employeeWorkCache=null;employeeWorkSequence++;managerEditInFlight=false;for(const c of requestControllers)c.abort();requestControllers.clear();
     pollActive=false;pollGeneration++;
     clearTimeout(pollTimer);pollTimer=null;
     clearTimeout(livePollTimer);livePollTimer=null;
@@ -1750,7 +1770,7 @@
     return api({action:'material_nil_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
   }
   window.zukaitCloud={
-    paintPoCommand,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    paintPoCommand,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,readEmployeeWorkView,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
