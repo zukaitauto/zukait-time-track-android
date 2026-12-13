@@ -205,4 +205,4 @@ jobs:
         run: rm -f /tmp/zukait-release.jks /tmp/aligned.apk
 
 
-# V374: revalidate current candidate after physical Android QA and direct arrival fix.
+# V445: revalidate exact candidate after aligning held release request metadata.
