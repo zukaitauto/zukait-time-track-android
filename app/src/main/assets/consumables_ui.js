@@ -50,12 +50,27 @@
   const paint=rows.filter(j=>paintStatus(snapshot,j.no)==='PENDING');
   return {rows,consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
  }
+ // Delivered backlog is derived from confirmed records only; no new persisted state.
+ function deliveredPending(snapshot,jobs){
+  if(!snapshot||!Array.isArray(jobs))throw new Error('CONFIRMED_STATE_AND_ELIGIBLE_JOBS_REQUIRED');
+  const unique=new Map();
+  for(const j of jobs){
+   const no=key(j?.no),status=key(j?.status);
+   if(!no||no==='ID001'||j.deleted||j.archived||j.cancelled||['CANCELLED','ARCHIVED','DELETED'].includes(status))continue;
+   if(j.delivered!==true&&status!=='DELIVERED')continue;
+   if(!unique.has(no))unique.set(no,j);
+  }
+  return [...unique.values()].sort((a,b)=>key(b.no).localeCompare(key(a.no),'en',{numeric:true})).map(job=>{
+   const consumables=materialStatus(snapshot,job.no),paint=paintStatus(snapshot,job.no);
+   return {job,consumables,paint,consumablesPending:!['FINALISED','NIL PURCHASE'].includes(consumables),paintPending:!['RECEIVED','NIL PURCHASE'].includes(paint)};
+  }).filter(x=>x.consumablesPending||x.paintPending);
+ }
  const colours=Object.freeze({
   SUGGESTED:Object.freeze({background:'#FFF3DA',border:'#E9A32B',text:'#986000'}),
   FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
   'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
  });
- return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,colours});
+ return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,deliveredPending,colours});
 });
 
 (function(){
