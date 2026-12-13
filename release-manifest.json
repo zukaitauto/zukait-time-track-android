@@ -1,29 +1,29 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V445",
-    "versionCode": 408,
-    "sourceCommit": "bed776b9754ff5c288ed74379c0a4e9db0ea75b1",
-    "signedAcceptanceRun": 49126841936,
-    "signedArtifactId": 16681856169,
-    "signedArtifactDigest": "sha256:192601a0b5ab8962aaa01231533b86132400f5649d41ff50660a984ef8021b37",
+    "versionName": "V446",
+    "versionCode": 409,
+    "sourceCommit": "9cbe4dbbeee01d8db069dbff4b8428ccca266282",
+    "signedAcceptanceRun": 49136840878,
+    "signedArtifactId": 16686265139,
+    "signedArtifactDigest": "sha256:6339f8e593ae3794caf34639b05c2963483feba30a351b5bbeac3cfa024a559b",
     "workflowRuns": {
-      "build-apk.yml": 49126842011,
-      "accountant-qa.yml": 49126841984,
-      "architecture-v2-android.yml": 49126841982,
-      "stock-live-data-safety.yml": 49126841970,
-      "connection-outage-safety.yml": 49126841950,
-      "mechanical-accounting-contracts.yml": 49126842045,
-      "build-signed-acceptance.yml": 49126841936,
-      "reception-check.yml": 49126841940
+      "build-apk.yml": 49136840826,
+      "accountant-qa.yml": 49136840798,
+      "architecture-v2-android.yml": 49136840774,
+      "stock-live-data-safety.yml": 49136840832,
+      "connection-outage-safety.yml": 49136840814,
+      "mechanical-accounting-contracts.yml": 49136840839,
+      "build-signed-acceptance.yml": 49136840878,
+      "reception-check.yml": 49136840890
     }
   },
   "previous": {
-    "versionName": "V444",
-    "versionCode": 407,
-    "sourceCommit": "e51210dbadf247bc490613d393dc92b623ccbcac",
-    "releaseTag": "release-V444-architecture-v2",
-    "apkSha256": "eb9893a81c33f6982c6525f20cc387f0d956e60bf52595b70c1e5fd9782f47f7"
+    "versionName": "V445",
+    "versionCode": 408,
+    "sourceCommit": "bed776b9754ff5c288ed74379c0a4e9db0ea75b1",
+    "releaseTag": "release-V445-architecture-v2",
+    "apkSha256": "efb06f8ed86910eb76f8a9712a30a73adcc022da25041b356c4f09cc6a0c8533"
   },
   "approval": {
     "approvedForStaff": true,
@@ -31,19 +31,19 @@
     "releaseHeldByOwner": false,
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-13T14:19:00.000Z",
-    "publishNonce": "V445-material-20261213-16681856169",
-    "productionBackendChanges": true,
-    "backendDeploymentRequired": true,
+    "approvedAt": "2026-12-13T16:58:10.000Z",
+    "publishNonce": "V446-ui-20261213-16686265139",
+    "productionBackendChanges": false,
+    "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
     "manualDeferral": {
+      "versionName": "V446",
+      "versionCode": 409,
+      "sourceCommit": "9cbe4dbbeee01d8db069dbff4b8428ccca266282",
+      "signedAcceptanceRun": 49136840878,
       "authorizedBy": "zukaitauto",
-      "sourceCommit": "bed776b9754ff5c288ed74379c0a4e9db0ea75b1",
-      "versionName": "V445",
-      "versionCode": 408,
-      "signedAcceptanceRun": 49126841936,
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "reason": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "checks": [
         "client_https_restart",
         "physical_android",
@@ -60,56 +60,56 @@
     "client_https_restart": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V445 publication with manual tests and fresh backup restore verification deferred.",
+      "evidence": "Owner explicitly approved V446 publication with manual tests deferred; manual acceptance checks not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     }
