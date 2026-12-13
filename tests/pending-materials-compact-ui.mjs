@@ -15,7 +15,7 @@ for(const width of [360,390,1100]){
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const role=()=> 'Manager';
  const consMenuIcon=()=>'<span class="cons-menu-icon">icon</span>',consMenuArrow='';
- const state={jobs:[{no:'12241',vehicle:'HINO TANKER',reg:'7564-ML'},{no:'12240',vehicle:'Lexus ES350',reg:'35038-HH'},{no:'12239',vehicle:'Toyota Corolla'},{no:'12238',vehicle:'Nissan Sunny'}],consumables:{issues:[{jobCard:'12240',locked:true,type:'issued'}],actuals:[{jobCard:'12239',locked:true}]},paintPurchasing:{orders:[{jobCard:'12240',lines:[{}]},{jobCard:'12239',lines:[{}],receivedAt:123}]},pendingMaterialNil:['consumables','paint'].map(kind=>({jobCard:'12238',kind,active:true,confirmedBy:'QA',confirmedAt:123}))};
+ const state={jobs:[{no:'12241',vehicle:'HINO TANKER',reg:'7564-ML'},{no:'12240',vehicle:'Lexus ES350',reg:'35038-HH'},{no:'12239',vehicle:'Toyota Corolla'},{no:'12238',vehicle:'Nissan Sunny'},{no:'12237',vehicle:'Delivered Test',delivered:true}],consumables:{issues:[{jobCard:'12240',locked:true,type:'issued'}],actuals:[{jobCard:'12239',locked:true}]},paintPurchasing:{orders:[{jobCard:'12240',lines:[{}]},{jobCard:'12239',lines:[{}],receivedAt:123}]},pendingMaterialNil:['consumables','paint'].map(kind=>({jobCard:'12238',kind,active:true,confirmedBy:'QA',confirmedAt:123}))};
  window.zukaitCloud={confirmedState:state};
  function pendingMaterialsProjection(){return window.ZukaitPendingMaterials.project(state,state.jobs)}
  function refreshPendingMaterialsConfirmed(){reads++}
@@ -32,7 +32,7 @@ for(const width of [360,390,1100]){
  }
  await page.locator('.pm-filter button[data-filter="ALL"]').click();
  assert.equal(await page.locator('.pm-row:not(.pm-head)').count(),4);
- assert.deepEqual(await page.locator('.pm-tabs strong').allTextContents(),['1','1']);
+ assert.deepEqual(await page.locator('.pm-tabs strong').allTextContents(),['1','1','1']);
  assert.equal(await page.locator('.pm-row.pm-pending button[aria-label="ISSUE"]').count(),1);
  await page.locator('.pm-paint').click();
  assert.equal(await page.locator('.pm-status').allTextContents().then(x=>x.join('|')),'PENDING|PO ISSUED|PAINT RECEIVED|NIL');
@@ -40,6 +40,19 @@ for(const width of [360,390,1100]){
  const rows=await page.locator('.pm-row:not(.pm-head)').evaluateAll(els=>els.map(el=>({display:getComputedStyle(el).display,width:el.clientWidth,scroll:el.scrollWidth,height:el.getBoundingClientRect().height})));
  assert.ok(rows.every(x=>x.display==='grid'&&x.scroll<=x.width+2&&x.height<=75),JSON.stringify(rows));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const filters=await page.locator('.pm-filter button').evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().top)));
+ assert.equal(new Set(filters).size,1,'all filters share one row');
+ await page.locator('#pmSearch').fill('Lexus');
+ assert.equal(await page.locator('.pm-row:not(.pm-head)').count(),1);
+ await page.locator('#pmSearch').fill('');
+ await page.locator('.pm-delivered').click();
+ assert.equal(await page.locator('.pm-del-row').count(),1);
+ assert.equal(await page.locator('.pm-del-row button[aria-label="MARK NIL"]').count(),2);
+ assert.equal(await page.evaluate(()=>window.readCount()),1);
+ await page.evaluate(()=>{for(const kind of ['paint','consumables'])window.zukaitCloud.confirmedState.pendingMaterialNil.push({jobCard:'12237',kind,active:true,confirmedBy:'QA',confirmedAt:123});window.pendingMaterialsSwitch('delivered')});
+ assert.equal(await page.locator('.pm-del-row').count(),0);
+ assert.equal(await page.locator('.pm-delivered strong').textContent(),'0');
+ assert.equal(await page.locator('.pm-delivered.pm-cleared').count(),1);
  await page.close();
  console.log('PASS compact UI, filters, status labels and no additional refresh at '+width+'px');
 }
