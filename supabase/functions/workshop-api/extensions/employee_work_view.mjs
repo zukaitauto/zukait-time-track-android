@@ -7,5 +7,5 @@ export function employeeWorkView(raw,user){
  const own=rows=>rows.filter(x=>x&&String(x.emp)===id);
  const assignments=own(raw.assign),sessions=own(raw.sessions);
  const jobs=new Set([...assignments,...sessions].map(x=>String(x.job)));
- return {scope:'employee-work-view-v1',assignments:assignments.map(x=>pick(x,['id','emp','job','suggested','completed','cancelled','repeat','createdAt','status'])),sessions:sessions.map(x=>pick(x,['id','emp','job','assignmentId','start','end','cancelled','repeat','status'])),jobs:raw.jobs.filter(x=>x&&jobs.has(String(x.no))).map(x=>pick(x,['no','vehicle','make','model','reg','status','delivered','cancelled','archived','deleted','workDescription']))};
+ return {scope:'employee-work-view-v1',assignments:assignments.map(x=>pick(x,['id','emp','job','suggested','completed','cancelled','repeat','rework','createdAt','assignedAt','completedAt','idealRegistration','idealCard','status'])),sessions:sessions.map(x=>pick(x,['id','emp','job','assignmentId','start','end','cancelled','repeat','rework','finished','paused','status'])),jobs:raw.jobs.filter(x=>x&&jobs.has(String(x.no))).map(x=>pick(x,['no','vehicle','make','model','reg','status','delivered','cancelled','archived','deleted','workDescription']))};
 }
