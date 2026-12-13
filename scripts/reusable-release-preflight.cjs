@@ -19,7 +19,8 @@ function preflight({manifest,live,owner,repository,api,git}){
   if(manifest.candidate.versionName==='V445'){
    safety=require('./reusable-release-v445-backend.cjs').verifyDownloadedProduction(
     manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'),read('schema.json'),
-    process.env.ZUKAIT_V445_BACKEND_PIN,process.env.ZUKAIT_V444_BACKEND_PIN);
+    process.env.ZUKAIT_V445_BACKEND_PIN,process.env.ZUKAIT_V444_BACKEND_PIN,
+    JSON.parse(process.env.ZUKAIT_V445_LIVE_BASELINE||'null'));
   }else if(manifest.candidate.versionName==='V444'){
    safety=require('./reusable-release-v444-backend.cjs').verifyDownloadedProduction(
     manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'),read('schema.json'),
