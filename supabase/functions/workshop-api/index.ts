@@ -1325,9 +1325,14 @@ Deno.serve(async (req: Request) => {
   let identityContext: any=null;
   let recoverStalePause=false;
   let admin=databaseAdmin;
-  const archive = createJobEditArchiveCompat(admin,same);
-  // Expand only actual snapshot responses, before public job-number translation.
-  const replySnapshot = async (body: any,status=200) => reply({...body,data:await archive.expand(body.data)},status);
+  // Lazily initialize only for compact snapshots. Ordinary requests do not
+  // need archive machinery, including clients on unactivated databases.
+  let archive: ReturnType<typeof createJobEditArchiveCompat> | undefined;
+  const archiveCompat = () => archive ??= createJobEditArchiveCompat(admin,same);
+  const replySnapshot = async (body: any,status=200) => {
+    if (!body.data || !Object.hasOwn(body.data,"jobEditArchive")) return reply(body,status);
+    return reply({...body,data:await archiveCompat().expand(body.data)},status);
+  };
   const reply = (body: any,status=200) => {
     if(identityContext?.enabled&&body?.number_rows){
       numberCodec=jobNumberCodec(body.number_rows,{currentOnly:true});
@@ -2823,7 +2828,7 @@ Deno.serve(async (req: Request) => {
         const currentRevision = Number(current.revision || 0);
         let proposed = originalProposed;
         const compact = Object.hasOwn(current.data,"jobEditArchive");
-        if (compact) proposed = await archive.compactProposal(originalProposed,current.data);
+        if (compact) proposed = await archiveCompat().compactProposal(originalProposed,current.data);
         if (currentRevision === originalExpected) {
           candidate = cloneValue(proposed);
         } else {
@@ -2835,11 +2840,11 @@ Deno.serve(async (req: Request) => {
             return await replySnapshot({ ok: false, code: "conflict", revision: current.revision, data: current.data }, 409);
           }
           // Rebase only equivalent representations; keep archive metadata and history server-owned.
-          const mergeBase = compact ? await archive.compactProposal(await archive.expand(baseData),current.data) : baseData;
+          const mergeBase = compact ? await archiveCompat().compactProposal(await archiveCompat().expand(baseData),current.data) : baseData;
           candidate = threeWayMerge(mergeBase, current.data, proposed);
         }
 
-        if(compact) candidate = archive.preserveTail(candidate,current.data);
+        if(compact) candidate = archiveCompat().preserveTail(candidate,current.data);
         candidate = preservePaintPurchasingHistory(preserveConsumablesHistory(preserveOperationalHistory(reconcileAutoOvertime(preserveClosedSessions(candidate, current.data), current.data), current.data, user), current.data), current.data);
         // Sublets are append-only through the authenticated command; old full-state clients cannot erase or forge them.
         try { candidate = preserveMaterialNilAuthority(candidate,current.data); }
@@ -2927,7 +2932,7 @@ Deno.serve(async (req: Request) => {
           }
           const committedRevision = Number(committed.revision || next);
           const rebased = currentRevision !== originalExpected;
-          const responseCandidate = compact ? await archive.expand(candidate) : candidate;
+          const responseCandidate = compact ? await archiveCompat().expand(candidate) : candidate;
           const reconciled = !same(responseCandidate, originalProposed);
           return reply({
             ok: true,
