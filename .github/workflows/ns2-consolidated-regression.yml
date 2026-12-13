@@ -6,6 +6,8 @@ on:
       - '.github/workflows/ns2-consolidated-regression.yml'
       - 'app/src/main/assets/**'
       - 'tests/**'
+      - 'supabase/migrations/**'
+      - 'supabase/staged/**'
 permissions:
   contents: read
 jobs:
@@ -20,6 +22,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --include=dev
+      - name: Verify consolidated migration installation and reapplication
+        run: node tests/ns2-migration-installation.mjs
       - name: Consolidated client regression
         shell: bash
         run: |
