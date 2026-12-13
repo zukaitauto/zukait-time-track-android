@@ -37,3 +37,29 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION private.workshop_apply_field_audit(jsonb,jsonb,boolean) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.workshop_apply_field_audit(jsonb,jsonb,boolean) TO service_role;
+
+-- Item-level list changes keyed by immutable item ID. Order is recorded only
+-- when it changes. Fail closed for unkeyed or ambiguous lists.
+CREATE OR REPLACE FUNCTION private.workshop_changed_item_audit(p_before jsonb,p_after jsonb)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' AS $fn$
+DECLARE b jsonb:=coalesce(p_before,'[]'); a jsonb:=coalesce(p_after,'[]'); old_order jsonb; new_order jsonb; old_item jsonb; new_item jsonb; k text; entries jsonb:='[]'; d jsonb;
+BEGIN
+ IF jsonb_typeof(b)<>'array' OR jsonb_typeof(a)<>'array' THEN RAISE EXCEPTION 'audit_array_required'; END IF;
+ IF EXISTS(SELECT 1 FROM (SELECT value FROM jsonb_array_elements(b) UNION ALL SELECT value FROM jsonb_array_elements(a)) e WHERE jsonb_typeof(value) IS DISTINCT FROM 'object' OR jsonb_typeof(value->'id') IS DISTINCT FROM 'string' OR coalesce(value->>'id','')='') THEN RAISE EXCEPTION 'audit_item_id_required'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(b) e GROUP BY value->>'id' HAVING count(*)>1) OR EXISTS(SELECT 1 FROM jsonb_array_elements(a) e GROUP BY value->>'id' HAVING count(*)>1) THEN RAISE EXCEPTION 'audit_duplicate_item_id'; END IF;
+ SELECT coalesce(jsonb_agg(value->'id' ORDER BY ordinality),'[]') INTO old_order FROM jsonb_array_elements(b) WITH ORDINALITY;
+ SELECT coalesce(jsonb_agg(value->'id' ORDER BY ordinality),'[]') INTO new_order FROM jsonb_array_elements(a) WITH ORDINALITY;
+ FOR k IN SELECT id FROM (SELECT value->>'id' AS id FROM jsonb_array_elements(b) UNION SELECT value->>'id' FROM jsonb_array_elements(a)) ids ORDER BY id LOOP
+  SELECT value INTO old_item FROM jsonb_array_elements(b) WHERE value->>'id'=k;
+  SELECT value INTO new_item FROM jsonb_array_elements(a) WHERE value->>'id'=k;
+  IF old_item IS NULL THEN entries:=entries||jsonb_build_array(jsonb_build_object('id',k,'operation','ADD','after',new_item));
+  ELSIF new_item IS NULL THEN entries:=entries||jsonb_build_array(jsonb_build_object('id',k,'operation','REMOVE','before',old_item));
+  ELSIF old_item IS DISTINCT FROM new_item THEN
+   d:=private.workshop_changed_field_audit(old_item,new_item);
+   entries:=entries||jsonb_build_array(jsonb_build_object('id',k,'operation','EDIT','delta',d));
+  END IF;
+ END LOOP;
+ RETURN jsonb_build_object('auditVersion',2,'items',entries)||CASE WHEN old_order IS DISTINCT FROM new_order THEN jsonb_build_object('beforeOrder',old_order,'afterOrder',new_order) ELSE '{}'::jsonb END;
+END $fn$;
+REVOKE ALL ON FUNCTION private.workshop_changed_item_audit(jsonb,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.workshop_changed_item_audit(jsonb,jsonb) TO service_role;
