@@ -17,9 +17,14 @@ BEGIN
  original:=private.expand_job_edit_archive(s.data);
  IF jsonb_array_length(original->'jobEdits')<>13971 THEN RAISE EXCEPTION 'fixture incorrect'; END IF;
  -- Exercise authoritative CAS, not just the normalization helper.
- FOREACH k IN ARRAY ARRAY['sessions','assign','jobs','users','qc','checklists'] LOOP
+ FOREACH k IN ARRAY ARRAY['jobs','users','assign','sessions','qc','checklists'] LOOP
   SELECT * INTO STRICT cur FROM public.workshop_state WHERE id='main';
-  candidate:=jsonb_set(cur.data,ARRAY[k],'[{"synthetic":true}]');
+  candidate:=jsonb_set(cur.data,ARRAY[k],CASE k
+   WHEN 'jobs' THEN '[{"no":"QA-CAS","jobType":"CASH","status":"Open","synthetic":true}]'::jsonb
+   WHEN 'users' THEN '[{"id":"QA-CAS-EMP","name":"QA Employee","role":"Employee","department":"DENTING","synthetic":true}]'::jsonb
+   WHEN 'assign' THEN '[{"id":"QA-CAS-A","job":"QA-CAS","emp":"QA-CAS-EMP","suggested":10,"completed":false,"synthetic":true}]'::jsonb
+   WHEN 'sessions' THEN '[{"id":"QA-CAS-S","assignmentId":"QA-CAS-A","job":"QA-CAS","emp":"QA-CAS-EMP","start":1000,"end":2000,"synthetic":true}]'::jsonb
+   ELSE '[{"synthetic":true}]'::jsonb END);
   result:=public.zukait_commit_workshop_state_v2(cur.revision,candidate,'QA-CAS','[]');
   IF result->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'CAS rejected %: %',k,result; END IF;
   IF (SELECT data FROM public.workshop_state WHERE id='main') IS DISTINCT FROM candidate THEN RAISE EXCEPTION 'CAS lost update %',k; END IF;
