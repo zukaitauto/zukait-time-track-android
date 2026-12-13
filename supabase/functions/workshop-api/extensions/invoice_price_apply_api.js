@@ -1,3 +1,4 @@
+import { materialWorkshopFields, readMaterialWorkshop } from './material_workshop_read.js';
 import C from './invoice_price_core.js';
 
 // Server-only candidate. Browser supplies reviewed rows, never workshop state.
@@ -22,7 +23,7 @@ export async function invoicePriceApplyApi(admin,user,body,{enabled=false,sessio
    if(!inv.data)return bad('invoice_not_found',404);
    if(inv.data.status!=='posted')return bad('invoice_cancelled');
    if(inv.data.revision!==d.invoiceRevision)return bad('invoice_revision_conflict');
-   const current=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+   const current=await readMaterialWorkshop(admin,materialWorkshopFields.priceReview);
    if(current.error||!current.data?.data)return bad('workshop_state_unavailable',503);
    return good({ok:true,review:C.invoicePriceReview(current.data.data,inv.data,user)});
   }catch(e){const code=String(e?.message||'');return bad(allowed.has(code)?code.toLowerCase():'invoice_price_review_failed',allowed.has(code)?409:503);}
@@ -53,7 +54,7 @@ export async function invoicePriceApplyApi(admin,user,body,{enabled=false,sessio
   if(!inv.data)return bad('invoice_not_found',404);
   if(inv.data.status!=='posted')return bad('invoice_cancelled');
   if(inv.data.revision!==d.invoiceRevision)return bad('invoice_revision_conflict');
-  const current=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+  const current=await readMaterialWorkshop(admin,materialWorkshopFields.priceCommit);
   if(current.error||!current.data?.data||!Number.isSafeInteger(Number(current.data.revision)))return bad('workshop_state_unavailable',503);
   const fresh=C.invoicePriceReview(current.data.data,inv.data,user);
   if(!same(fresh,d.review))return bad('stale_price_review');

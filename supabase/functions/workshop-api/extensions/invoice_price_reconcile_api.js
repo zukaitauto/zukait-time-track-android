@@ -1,3 +1,4 @@
+import { materialWorkshopFields, readMaterialWorkshop } from './material_workshop_read.js';
 import C from './invoice_price_core.js';
 const bad=(code,status=409)=>({body:{ok:false,code},status});
 const good=body=>({body:{ok:true,...body},status:200});
@@ -46,7 +47,7 @@ export async function invoicePriceReconcileApi(admin,user,body,{enabled=false,se
   if(apply&&active.data.request_id!==d.applicationRequestId)return bad('invoice_revision_conflict');
   const application={...active.data.receipt};
   delete application.ok;delete application.server_revision;delete application.replayed;
-  const current=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+  const current=await readMaterialWorkshop(admin,preview?materialWorkshopFields.priceReview:materialWorkshopFields.priceCommit);
   if(current.error||!current.data?.data||!Number.isSafeInteger(Number(current.data.revision)))return bad('workshop_state_unavailable',503);
   if(preview){
    const {review}=C.prepareInvoicePriceReconciliation(current.data.data,application,{},user);

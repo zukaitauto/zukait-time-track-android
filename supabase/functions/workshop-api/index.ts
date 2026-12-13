@@ -1,3 +1,4 @@
+import { materialWorkshopFields, readMaterialWorkshop } from "./extensions/material_workshop_read.js";
 import { paintingActualApi } from "./extensions/painting_actual_api.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
@@ -1456,7 +1457,7 @@ Deno.serve(async (req: Request) => {
       if(Deno.env.get('ZUKAIT_MATERIAL_NIL_ENABLED')!=='true')return reply({ok:false,code:'material_nil_disabled'},403);
       if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'material_nil_forbidden'},403);
       for(let attempt=0;attempt<3;attempt++){
-        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+        const {data:current,error:readError}=await readMaterialWorkshop(admin,materialWorkshopFields.nil);
         if(readError)throw readError;
         let plan;
         try{plan=planMaterialNil(current.data,body.command,{id:String(user.id),role:String(user.role)},Date.now());}
@@ -1562,7 +1563,9 @@ Deno.serve(async (req: Request) => {
       if(lines.some((l:any)=>!['2K Paint','Base Coat','Pearl Coat'].includes(l.paintType)||!Number.isFinite(l.quantity)||l.quantity<=0||l.quantity>10000))return reply({ok:false,code:'paint_po_invalid_lines'},400);
       const fingerprint=await sha256Hex(JSON.stringify({no,kind,nil,vendor,reason,colorCode,lines,parentOrderId:c.parentOrderId||null}));
       for(let attempt=0;attempt<3;attempt++){
-        const {data:current,error:readError}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+        const {data:current,error:readError}=await readMaterialWorkshop(admin,[
+          ...materialWorkshopFields.paintOrder,...(nil?["paintCosting"]:[]),...(colorCode?["jobIdentityAudit"]:[])
+        ]);
         if(readError)throw readError;
         const state=current.data,paint=state.paintPurchasing||{},orders=Array.isArray(paint.orders)?paint.orders:[],audit=Array.isArray(paint.audit)?paint.audit:[];
         const old=audit.find((x:any)=>x.requestId===c.requestId);

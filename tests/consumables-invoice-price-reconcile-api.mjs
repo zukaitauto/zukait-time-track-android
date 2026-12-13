@@ -10,7 +10,7 @@ const current={...base,consumables:applied.consumables};
 const app={request_id:'apply-1',invoice_revision:1,receipt:{...applied.receipt,ok:true,server_revision:10,replayed:false}};
 let calls=[],prior=null,source=invoice,active=app,reply={data:{ok:true},error:null};
 const reset=()=>{calls=[];prior=null;source=invoice;active=app;reply={data:{ok:true},error:null}};
-const admin={from(table){calls.push(table);const q={select(){return q},eq(){return q},is(){return q},async maybeSingle(){return {data:table==='zukait_invoice_price_reconciliations'?prior:table==='zukait_purchase_invoices'?source:active}},async single(){return {data:{revision:10,data:current}}}};return q},async rpc(name,args){calls.push({name,args});return reply}};
+const admin={from(table){calls.push(table);let columns;const q={select(value){columns=value;return q},eq(){return q},is(){return q},async maybeSingle(){return {data:table==='zukait_invoice_price_reconciliations'?prior:table==='zukait_purchase_invoices'?source:active}},async single(){assert.ok(columns.startsWith("revision,consumables:data->consumables"));return {data:{revision:10,...Object.fromEntries(columns.split(",").slice(1).map(column=>{const key=column.split(":")[0];return [key,current[key]]}))}}}};return q},async rpc(name,args){calls.push({name,args});return reply}};
 const opts={enabled:true,sessionHash:'session',computeLiveStatus:(s,r,a)=>{assert.deepEqual(s.jobs,base.jobs);assert.equal(r,11);assert.equal(a,user.id);return [{}]}};
 const correction={invoiceId:id,expectedRevision:1,reason:'Correct reviewed invoice'};
 const preview={operation:'PREVIEW',data:{mode:'cancel',correction}};

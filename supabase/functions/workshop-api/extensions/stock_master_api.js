@@ -1,3 +1,4 @@
+import { materialWorkshopFields, readMaterialWorkshop } from './material_workshop_read.js';
 import C from './invoice_price_core.js';
 // Scoped master commands only. Browser never receives or submits workshop state.
 const bad=(code,status=400)=>({status,body:{ok:false,code}});
@@ -48,7 +49,7 @@ export async function stockMasterApi(admin,user,body,{enabled=false,sessionHash=
  const operation=body.operation;
  if(!['MASTER_LIST','MASTER_REVIEW','MASTER_SAVE'].includes(operation))return bad('master_invalid_input');
  try{
-  const q=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+  const q=await readMaterialWorkshop(admin,operation==='MASTER_SAVE'?materialWorkshopFields.priceCommit:materialWorkshopFields.priceReview);
   if(q.error||!q.data?.data||!Number.isSafeInteger(Number(q.data.revision)))return bad('workshop_state_unavailable',503);
   const data=q.data.data,revision=Number(q.data.revision),c=data.consumables||{};
   if(operation==='MASTER_LIST'){

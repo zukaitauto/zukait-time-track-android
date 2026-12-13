@@ -1,3 +1,4 @@
+import { materialWorkshopFields, readMaterialWorkshop } from './material_workshop_read.js';
 import costing from './invoice_price_core.js';
 
 export async function paintingActualApi(admin,user,command,sessionHash,fingerprint){
@@ -13,7 +14,7 @@ export async function paintingActualApi(admin,user,command,sessionHash,fingerpri
  const submitted=lines.map(({materialId,brandId,quantity})=>({materialId,brandId,quantity}));
  const requestFingerprint=await fingerprint(JSON.stringify({no,actualAt,lines:submitted,nil}));
  for(let attempt=0;attempt<3;attempt++){
-  const {data:current,error}=await admin.from('workshop_state').select('revision,data').eq('id','main').single();
+  const {data:current,error}=await readMaterialWorkshop(admin,materialWorkshopFields.actual);
   if(error)throw error;
   const state=current.data, actuals=state.consumables?.actuals||[];
   const prior=actuals.find(x=>x.clientRequestId===clientRequestId);

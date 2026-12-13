@@ -1163,8 +1163,8 @@ async function consAtomicIssueMutation(row,operation,reason,lines){
  consIssueMutationBusy.add(key);
  try{
   if(!pending){
-   const latest=await cloud.readLatest();
-   pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:latest.revision}};
+   const revision=await cloud.readMaterialRevision();
+   pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:revision}};
    consIssueMutationPending.set(key,pending);
    sessionStorage.setItem(storageKey,JSON.stringify(pending));
   }

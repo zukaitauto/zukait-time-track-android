@@ -8,6 +8,7 @@ on:
       - 'tests/**'
       - 'supabase/migrations/**'
       - 'supabase/staged/**'
+      - 'supabase/functions/workshop-api/**'
 permissions:
   contents: read
 jobs:
@@ -29,7 +30,7 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
-          for test in time-management qc-delivery-authority jobcard-reopen-authority jobcard-additional-repeat-cycles cancel-unstarted-allotted-work paint-safety consumables-ui connection-outage-safety ns2-painting-issue-ui ns2-painting-actual-ui; do
+          for test in time-management qc-delivery-authority jobcard-reopen-authority jobcard-additional-repeat-cycles cancel-unstarted-allotted-work paint-safety consumables-ui connection-outage-safety ns2-painting-issue-ui ns2-painting-actual-ui material-workshop-traffic consumables-invoice-price-api consumables-invoice-price-reconcile-api accountant-stock-master-api vehicle-global-identity; do
             if node "tests/$test.mjs"; then echo "PASS $test"; else echo "FAIL $test"; failed=1; fi
           done
           exit "$failed"

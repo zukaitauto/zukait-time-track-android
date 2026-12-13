@@ -23,7 +23,12 @@ const admin={
  from(table){
   assert.ok(['workshop_state','zukait_purchase_invoices','zukait_invoice_price_applications','zukait_invoice_price_reconciliations'].includes(table));
   const conditions=[],values=[];let columns='*';
-  const query={select(c){assert.match(c,/^[a-z_,]+$/);columns=c;return query},eq(k,v){assert.match(k,/^[a-z_]+$/);values.push(v);conditions.push(k+'=$'+values.length);return query},is(k,v){assert.equal(v,null);assert.match(k,/^[a-z_]+$/);conditions.push(k+' is null');return query},
+  const query={select(c){columns=c.split(',').map(column=>{
+    const projected=column.match(/^([a-z_]+):data->([a-z_]+)$/);
+    if(projected)return "data->'"+projected[2]+"' AS "+projected[1];
+    assert.match(column,/^[a-z_]+$/);
+    return column;
+  }).join(',');return query},eq(k,v){assert.match(k,/^[a-z_]+$/);values.push(v);conditions.push(k+'=$'+values.length);return query},is(k,v){assert.equal(v,null);assert.match(k,/^[a-z_]+$/);conditions.push(k+' is null');return query},
    async maybeSingle(){try{const sql='select '+columns+' from public.'+table+(conditions.length?' where '+conditions.join(' and '):'');/* Match PostgREST JSON wire types, especially date YYYY-MM-DD rather than the driver Date object. */const rows=(await db.query('select to_jsonb(q) as row from ('+sql+') q',values)).rows;if(rows.length>1)throw Error('ambiguous row');return {data:rows[0]?.row||null,error:null}}catch(error){return {data:null,error}}},
    async single(){return query.maybeSingle()}};
   return query;
@@ -59,7 +64,7 @@ try{
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const base='http://127.0.0.1:'+server.address().port;
- browser=await chromium.launch({headless:true});
+ browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const errors=[],dialogs=[];page.on('pageerror',e=>{errors.push(String(e));console.error('Browser error:',String(e))});page.on('dialog',d=>{dialogs.push(d.message());console.log('Browser dialog:',d.message());return d.accept()});
  await page.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());

@@ -1691,6 +1691,17 @@
     paintConfirmedReceipts.set(result.receipt.id,{receipt:clone(result.receipt),revision});
     return result;
   }
+  async function readMaterialRevision(){
+    const epoch=sessionEpoch;
+    const identity=window.zukaitJobIdentity;
+    const result=await api({action:'revision'});
+    if(stale(epoch))throw Error('STALE_SESSION');
+    if(!result?.ok||!Number.isSafeInteger(Number(result.revision))||result.revision==null||Number(result.revision)<0)
+      throw Error(result?.code||'REVISION_CHECK_FAILED');
+    if(identity?.required&&(identity.stale||result.job_identity?.epoch!==identity.epoch||state?.jobIdentityEpoch!==identity.epoch))
+      throw Error('job_identity_stale');
+    return Number(result.revision);
+  }
   async function refreshConfirmedPaintingIssue(result,epoch){
     const receipt=result.receipt, revision=Number(result.server_revision);
     let published, publishedRevision=revision;
@@ -1750,7 +1761,7 @@
     return api({action:'material_nil_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
   }
   window.zukaitCloud={
-    paintPoCommand,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    paintPoCommand,readMaterialRevision,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
