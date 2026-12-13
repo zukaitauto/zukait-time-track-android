@@ -178,6 +178,12 @@ BEGIN
  SELECT pg_get_functiondef('public.zukait_commit_workshop_state_v2(bigint,jsonb,text,jsonb)'::regprocedure) INTO d;
  IF position(patch in d)=0 THEN
   IF position(needle in d)=0 OR position('for update' in lower(d))=0 OR position('v_current' in d)=0 THEN RAISE EXCEPTION 'archive_commit_prerequisite_missing'; END IF;
+  -- Older CAS definitions capture history before v_next; normalize before that capture.
+  IF position('  insert into public.workshop_state_history(revision,data,updated_at,updated_by)' in d)>0
+     AND position('  insert into public.workshop_state_history(revision,data,updated_at,updated_by)' in d)<position(needle in d) THEN
+   needle:='  insert into public.workshop_state_history(revision,data,updated_at,updated_by)';
+  END IF;
+  IF (length(d)-length(replace(d,needle,'')))/length(needle)<>1 THEN RAISE EXCEPTION 'archive_commit_anchor_ambiguous'; END IF;
   EXECUTE replace(d,needle,patch||chr(10)||needle);
  END IF;
 END $install$;
