@@ -15,10 +15,11 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const wrap=async f=>{try{return {data:await f(),error:null}}catch(e){return {data:null,error:e}}};
 const admin={
  from(table){
-  let fields,where,value,update;
-  const chain={select:s=>(fields=s,chain),eq:(k,v)=>(where=k,value=v,chain),update:v=>(update=v,chain),
+  let fields,where,value,update,insert;
+  const chain={select:s=>(fields=s,chain),eq:(k,v)=>(where=k,value=v,chain),update:v=>(update=v,chain),insert:v=>(insert=v,chain),
    single:()=>chain.maybeSingle(),
    maybeSingle:()=>wrap(async()=>{
+    if(table==='workshop_backups'&&insert)return one('insert into workshop_backups(created_by,revision,data) values($1,$2,$3) returning id,created_at,revision',[insert.created_by,insert.revision,insert.data]);
     if(table==='staff_sessions'&&where==='token_hash'){
       if(update){await db.query('update staff_sessions set last_seen_at=$1 where token_hash=$2',[update.last_seen_at,value]);return null;}
       return one('select s.user_id,s.revoked_at,s.last_seen_at,to_jsonb(c) staff_credentials,(select to_jsonb(i) from public.workshop_session_job_identity(s) i) job_identity from staff_sessions s join staff_credentials c using(user_id) where s.token_hash=$1',[value]);
@@ -39,6 +40,9 @@ const admin={
 };
 try{
  await db.query('begin');
+ // The older schema fixture omits this table. Reproduce only the columns used
+ // by the real backup handler in this disposable transaction.
+ await db.query('create table if not exists public.workshop_backups(id bigint generated always as identity primary key,created_at timestamptz not null default now(),created_by text not null,revision bigint not null,data jsonb not null)');
  await db.query(fs.readFileSync('supabase/qa/job-edits-synthetic-fixture.sql','utf8'));
  await db.query("insert into private.workshop_job_edit_audit_baseline(snapshot_revision,position,job_no,payload) select 999999999999003,position,payload->>'job',payload from qa_job_edits_fixture where position<=8230");
  for(const [id,role] of [['QA-ARCH-MGR','Manager'],['QA-ARCH-SUP','Supervisor'],['QA-ARCH-EMP','Employee']]){
@@ -79,6 +83,18 @@ try{
  assert.equal(rejected.status,409);assert.equal(rejected.body.code,'job_edit_archive_refresh_required');
  assert.deepEqual(await one("select revision::integer revision,data from workshop_state where id='main'"),current);
  const reload=await call('QA-ARCH-MGR',{action:'load'});assert.deepEqual(reload.body.data.jobEdits,expected);
+ const denied=await call('QA-ARCH-SUP',{action:'backup',jobIdentityEpoch:epoch});assert.equal(denied.status,403);
+ const backup=await call('QA-ARCH-MGR',{action:'backup',jobIdentityEpoch:epoch});
+ assert.equal(backup.status,200,JSON.stringify(backup.body).slice(0,500));
+ const stored=await one('select data,revision::integer revision from workshop_backups where id=$1',[backup.body.backup.id]);
+ assert.equal(stored.revision,current.revision);assert.deepEqual(stored.data,reload.body.data);
+ assert.ok(!Object.hasOwn(stored.data,'jobEditArchive'));
+ // Restore into a separate temporary recovery table with no archive references.
+ await db.query('create temp table archive_backup_restore(data jsonb not null)');
+ await db.query('insert into archive_backup_restore select data from workshop_backups where id=$1',[backup.body.backup.id]);
+ const recovered=await one('select data from archive_backup_restore');
+ assert.deepEqual(recovered.data.jobEdits,expected);assert.deepEqual(recovered.data,reload.body.data);
+ console.log('PASS Manager self-contained backup and independent recovery of all workshop sections; Supervisor denied');
  await db.query("update staff_sessions set revoked_at=now() where user_id='QA-ARCH-EMP'");
  assert.equal((await call('QA-ARCH-EMP',{action:'load'})).status,401);
  console.log('PASS authenticated Edge handler + real PG17: three roles, exact archive recovery, compact save, tamper rejection and session revocation');
