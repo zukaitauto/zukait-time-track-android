@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {employeeWorkView} from '../supabase/functions/workshop-api/extensions/employee_work_view.mjs';
+const data={assign:[{id:'a',emp:'e',job:'ID001'},{id:'b',emp:'other',job:'JC2'},{id:'c',emp:'e',job:'JC1'}],sessions:[{id:'s',emp:'e',job:'JC1',start:1,end:2},{id:'t',emp:'other',job:'JC2'}],jobs:[{no:'JC1',vehicle:'Car',amount:100,customer:'Private'},{no:'JC2'},{no:'ID001'}],jobEdits:[{secret:true}]};
+const v=employeeWorkView(data,{id:'e',role:'Employee'});
+assert.equal(v.scope,'employee-work-view-v1');
+assert.deepEqual(v.jobs.map(j=>j.no),['JC1','ID001']);
+assert.deepEqual(v.assignments.map(a=>a.id),['a','c']);
+assert.deepEqual(v.sessions.map(s=>s.id),['s']);
+assert.equal(Object.hasOwn(v.jobs[0],'amount'),false);
+assert.equal(Object.hasOwn(v.jobs[0],'customer'),false);
+assert.equal(Object.hasOwn(v,'jobEdits'),false);
+assert.throws(()=>employeeWorkView(data,{id:'e',role:'Manager'}));
+assert.throws(()=>employeeWorkView({}, {id:'e',role:'Employee'}));
+console.log('PASS employee read-only projection, isolation, ID001 and financial field exclusion');

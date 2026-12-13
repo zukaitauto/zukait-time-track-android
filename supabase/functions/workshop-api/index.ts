@@ -4,6 +4,7 @@ const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.repla
 import { createJobEditArchiveCompat } from "./extensions/job_edit_archive_compat.mjs";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
 import { preserveMaterialNilAuthority, planMaterialNil } from "./extensions/material_nil_policy.js";
+import { employeeWorkView } from "./extensions/employee_work_view.mjs";
 import { employeeTimeSections } from "./extensions/employee_time_sections.js";
 import { saveWorkshopJobNotes } from "./workshop_job_notes_editor.mjs";
 import { invoicePriceReconcileApi } from "./extensions/invoice_price_reconcile_api.js";
@@ -1312,7 +1313,7 @@ function jobIdentityIndependent(request){
 
 function jobIdentityRead(request){
  const action=String(request?.action||'load');
- if(['load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
+ if(['employee_work_view','load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
  if(action==='job_card_edit')return request.operation==='GET';
  if(['reception','reception_estimate','mechanical_section','notification_receipts','consumables_stock','consumables_stock_master','consumables_invoice_price_apply','consumables_invoice_price_reconcile'].includes(action))return ['GET','READ','LIST','MASTER','CAPABILITIES','VEHICLE_LOOKUP'].includes(request.operation||request.command?.operation);
  return /(_read|_page|_status|_preview|_probe)$/.test(action)&&!request.command;
@@ -2416,6 +2417,14 @@ Deno.serve(async (req: Request) => {
       return reply({ok:true,revision:Number(current?.revision||0),data:{jobs},server_time:Date.now()});
     }
 
+    if (action === "employee_work_view") {
+      if(user.role!=="Employee")return reply({ok:false,code:"employee_view_forbidden"},403);
+      if(Deno.env.get("ZUKAIT_EMPLOYEE_WORK_VIEW_ENABLED")!=="true")return reply({ok:false,code:"employee_view_disabled"},403);
+      const {data:raw,error}=await admin.from("workshop_state").select("revision,assign:data->assign,sessions:data->sessions,jobs:data->jobs").eq("id","main").single();
+      if(error)throw error;
+      return reply({ok:true,revision:raw.revision,view:employeeWorkView(raw,user)});
+    }
+
     if (action === "load") {
       // Opt-in only: older clients continue to receive the full response.
       if (Number.isSafeInteger(body.known_revision) && body.known_revision >= 0) {
@@ -2804,6 +2813,7 @@ Deno.serve(async (req: Request) => {
     if (action === "save") {
       const originalExpected = Number(body.expected_revision);
       const originalProposed = body.data;
+      if(originalProposed?.scope==="employee-work-view-v1"||body.view?.scope==="employee-work-view-v1")return reply({ok:false,code:"partial_view_not_saveable"},400);
       if (!Number.isFinite(originalExpected) || !originalProposed || typeof originalProposed !== "object") {
         return reply({ ok: false, code: "bad_request" }, 400);
       }

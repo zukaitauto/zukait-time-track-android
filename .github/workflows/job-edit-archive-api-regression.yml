@@ -39,3 +39,5 @@ jobs:
         run: |
           node --test tests/v2-consumables-audit-corrections.mjs
           node tests/consumables-correction-attribution.mjs
+
+      - run: node tests/employee-work-view.mjs
