@@ -44,3 +44,6 @@ jobs:
       - run: node tests/employee-work-view.mjs
 
       - run: node tests/employee-work-view-client.mjs
+
+      - run: node tests/time-management.mjs
+      - run: node tests/manager-time-management.mjs

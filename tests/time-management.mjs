@@ -26,6 +26,28 @@ let reads=0,commits=0,saved,remote=fixture();const db={from(){return{select(){re
 req=command(remote);let response=await endpoint(db,(...args)=>transition(...args.slice(0,3),at),()=>[],(body,status=200)=>({body,status}),sup,req,'time_management',{env:{get:()=>undefined}});assert.equal(response.body.ok,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_data.assign.reduce((n,a)=>n+a.suggested,0),240);assert.deepEqual(saved.p_data.sessions,remote.sessions);assert.equal(saved.p_changed_by,'SUP001');
 reads=0;commits=0;db.rpc=async()=>{commits++;remote.assign[0].completed=true;return{data:{ok:false,code:'conflict'}}};response=await endpoint(db,(...args)=>transition(...args.slice(0,3),at),()=>[],(body,status=200)=>({body,status}),sup,req,'time_management',{env:{get:()=>undefined}});assert.equal(response.body.code,'time_assignment_inactive');assert.equal(commits,1,'concurrent finish prevents any split commit');
 remote=transition(fixture(),sup,req,at).data;commits=0;response=await endpoint(db,transition,()=>[],(body,status=200)=>({body,status}),sup,req,'time_management',{env:{get:()=>undefined}});assert.equal(response.body.duplicate,true);assert.equal(commits,0,'duplicate confirmation performs no write');
+// Scoped route: exercise actual endpoint with the same transition and CAS contract.
+const scopedKeys=['users','jobs','assign','sessions','workshopHolidays','additionalActions','suggestedEdits','corrections','cancelledAssignments','reopenLogs','lastActions'];
+const scopedEndpoint=new AsyncFunction('admin','timeManagementTransition','computeLiveStatus','reply','user','body','action','Deno','sharedWorkshopSections',(()=>{const stripped=stripTypeScriptTypes('async function fixture(){\n'+api.split('// FINAL_SESSION_STATUS_BEGIN')[1].split('// FINAL_SESSION_STATUS_END')[0]+block+'\n}');return stripped.slice(stripped.indexOf('{')+1,stripped.lastIndexOf('}'));})());
+const {sharedWorkshopSections}=await import('../supabase/functions/workshop-api/extensions/shared_workshop_sections.js');
+const scopedEnv={env:{get:k=>k==='ZUKAIT_SCOPED_TIME_MANAGEMENT_ENABLED'?'true':undefined}};
+const callScoped=(db,cmd,actor=sup)=>scopedEndpoint(db,(...args)=>transition(...args.slice(0,3),at),()=>[],(body,status=200)=>({body,status}),actor,cmd,'time_management',scopedEnv,sharedWorkshopSections);
+let scopedState=fixture(),scopedRev=10,scopedWrites=0,conflictOnce=true;
+const scopedDb={from(){return{select(fields){assert.ok(!fields.includes('revision,data,'));assert.ok(fields.includes('assign:data->assign'));this.fields=fields;return this},eq(){return this},async single(){return{data:{revision:scopedRev,...Object.fromEntries(scopedKeys.filter(k=>Object.hasOwn(scopedState,k)).map(k=>[k,copy(scopedState[k])]))}}}}},async rpc(name,args){assert.equal(name,'zukait_commit_workshop_state_sections');assert.equal(Object.hasOwn(args,'p_data'),false);assert.deepEqual(args.p_removed,[]);assert.equal(Object.hasOwn(args.p_sections,'consumables'),false);scopedWrites++;if(conflictOnce){conflictOnce=false;scopedRev++;return{data:{ok:false,code:'conflict'}}}assert.equal(args.p_expected_revision,scopedRev);Object.assign(scopedState,copy(args.p_sections));return{data:{ok:true,revision:++scopedRev}}}};
+const scopedBefore=copy(scopedState),scopedCommand=command(scopedState);
+assert.equal((await callScoped(scopedDb,scopedCommand)).body.ok,true);
+assert.equal(scopedWrites,2);
+assert.deepEqual(scopedState.sessions,scopedBefore.sessions);
+assert.deepEqual(scopedState.consumables,scopedBefore.consumables);
+assert.deepEqual(scopedState.requests,scopedBefore.requests);
+assert.equal(scopedState.assign.reduce((n,a)=>n+a.suggested,0),240);
+assert.equal((await callScoped(scopedDb,scopedCommand)).body.duplicate,true);
+assert.equal(scopedWrites,2);
+assert.equal((await callScoped(scopedDb,{...scopedCommand,reason:'Different'})).body.code,'time_request_reused');
+assert.equal((await callScoped(scopedDb,command(scopedState),{id:'EMP1',role:'Employee'})).status,403);
+assert.equal(scopedWrites,2);
+console.log('PASS scoped Supervisor split, CAS retry, replay, permission and unrelated state preservation');
+
 // Exercise UI controls and confirmations against the real transition rules.
 const ui=fs.readFileSync('app/src/main/assets/time_management.js','utf8');
 function harness(){const els=new Map();class Element{value='';hidden=false;disabled=false;_html='';textContent='';focus(){}get innerHTML(){return this._html}set innerHTML(v){this._html=v;const options=[...v.matchAll(/<option value="([^"]*)"/g)].map(x=>({value:x[1]}));if(options.length){this.options=options;this.value=options[0].value}for(const m of v.matchAll(/id="([^"]+)"/g))if(!els.has(m[1]))els.set(m[1],new Element())}};
