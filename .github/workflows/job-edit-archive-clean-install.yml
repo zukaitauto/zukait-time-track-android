@@ -138,3 +138,17 @@ jobs:
 
       - name: Rehearse revision-checked activation and lossless rollback
         run: psql -X -v ON_ERROR_STOP=1 -f supabase/qa/job-edit-archive-rollback-rehearsal.sql
+
+      - name: Benchmark archive storage and normalization (disposable PG17)
+        run: |
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          \i supabase/qa/job-edits-synthetic-fixture.sql
+          \i supabase/staged/20261213_job_edit_archive_fast_path.sql
+          \i supabase/qa/job-edit-archive-fast-path-benchmark.sql
+          SELECT mode, octet_length(data::text) AS snapshot_bytes FROM qa_states ORDER BY mode;
+          SELECT round(100.0*(1-(SELECT octet_length(data::text)::numeric FROM qa_states WHERE mode='compact')/(SELECT octet_length(data::text)::numeric FROM qa_states WHERE mode='full')),2) AS snapshot_reduction_percent;
+          SELECT private.expand_job_edit_archive(c.data) = f.data AS exact_history_recovery FROM qa_states c CROSS JOIN qa_states f WHERE c.mode='compact' AND f.mode='full';
+          DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM qa_states c CROSS JOIN qa_states f WHERE c.mode='compact' AND f.mode='full' AND private.expand_job_edit_archive(c.data)=f.data) THEN RAISE EXCEPTION 'benchmark history mismatch'; END IF; END $$;
+          ROLLBACK;
+          SQL
