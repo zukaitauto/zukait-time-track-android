@@ -22,7 +22,7 @@ export async function paintingActualApi(admin,user,command,sessionHash,fingerpri
    return {status:200,body:{ok:true,receipt:prior,server_revision:current.revision,replayed:true}};
   }
   const job=(state.jobs||[]).find(j=>String(j.no).toUpperCase()===no);
-  if(!job)return fail('JOB_CARD_INELIGIBLE',409);
+  if(!job||job.deleted||job.archived||job.cancelled||['CANCELLED','ARCHIVED','DELETED'].includes(String(job.status||'').trim().toUpperCase()))return fail('JOB_CARD_INELIGIBLE',409);
   if(actuals.some(x=>!x.voided&&x.department==='Painting'&&x.jobCard===no))return fail('ACTUAL_RECORD_EXISTS',409);
   let row;
   try{row=costing.finishActual(state,{clientRequestId,jobCard:no,lines:submitted,actualAt,stockActual:true},user);}

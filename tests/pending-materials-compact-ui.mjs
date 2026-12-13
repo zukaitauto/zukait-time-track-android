@@ -22,13 +22,18 @@ for(const width of [360,390,1100]){
  function modal(t,h){document.getElementById('host').innerHTML=h}
  `+snippet+"\nwindow.openPendingMaterials();window.readCount=()=>reads;"});
  assert.equal(await page.locator('.pm-row:not(.pm-head)').count(),4);
- assert.equal(await page.locator('.pm-status').allTextContents().then(x=>x.join('|')),'PENDING|ASSIGNED|FINALISED|NIL');
+ assert.equal(await page.locator('.pm-status').allTextContents().then(x=>x.join('|')),'PENDING|SUGGESTED|FINALISED|NIL');
  assert.equal(await page.locator('.pm-row.pm-pending button').count(),2);
  assert.equal(await page.locator('.pm-row.pm-nil button').count(),1);
  for(const status of ['PENDING','ASSIGNED','DONE','NIL']){
-  await page.selectOption('select[aria-label="Material status filter"]',status);
+  await page.locator('.pm-filter button[data-filter="'+status+'"]').click();
+  assert.equal(await page.locator('.pm-filter button[aria-pressed=true]').getAttribute('data-filter'),status);
   assert.equal(await page.locator('.pm-row:not(.pm-head)').count(),1);
  }
+ await page.locator('.pm-filter button[data-filter="ALL"]').click();
+ assert.equal(await page.locator('.pm-row:not(.pm-head)').count(),4);
+ assert.deepEqual(await page.locator('.pm-tabs strong').allTextContents(),['1','1']);
+ assert.equal(await page.locator('.pm-row.pm-pending button[aria-label="ISSUE"]').count(),1);
  await page.locator('.pm-paint').click();
  assert.equal(await page.locator('.pm-status').allTextContents().then(x=>x.join('|')),'PENDING|PO ISSUED|PAINT RECEIVED|NIL');
  assert.equal(await page.evaluate(()=>window.readCount()),1,'switch/filter must not request data');
