@@ -136,6 +136,30 @@ assert.equal(context.window.currentStaffStatuses().length,0,'online stale server
 assert.equal(context.window.currentStaffStatus('EMP1').status,'Unavailable','online stale server data must surface unavailable, not local activity');
 assert.equal(context.window.currentActiveWorkers().length,0,'online stale server data must never invent active workers from cache');
 
+const mechanicTotal={innerHTML:'0 <em>/ 1</em>'};
+const mechanicId001={textContent:'ID001 · 0'};
+const mechanicTile={textContent:'MECHANICAL',querySelector(selector){
+  return selector==='strong'?mechanicTotal:selector==='[data-department-id001]'?mechanicId001:null;
+}};
+const board={querySelectorAll(selector){return selector==='.v84-dept,.v143-tech button'?[mechanicTile]:[]}};
+const managerWithBoard={querySelector:selector=>selector==='#managerTechnicianBoard'?board:null,querySelectorAll:()=>[]};
+documentObj.getElementById=id=>id==='supervisorView'?board:id==='managerView'?managerWithBoard:null;
+windowObj.zukaitServerLive.fetchedAt=Date.now();
+windowObj.zukaitLiveStatusAuthority.apply();
+assert.equal(mechanicTotal.innerHTML,'1 <em>/ 1</em>','Supervisor Technician Board must include active ID001 in Working / Total');
+assert.equal(mechanicId001.textContent,'ID001 · 1');
+context.me.role='Manager';windowObj.me.role='Manager';
+mechanicTotal.innerHTML='0 <em>/ 1</em>';mechanicId001.textContent='ID001 · 0';
+windowObj.zukaitLiveStatusAuthority.apply();
+assert.equal(mechanicTotal.innerHTML,'1 <em>/ 1</em>','Manager Technician Board must refresh from live ID001 status');
+assert.equal(mechanicId001.textContent,'ID001 · 1');
+const mechanicRow=windowObj.zukaitServerLive.rows.find(row=>row.employee_id==='EMP3');
+mechanicRow.status='Available';
+windowObj.zukaitLiveStatusAuthority.apply();
+assert.equal(mechanicTotal.innerHTML,'0 <em>/ 1</em>');
+assert.equal(mechanicId001.textContent,'ID001 · 0');
+mechanicRow.status='ID001';
+
 let writes=0,value='—';
 const stat={get textContent(){return value},set textContent(next){value=next;writes++}};
 const button={textContent:'Working Now',querySelector:()=>stat};

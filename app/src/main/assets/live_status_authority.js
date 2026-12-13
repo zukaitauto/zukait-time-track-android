@@ -301,7 +301,10 @@
       const pair=map.find(x=>tx.includes(x[1]));
       if(!pair)return;
       const team=rr.filter(r=>r.department===pair[0]);
-      const working=team.filter(r=>r.status==='Working'||r.status==='Overtime').length;
+      const working=team.filter(r=>ACTIVE.has(r.status)).length;
+      const id001=el.querySelector('[data-department-id001]');
+      const id001Label='ID001 · '+team.filter(r=>r.status==='ID001').length;
+      if(id001&&id001.textContent!==id001Label)id001.textContent=id001Label;
       const strong=el.querySelector('strong');
       const html=working+' <em>/ '+team.length+'</em>';
       if(strong&&strong.innerHTML!==html)strong.innerHTML=html;
@@ -346,6 +349,7 @@
     }
     if(me.role==='Manager'){
       const root=document.getElementById('managerView');
+      applyDepartmentCounts(root?.querySelector?.('#managerTechnicianBoard'),rr);
       setCount(root,'Working Now',managerWorking);
       setCount(root,'Available Workers',available+waiting);
       setCount(root,'Paused',paused);
