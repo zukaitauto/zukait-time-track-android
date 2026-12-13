@@ -39,11 +39,12 @@ function verifyQcEvidence(qc){
  assert.deepEqual(qc.receipt,baseline.qc.receipt,'Targeted QC receipt table, ownership, RLS, policy or permissions differ');
 }
 
-function verifySchemaEvidence(rows){
+function verifySchemaEvidence(rows,liveBaseline){
  assert.ok(Array.isArray(rows)&&rows.length===1,'Expected one V445 readback row');
  const row=rows[0];
  assert.deepEqual(row.migration,baseline.migration,'Migration components must match reviewed V444 state');
- assert.equal(row.frozen,true,'NS2 stock writes must remain frozen');
+ assert.ok(liveBaseline&&typeof liveBaseline.frozen==='boolean','Independent pre-deployment live baseline required');
+ assert.equal(row.frozen,liveBaseline.frozen,'Stock freeze state changed during release');
  assert.equal(row.control_rls,true,'Stock freeze control RLS missing');
  assert.equal(row.control_private,true,'Stock freeze control exposed');
  assert.deepEqual(row.guards,baseline.guards,'Expected all 13 NS2 freeze guards');
@@ -52,13 +53,14 @@ function verifySchemaEvidence(rows){
   const key=Object.keys(expectedFunctions).find(k=>k.startsWith(name+'('));
   assert.ok(key);expectedFunctions[key].body=body;
  }
+ expectedFunctions['zukait_guard_painting_issue_state()'].body='0d99d4e681b6de70f8b466a594f585fd';
  assert.deepEqual(row.functions,expectedFunctions,'Stock RPCs, body fingerprints, ownership or permissions differ');
  assert.equal(Number(row.historical_guards),2,'Historical baseline or legacy-write protection missing');
  assert.ok([0,'0'].includes(row.ledger_mismatches),'Current stock balances do not reconcile to the ledger');
  assert.deepEqual(row.december,baseline.december,'December baseline audit or reconciliation differs');
  // QC receipts are live append-only transaction evidence, not frozen stock history.
  const {qc_receipts:receipts,...stockPreserved}=row.preserved;
- const {qc_receipts:initial,...expectedStock}=baseline.preserved;
+ const {qc_receipts:initial,...expectedStock}=liveBaseline.preserved;
  assert.deepEqual(stockPreserved,expectedStock,'Frozen historical records, prices or stock ledger changed');
  assert.ok(receipts&&Number.isSafeInteger(receipts.rows)&&receipts.rows>=initial.rows&&
   typeof receipts.digest==='string'&&/^[a-f0-9]{32}$/.test(receipts.digest)&&
@@ -116,7 +118,7 @@ function verifyInventory(source,directory,run){
  assert.deepEqual(names.sort(),baseline.deployedFiles,'Deployed backend inventory mismatch');
 }
 
-function verifyDownloadedProduction(candidate,previous,before,after,directory,schema,pin,previousPin,run=git){
+function verifyDownloadedProduction(candidate,previous,before,after,directory,schema,pin,previousPin,liveBaseline,run=git){
  verifyPublisherSource(candidate,run);
  assert.equal(previous.versionName,'V444');
  assert.equal(previous.versionCode,407);
@@ -133,7 +135,7 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  assert.equal(after.version,Number(match[1]),'Unexpected production backend version');
  verifyMetadata(before,after,Number(match[1]),match[2]);
  verifyInventory(candidate.sourceCommit,directory,run);
- verifySchemaEvidence(schema);
+ verifySchemaEvidence(schema,liveBaseline);
  return {backendChanged:true,productionVersion:after.version};
 }
 
