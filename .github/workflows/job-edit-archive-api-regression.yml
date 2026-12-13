@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/job-edit-archive-api-regression.yml'
       - 'tests/**'
+      - 'app/src/main/assets/consumables.js'
       - 'supabase/functions/workshop-api/**'
   workflow_dispatch:
 permissions:
@@ -23,7 +24,7 @@ jobs:
           git cat-file -e '26163d2a6f7bbcaa464ed7c2e4426ac1b31fc5d4:app/src/main/assets/v2/features/notifications/center.js'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node tests/job-edit-archive-compat.mjs
       - name: Existing module regression
@@ -34,3 +35,7 @@ jobs:
           npm run test:mechanical:inspection
           node tests/qc-delivery-authority.mjs
           node tests/jobcard-additional-repeat-cycles.mjs
+      - name: Consumables correction and financial authority regression
+        run: |
+          node --test tests/v2-consumables-audit-corrections.mjs
+          node tests/consumables-correction-attribution.mjs
