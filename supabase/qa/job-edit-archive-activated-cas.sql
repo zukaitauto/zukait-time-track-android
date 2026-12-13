@@ -1,5 +1,8 @@
 -- Disposable PostgreSQL only. Never execute on shared QA or production.
 BEGIN;
+-- Create the staff authority record before projecting synthetic live status.
+INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change)
+VALUES('QA-CAS-EMP','QA Employee','Employee','DENTING','synthetic-only','synthetic-only',true,false);
 \i supabase/qa/job-edits-synthetic-fixture.sql
 INSERT INTO private.workshop_job_edit_audit_baseline(snapshot_revision,position,job_no,payload)
 SELECT 999999999999002,position,payload->>'job',payload FROM qa_job_edits_fixture WHERE position<=8230;
