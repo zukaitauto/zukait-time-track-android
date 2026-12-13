@@ -1,6 +1,7 @@
 import { paintingActualApi } from "./extensions/painting_actual_api.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
+import { createJobEditArchiveCompat } from "./extensions/job_edit_archive_compat.mjs";
 import { sharedWorkshopSections } from "./extensions/shared_workshop_sections.js";
 import { preserveMaterialNilAuthority, planMaterialNil } from "./extensions/material_nil_policy.js";
 import { employeeTimeSections } from "./extensions/employee_time_sections.js";
@@ -1324,6 +1325,9 @@ Deno.serve(async (req: Request) => {
   let identityContext: any=null;
   let recoverStalePause=false;
   let admin=databaseAdmin;
+  const archive = createJobEditArchiveCompat(admin,same);
+  // Expand only actual snapshot responses, before public job-number translation.
+  const replySnapshot = async (body: any,status=200) => reply({...body,data:await archive.expand(body.data)},status);
   const reply = (body: any,status=200) => {
     if(identityContext?.enabled&&body?.number_rows){
       numberCodec=jobNumberCodec(body.number_rows,{currentOnly:true});
@@ -2255,9 +2259,9 @@ Deno.serve(async (req: Request) => {
             return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
           }))
         : null;
-      const savedReply = (saved: any) => {
+      const savedReply = async (saved: any) => {
         if (numberChange) {numberCodec=jobNumberCodec(saved.number_rows || [],{currentOnly:identityContext?.enabled===true});if(saved.identity_epoch)identityContext={...identityContext,epoch:saved.identity_epoch};}
-        return reply({ok:true,job:saved.job,server_revision:saved.revision,...(numberChange?{data:saved.data}:{})});
+        return replySnapshot({ok:true,job:saved.job,server_revision:saved.revision,...(numberChange?{data:saved.data}:{})});
       };
       const findReceipt = async () => {
         if (!requestKey) return null;
@@ -2420,7 +2424,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await admin.from("workshop_state")
         .select("revision,data,updated_at,updated_by").eq("id","main").single();
       if (error) throw error;
-      return reply({ ok: true, ...data, user });
+      return await replySnapshot({ ok: true, ...data, user });
     }
 
     if (action === "live_status") {
@@ -2817,31 +2821,37 @@ Deno.serve(async (req: Request) => {
 
         let candidate:any;
         const currentRevision = Number(current.revision || 0);
+        let proposed = originalProposed;
+        const compact = Object.hasOwn(current.data,"jobEditArchive");
+        if (compact) proposed = await archive.compactProposal(originalProposed,current.data);
         if (currentRevision === originalExpected) {
-          candidate = cloneValue(originalProposed);
+          candidate = cloneValue(proposed);
         } else {
           if (!baseData) baseData = await baseStateForRevision(originalExpected, currentRevision, current.data);
           if (!baseData) {
             // Very old revisions created before history was enabled still fall back
             // to the legacy client conflict path once. The next retry will use a
             // revision that exists in history.
-            return reply({ ok: false, code: "conflict", revision: current.revision, data: current.data }, 409);
+            return await replySnapshot({ ok: false, code: "conflict", revision: current.revision, data: current.data }, 409);
           }
-          candidate = threeWayMerge(baseData, current.data, originalProposed);
+          // Rebase only equivalent representations; keep archive metadata and history server-owned.
+          const mergeBase = compact ? await archive.compactProposal(await archive.expand(baseData),current.data) : baseData;
+          candidate = threeWayMerge(mergeBase, current.data, proposed);
         }
 
+        if(compact) candidate = archive.preserveTail(candidate,current.data);
         candidate = preservePaintPurchasingHistory(preserveConsumablesHistory(preserveOperationalHistory(reconcileAutoOvertime(preserveClosedSessions(candidate, current.data), current.data), current.data, user), current.data), current.data);
         // Sublets are append-only through the authenticated command; old full-state clients cannot erase or forge them.
         try { candidate = preserveMaterialNilAuthority(candidate,current.data); }
         catch (error) {
           if (error instanceof Error && error.message === "material_nil_assignment_conflict")
-            return reply({ok:false,code:"material_nil_assignment_conflict",message:"Reverse the confirmed NIL status before assigning materials.",revision:current.revision,data:current.data},409);
+            return await replySnapshot({ok:false,code:"material_nil_assignment_conflict",message:"Reverse the confirmed NIL status before assigning materials.",revision:current.revision,data:current.data},409);
           throw error;
         }
         candidate.sublets = cloneValue(current.data?.sublets || []);
         candidate.subletAudit = cloneValue(current.data?.subletAudit || []);
         const consumablesCorrectionIssue=validateConsumablesManagerCorrections(candidate,current.data,user);
-        if(consumablesCorrectionIssue) return reply({ok:false,code:"consumables_correction_forbidden",message:consumablesCorrectionIssue,revision:current.revision,data:current.data},403);
+        if(consumablesCorrectionIssue) return await replySnapshot({ok:false,code:"consumables_correction_forbidden",message:consumablesCorrectionIssue,revision:current.revision,data:current.data},403);
         candidate = preserveEstimateHistory(candidate, current.data);
         if (user.role !== "Manager") {
           const existingLeaves = mapById(current.data?.leaves || []);
@@ -2857,13 +2867,13 @@ Deno.serve(async (req: Request) => {
         candidate = preserveReceptionPromiseAuthority(candidate, current.data);
 
         const idleConflict=id001AssignmentConflict(candidate,current.data);
-        if(idleConflict)return reply({ok:false,code:"id001_already_assigned",message:"This technician already has an unfinished ID001 assignment. Review the existing assignment; pending changes are preserved.",employee:idleConflict.employee,revision:current.revision,data:current.data},409);
+        if(idleConflict)return await replySnapshot({ok:false,code:"id001_already_assigned",message:"This technician already has an unfinished ID001 assignment. Review the existing assignment; pending changes are preserved.",employee:idleConflict.employee,revision:current.revision,data:current.data},409);
 
         const paintCorrectionIssue=validatePaintManagerCorrections(candidate,current.data,user);
-        if (paintCorrectionIssue) return reply({ok:false,code:"paint_correction_forbidden",message:paintCorrectionIssue,revision:current.revision,data:current.data},403);
+        if (paintCorrectionIssue) return await replySnapshot({ok:false,code:"paint_correction_forbidden",message:paintCorrectionIssue,revision:current.revision,data:current.data},403);
 
         const paintOrderIssue=paintOrderRules.validateNewOrders(candidate.paintPurchasing?.orders || [],current.data?.paintPurchasing?.orders || []);
-        if (paintOrderIssue) return reply({ok:false,code:"paint_po_invalid",message:paintOrderIssue,revision:current.revision,data:current.data},409);
+        if (paintOrderIssue) return await replySnapshot({ok:false,code:"paint_po_invalid",message:paintOrderIssue,revision:current.revision,data:current.data},409);
 
         // Keep profiles whose credentials are still active. Inactive staff may be
         // intentionally removed; an old full-state save must not remove active staff.
@@ -2887,7 +2897,7 @@ Deno.serve(async (req: Request) => {
           a && a.job === "ID001" && !a.cancelled && !a.completed && Number(a.idealSafeVersion || 0) < 1
         );
         if (unsafeIdeal) {
-          return reply({ ok: false, code: "id001_update_required", revision: current.revision, data: current.data }, 409);
+          return await replySnapshot({ ok: false, code: "id001_update_required", revision: current.revision, data: current.data }, 409);
         }
 
         if (user.role === "Employee" && !validateEmployeeChange(user.id, current.data, candidate)) {
@@ -2917,7 +2927,8 @@ Deno.serve(async (req: Request) => {
           }
           const committedRevision = Number(committed.revision || next);
           const rebased = currentRevision !== originalExpected;
-          const reconciled = !same(candidate, originalProposed);
+          const responseCandidate = compact ? await archive.expand(candidate) : candidate;
+          const reconciled = !same(responseCandidate, originalProposed);
           return reply({
             ok: true,
             // Backward compatibility: legacy clients only understand "revision".
@@ -2925,7 +2936,7 @@ Deno.serve(async (req: Request) => {
             // so its existing poller is forced to reload the authoritative state.
             revision: rebased ? originalExpected : committedRevision,
             server_revision: committedRevision,
-            data: rebased || reconciled ? candidate : undefined,
+            data: rebased || reconciled ? responseCandidate : undefined,
             force_pull: rebased || reconciled,
             updated_by: user.id,
             rebased,
@@ -2943,7 +2954,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const latest = lastCurrent || (await admin.from("workshop_state").select("revision,data").eq("id","main").single()).data;
-      return reply({ ok: false, code: "conflict_busy", revision: latest?.revision, data: latest?.data, retryable:true, retry_after_ms:3000 }, 409);
+      return await replySnapshot({ ok: false, code: "conflict_busy", revision: latest?.revision, data: latest?.data, retryable:true, retry_after_ms:3000 }, 409);
     }
 
     if (action === "backup") {
@@ -2970,6 +2981,7 @@ Deno.serve(async (req: Request) => {
 
     return reply({ ok:false, code:"unknown_action" }, 400);
   } catch (e) {
+    if(String((e as any)?.message||"").startsWith("job_edit_archive_")) return reply({ok:false,code:String((e as any).message),retryable:false},409);
     if(isStockWriteFrozen(e))return reply({ok:false,code:"stock_writes_frozen"},423);
     if((e as any)?.code==="42501"&&(e as any)?.message==="PAINTING_ISSUE_ATOMIC_MUTATION_REQUIRED")
       return reply({ok:false,code:"painting_issue_atomic_mutation_required",retryable:false},403);
