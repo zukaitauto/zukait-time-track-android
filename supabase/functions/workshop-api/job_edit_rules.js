@@ -189,7 +189,16 @@ export function preserveJobEditAuthority(candidate,current,user){
   const parsed=optionalJobAmount(j.amount);if(!parsed.ok)j.amount=old.amount;
   if(closedDelivery(old)&&user?.role!=='Manager')for(const k of ['delivered','deliveredAt','deliveredBy','deliveredByName','deliveryDate','status','createdAt']){if(k in old)j[k]=copy(old[k]);else delete j[k];}
   if(old.finalInvoiceAmount!=null&&old.finalInvoiceAmount!=='')j.amount=Number(old.finalInvoiceAmount);
-  const changed=fields.some(k=>JSON.stringify(j[k])!==JSON.stringify(old[k]));
+  // Display-only casing/outer whitespace must not create a business edit.
+  // Keep the stored representation and its aliases stable across snapshot saves.
+  // Explicit job edits remain separately audited. Do not guess model aliases.
+  const equivalentLabel=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.trim().toUpperCase()===b.trim().toUpperCase();
+  if((same(j.make,old.make)||equivalentLabel(j.make,old.make))&&(same(j.model,old.model)||equivalentLabel(j.model,old.model))){
+   for(const k of ['make','model','vehicle','brand','vehicleMake','vehicleModel']){
+    if(k in old)j[k]=copy(old[k]);else delete j[k];
+   }
+  }
+  const changed=fields.some(k=>!same(j[k],old[k]));
   if(changed){j.editRevision=Number(old.editRevision||0)+1;(candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_SNAPSHOT_EDIT',before:jobEditProjection(old),after:jobEditProjection(j),by:user.id,at:Date.now()});}
  }
  return candidate;
