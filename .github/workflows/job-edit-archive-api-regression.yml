@@ -4,7 +4,7 @@ on:
     branches: [optimisation/job-edit-archive-integration-20261213]
     paths:
       - '.github/workflows/job-edit-archive-api-regression.yml'
-      - 'tests/job-edit-archive-compat.mjs'
+      - 'tests/**'
       - 'supabase/functions/workshop-api/**'
   workflow_dispatch:
 permissions:
