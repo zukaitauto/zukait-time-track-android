@@ -2232,18 +2232,29 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "time_management") {
+      // Default-off: reuse the existing revision-checked section writer.
+      // Retain all inputs used by time rules and live-status normalization.
+      const scopedTime=Deno.env.get("ZUKAIT_SCOPED_TIME_MANAGEMENT_ENABLED")==="true";
+      const timeKeys=["users","jobs","assign","sessions","workshopHolidays","additionalActions","suggestedEdits","corrections","cancelledAssignments","reopenLogs","lastActions"];
       for (let attempt=0;attempt<8;attempt++) {
-        const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
+        const {data:raw,error:readError}=await admin.from("workshop_state").select(scopedTime?["revision",...timeKeys.map(k=>k+":data->"+k)].join(","):"revision,data").eq("id","main").single();
         if(readError)throw readError;
+        const current:any=scopedTime&&raw?{revision:(raw as any).revision,data:Object.fromEntries(timeKeys.filter(k=>(raw as any)[k]!=null).map(k=>[k,(raw as any)[k]]))}:raw;
+        if(scopedTime&&(!Number.isSafeInteger(Number(current?.revision))||Number(current.revision)<1||!["users","jobs","assign","sessions"].every(k=>Array.isArray(current.data[k]))))return reply({ok:false,code:"time_scoped_read_invalid"},503);
         const result=timeManagementTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},result.code==="time_permission_denied"?403:409);
         if(result.duplicate)return reply({ok:true,audit:result.audit,duplicate:true,server_revision:current.revision});
         result.data=normalizeCompletedSessionStatuses(result.data);
         const next=Number(current.revision||0)+1;
-        const {data:committed,error:commitError}=await admin.rpc(
+        const args={p_expected_revision:Number(current.revision||0),p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)};
+        const sections=scopedTime?sharedWorkshopSections(current.data,result.data):null;
+        if(scopedTime&&(!sections||sections.p_removed.length||Object.keys(sections.p_sections).some(k=>!timeKeys.includes(k)||["users","workshopHolidays"].includes(k))))return reply({ok:false,code:"time_scoped_write_unsupported"},409);
+        const {data:committed,error:commitError}=sections
+          ? await admin.rpc("zukait_commit_workshop_state_sections",{...args,...sections})
+          : await admin.rpc(
           Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
           Deno.env.get("ZUKAIT_COMPACT_TIME_MANAGEMENT_ENABLED") !== "false"
-            ? "zukait_commit_workshop_time_management" : "zukait_commit_workshop_state_v2",{p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)});
+            ? "zukait_commit_workshop_time_management" : "zukait_commit_workshop_state_v2",{...args,p_data:result.data});
         if(commitError)throw commitError;
         if(committed?.ok)return reply({ok:true,audit:result.audit,server_revision:committed.revision||next});
         if(committed?.code!=="conflict")return reply({ok:false,code:committed?.code||"time_commit_failed"},409);
