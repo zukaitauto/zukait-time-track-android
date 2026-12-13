@@ -7,6 +7,17 @@ export const closedDelivery=j=>Boolean(j?.delivered)||String(j?.status||'').trim
 export const staffFullEditAllowed=(job,user)=>['Supervisor','Receptionist'].includes(user?.role)&&!closedDelivery(job);
 const identity=['make','model','year','reg','vin','customer','mobile','jobType','insuranceCompany','claimNo'];
 const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+// Versioned field audit: sparse before/after retain existing reader shape.
+// Presence lists distinguish absent properties from explicit JSON null.
+// Compare nested objects canonically; arrays remain ordered values.
+export function changedFieldAudit(before,after){
+ const old=before||{},next=after||{};
+ const keys=[...new Set([...Object.keys(old),...Object.keys(next)])].sort();
+ const changed=keys.filter(k=>!same(old[k],next[k])||Object.hasOwn(old,k)!==Object.hasOwn(next,k));
+ return {auditVersion:2,changedFields:changed,
+  before:Object.fromEntries(changed.filter(k=>Object.hasOwn(old,k)).map(k=>[k,copy(old[k])])),
+  after:Object.fromEntries(changed.filter(k=>Object.hasOwn(next,k)).map(k=>[k,copy(next[k])]))};
+}
 function canonical(v){return Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;}
 // Each editable field owns its legacy aliases and dependent authoritative data.
 // A fresh server snapshot is still committed using the existing revision CAS.
@@ -209,7 +220,7 @@ export function preserveJobEditAuthority(candidate,current,user){
    }
   }
   const changed=fields.some(k=>!same(j[k],old[k]));
-  if(changed){j.editRevision=Number(old.editRevision||0)+1;(candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_SNAPSHOT_EDIT',before:jobEditProjection(old),after:jobEditProjection(j),by:user.id,at:Date.now()});}
+  if(changed){j.editRevision=Number(old.editRevision||0)+1;(candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_SNAPSHOT_EDIT',...changedFieldAudit(jobEditProjection(old),jobEditProjection(j)),by:user.id,at:Date.now()});}
  }
  return candidate;
 }
