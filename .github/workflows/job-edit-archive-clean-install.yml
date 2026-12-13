@@ -4,7 +4,10 @@ on:
     branches: [optimisation/job-edit-archive-integration-20261213]
     paths:
       - '.github/workflows/job-edit-archive-clean-install.yml'
-      - 'supabase/migrations/20261213090000_job_edit_archive_infrastructure.sql'
+      - 'supabase/migrations/**'
+      - 'supabase/staged/**'
+      - 'tests/fixtures/reception-postgres17-baseline.sql'
+      - 'supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql'
       - 'supabase/qa/job-edit-archive-activated-cas.sql'
   workflow_dispatch:
 permissions:
