@@ -207,3 +207,22 @@ console.log('PASS: real staff full edit UI and delivery-after-opening denial.');
  assert.deepEqual(stale,base);
  console.log('PASS 300 repeated format-only syncs; genuine model and financial edits audited; stale edits rejected');
  }
+
+
+ // Scoped model spelling variants must not hide real model changes.
+ for(const [make,a,b,different] of [['Toyota','RAV 4','RAV4','RAV4 Prime'],['Mazda','CX9','CX-9','CX-90']]){
+  for(const [before,after] of [[a,b],[b,a]]){
+   const current={jobs:[{no:'QA-ALIAS',make,model:before,vehicle:make+' '+before,editRevision:4}],jobEdits:[]};
+   for(const role of ['Manager','Supervisor']){
+    for(let i=0;i<100;i++){
+     const candidate=clone(current);candidate.jobs[0].model=after;candidate.jobs[0].vehicle=make+' '+after;
+     preserveJobEditAuthority(candidate,current,{id:'qa',role});
+     assert.deepEqual(candidate,current);
+    }
+   }
+   const changed=clone(current);changed.jobs[0].model=different;
+   preserveJobEditAuthority(changed,current,{id:'qa',role:'Manager'});
+   assert.equal(changed.jobs[0].model,different);assert.equal(changed.jobEdits.length,1);
+  }
+ }
+ console.log('PASS 800 scoped alias syncs; distinct model corrections preserved');
