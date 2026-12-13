@@ -36,10 +36,23 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install repository prerequisite fixture
         run: psql -X -v ON_ERROR_STOP=1 -f tests/fixtures/reception-postgres17-baseline.sql
-      - name: Install identity prerequisites and verify dispatcher
+      - name: Install ordered schema prerequisites using existing Reception acceptance sequence
         run: |
           set -euo pipefail
-          for f in supabase/migrations/20261023191504_editable_job_card_numbers.sql supabase/migrations/20261203125550_job_identity_reusable_numbers.sql supabase/migrations/20261203131833_job_identity_relationship.sql; do
+          for f in supabase/migrations/*.sql; do
+            case "$f" in
+              *_job_identity_*|*20261213090000_job_edit_archive_infrastructure.sql) continue ;;
+              *20261211115900_ns2_signed_stock_and_painting.sql)
+                for prerequisite in CONSUMABLES_PURCHASE_INVOICE_ATOMIC.sql CONSUMABLES_PURCHASE_INVOICE_CORRECTION.sql; do
+                  psql -X -v ON_ERROR_STOP=1 -f "supabase/staged/$prerequisite"
+                done ;;
+            esac
+            echo "Installing $f"
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+          psql -X -v ON_ERROR_STOP=1 -f supabase/V336_JOB_DESCRIPTION_PERSISTENCE.sql
+          for f in supabase/migrations/*_job_identity_*.sql; do
+            echo "Installing $f"
             psql -X -v ON_ERROR_STOP=1 -f "$f"
           done
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
