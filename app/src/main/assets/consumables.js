@@ -311,9 +311,40 @@
     if(reopened){const before=clone(reopened),at=Date.now(),why=String(reopened.reopenReason||'Manager reopened actual');Object.assign(reopened,row,{id:reopened.id,createdAt:reopened.createdAt,createdBy:reopened.createdBy,createdByName:reopened.createdByName,createdByRole:reopened.createdByRole,refinalizedAt:at,refinalizedBy:actor.id,refinalizedByName:String(actor?.name||actor?.id||''),refinalizedByRole:String(actor?.role||''),correctedAt:at,correctedBy:actor.id,correctedByName:String(actor?.name||actor?.id||''),correctedByRole:String(actor?.role||''),correctionReason:why,managerReopen:false});auditChange(c,'ACTUAL_REFINALIZED',reopened,before,reopened,actor,why);return clone(reopened)}
     c.actuals.push(row); return clone(row);
   }
+  // Sparse JSON audit for non-invoice corrections. Material/brand pairs
+  // identify lines without changing the persisted line schema or prices.
+  const auditCanonical=v=>Array.isArray(v)?v.map(auditCanonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,auditCanonical(v[k])])):v;
+  const auditEqual=(a,b)=>JSON.stringify(auditCanonical(a))===JSON.stringify(auditCanonical(b));
+  function auditFieldDelta(b,a){
+    const keys=[...new Set([...Object.keys(b),...Object.keys(a)])].sort().filter(k=>!auditEqual(b[k],a[k])||Object.prototype.hasOwnProperty.call(b,k)!==Object.prototype.hasOwnProperty.call(a,k));
+    const pick=o=>Object.fromEntries(keys.filter(k=>Object.prototype.hasOwnProperty.call(o,k)).map(k=>[k,o[k]]));
+    return {auditVersion:2,changedFields:keys,before:pick(b),after:pick(a)};
+  }
+  function consumablesCorrectionDelta(before,after){
+    const b=clone(before),a=clone(after);
+    const key=l=>JSON.stringify([l.materialId,l.brandId]);
+    const valid=rows=>Array.isArray(rows)&&rows.every(l=>l&&typeof l.materialId==='string'&&l.materialId&&typeof l.brandId==='string'&&l.brandId)&&new Set(rows.map(key)).size===rows.length;
+    let lineDelta;
+    if(valid(b.lines)&&valid(a.lines)){
+      const prior=new Map(b.lines.map(l=>[key(l),l])),next=new Map(a.lines.map(l=>[key(l),l])),items=[];
+      for(const id of [...new Set([...prior.keys(),...next.keys()])].sort()){
+        if(!prior.has(id))items.push({id,operation:'ADD',after:next.get(id)});
+        else if(!next.has(id))items.push({id,operation:'REMOVE',before:prior.get(id)});
+        else if(!auditEqual(prior.get(id),next.get(id)))items.push({id,operation:'EDIT',delta:auditFieldDelta(prior.get(id),next.get(id))});
+      }
+      const beforeOrder=b.lines.map(key),afterOrder=a.lines.map(key);
+      lineDelta={auditVersion:2,keyType:'materialBrandPair',items,...(!auditEqual(beforeOrder,afterOrder)?{beforeOrder,afterOrder}:{})};
+      delete b.lines;delete a.lines;
+    }
+    return {...auditFieldDelta(b,a),...(lineDelta&&(lineDelta.items.length||lineDelta.beforeOrder)?{materialLineDelta:lineDelta}:{})};
+  }
   function auditChange(c,type,entity,before,after,actor,reason){
     const why=String(reason||'').trim(); if(!why)throw new Error('REASON_REQUIRED');
-    c.audit.push({id:uid('audit'),type,entityId:entity.id,entityType:entity.type||'actual',jobCard:entity.jobCard||'',by:actor.id,at:Date.now(),reason:why,before:clone(before),after:clone(after)});
+    // Reprice evidence is validated as an exact after-image by the server.
+    // Keep this and all unknown/financial audit types on the legacy format.
+    const compact=['ISSUE_CORRECTED','ISSUE_VOIDED','ACTUAL_CORRECTED','ACTUAL_VOIDED','ACTUAL_REOPENED','ACTUAL_REFINALIZED'].includes(type);
+    const delta=compact?consumablesCorrectionDelta(before,after):{before:clone(before),after:clone(after)};
+    c.audit.push({id:uid('audit'),type,entityId:entity.id,entityType:entity.type||'actual',jobCard:entity.jobCard||'',by:actor.id,at:Date.now(),reason:why,...delta});
   }
   function managerCorrectIssue(state,id,patch,actor,reason){
     assertRole(actor?.role); const c=ensureState(state),row=c.issues.find(x=>x.id===id&&!x.voided); if(!row)throw new Error('ISSUE_NOT_FOUND');

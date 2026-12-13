@@ -29,7 +29,42 @@ function net(o){const received=(o.lines||[]).reduce((s,l)=>s+paintLineCost(l),0)
 function paintFingerprint(lines){return (lines||[]).map(l=>[String(l.paintType||''),Number(l.quantity||0).toFixed(6)].join('|')).sort().join('||')}
 function recentPaintPO(jc,lines){const cut=Date.now()-15*60*1000,key=paintFingerprint(lines);return root().orders.find(o=>o&&!o.voided&&o.jobCard===jc&&(Number(o.createdAt)||0)>=cut&&paintFingerprint(o.lines)===key)||null}
 function syncCost(o){const cost=window.zukaitPaintOrderRules.costForJob(root().orders,o.jobCard),j=(state.jobs||[]).find(x=>String(x.no)===String(o.jobCard));if(!cost){delete state.paintCosting[o.jobCard];if(j)j.paintCost=0;return}state.paintCosting[o.jobCard]={...cost,updatedAt:Date.now()};if(j)j.paintCost=cost.netPaintCost}
-function audit(type,o,before,reason){root().audit.push({id:uid('paint-audit'),type,orderId:o.id,poNumber:o.poNumber,jobCard:o.jobCard,by:actor().id,byName:actor().name,at:Date.now(),reason:String(reason||''),before:before?JSON.parse(JSON.stringify(before)):null,after:JSON.parse(JSON.stringify(o))})}
+// Compact JSON audit of existing orders; creation receipts keep their original shape.
+const auditCanonical=v=>Array.isArray(v)?v.map(auditCanonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,auditCanonical(v[k])])):v;
+const auditSame=(a,b)=>JSON.stringify(auditCanonical(a))===JSON.stringify(auditCanonical(b));
+function paintFieldDelta(b,a){
+ const keys=[...new Set([...Object.keys(b),...Object.keys(a)])].sort().filter(k=>!auditSame(b[k],a[k])||Object.prototype.hasOwnProperty.call(b,k)!==Object.prototype.hasOwnProperty.call(a,k));
+ const pick=o=>Object.fromEntries(keys.filter(k=>Object.prototype.hasOwnProperty.call(o,k)).map(k=>[k,o[k]]));
+ return {auditVersion:2,changedFields:keys,before:pick(b),after:pick(a)};
+}
+function paintItemDelta(b,a){
+ const valid=x=>Array.isArray(x)&&x.every(v=>v&&typeof v.id==='string'&&v.id)&&new Set(x.map(v=>v.id)).size===x.length;
+ if(!valid(b)||!valid(a))return null;
+ const old=new Map(b.map(v=>[v.id,v])),next=new Map(a.map(v=>[v.id,v])),items=[];
+ for(const id of [...new Set([...old.keys(),...next.keys()])].sort()){
+  if(!old.has(id))items.push({id,operation:'ADD',after:next.get(id)});
+  else if(!next.has(id))items.push({id,operation:'REMOVE',before:old.get(id)});
+  else if(!auditSame(old.get(id),next.get(id)))items.push({id,operation:'EDIT',delta:paintFieldDelta(old.get(id),next.get(id))});
+ }
+ const beforeOrder=b.map(v=>v.id),afterOrder=a.map(v=>v.id);
+ return {auditVersion:2,items,...(!auditSame(beforeOrder,afterOrder)?{beforeOrder,afterOrder}:{})};
+}
+function audit(type,o,before,reason){
+ const after=JSON.parse(JSON.stringify(o));
+ let changes={before:null,after};
+ if(before){
+  const b=JSON.parse(JSON.stringify(before)),a=JSON.parse(JSON.stringify(after)),nestedDelta={};
+  for(const k of ['lines','returns']){
+   if(!Array.isArray(b[k])||!Array.isArray(a[k]))continue;
+   if(auditSame(b[k],a[k])){delete b[k];delete a[k];continue;}
+   const delta=paintItemDelta(b[k],a[k]);
+   if(delta){nestedDelta[k]={kind:'items',delta};delete b[k];delete a[k];}
+  }
+  changes={...paintFieldDelta(b,a),...(Object.keys(nestedDelta).length?{nestedDelta}:{})};
+  if(!changes.changedFields.length&&!Object.keys(nestedDelta).length)return;
+ }
+ root().audit.push({id:uid('paint-audit'),type,orderId:o.id,poNumber:o.poNumber,jobCard:o.jobCard,by:actor().id,byName:actor().name,at:Date.now(),reason:String(reason||''),...changes});
+}
 function btn(label,sub,fn,cls){return '<button class="cons-action paint-action '+(cls||'')+'" onclick="'+fn+'"><b>'+label+'</b><small>'+sub+'</small></button>'}
 window.openPaintModule=function(){if(!['Supervisor','Manager'].includes(r()))return;let x=btn('Paint Purchase Order','One main order per Job Card','openPaintPO()','issued')+btn('Additional Paint Order','Reference the original paint PO','openPaintAdditionalPO()','additional')+btn('Received Paint','Enter litre price or actual cost','openPaintReceived()','actual')+btn('Invoice Pending <span id="paintInvoicePendingBadge" class="paint-invoice-count" role="status" aria-live="polite"></span>','Delivered vehicles awaiting Received Paint','openPaintInvoicePending()','additional')+btn('Returned Paint','Record vendor returns and adjust cost','openPaintReturn()','additional')+btn('Search','PO / JC / vendor / vehicle / date','openPaintSearch()','search')+btn('Reports','Monthly / period / paint type totals','openPaintReports()','search');if(r()==='Manager')x+=btn('Edit Paint Records','Manager correction with audit history','openPaintEdit()','manager');modal('🎨 PAINT','<div class="cons-actions paint-menu-grid">'+x+'</div>','openConsumablesModule()')};
 window.paintOpenNotificationOrder=function(id){

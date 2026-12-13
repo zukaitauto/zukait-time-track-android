@@ -1,0 +1,36 @@
+name: Job edit archive API regression
+on:
+  push:
+    branches: [optimisation/job-edit-archive-integration-20261213]
+    paths:
+      - '.github/workflows/job-edit-archive-api-regression.yml'
+      - 'tests/**'
+      - 'supabase/functions/workshop-api/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    if: github.ref == 'refs/heads/optimisation/job-edit-archive-integration-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fetch exact historical traffic baseline
+        run: |
+          git fetch --no-tags --depth=1 origin 26163d2a6f7bbcaa464ed7c2e4426ac1b31fc5d4
+          git cat-file -e '26163d2a6f7bbcaa464ed7c2e4426ac1b31fc5d4:app/src/main/assets/cloud_sync.js'
+          git cat-file -e '26163d2a6f7bbcaa464ed7c2e4426ac1b31fc5d4:app/src/main/assets/v2/features/notifications/center.js'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tests/job-edit-archive-compat.mjs
+      - name: Existing module regression
+        run: |
+          npm run test:traffic
+          npm run test:management
+          npm run test:reception
+          npm run test:mechanical:inspection
+          node tests/qc-delivery-authority.mjs
+          node tests/jobcard-additional-repeat-cycles.mjs

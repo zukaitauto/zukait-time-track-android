@@ -1,0 +1,28 @@
+name: Archive employee lifecycle authenticated QA
+on:
+  push:
+    branches: [optimisation/job-edit-archive-integration-20261213]
+    paths:
+      - '.github/workflows/job-edit-archive-employee-lifecycle.yml'
+      - 'tests/job-edit-archive-employee-lifecycle-qa.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: job-edit-archive-authenticated-qa
+  cancel-in-progress: false
+jobs:
+  employee-lifecycle:
+    if: github.ref == 'refs/heads/optimisation/job-edit-archive-integration-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Employee lifecycle QA only
+        env:
+          QA_DB_URL: ${{ secrets.QA_DATABASE_URL }}
+        run: node tests/job-edit-archive-employee-lifecycle-qa.mjs

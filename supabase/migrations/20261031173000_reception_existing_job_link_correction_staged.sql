@@ -47,7 +47,7 @@ begin
  select * into v_audit from public.workshop_reception_existing_job_link_audit where request_id=v_req;
  if found then
    if v_audit.rc_no<>v_rc or v_audit.manager_id<>p_actor_id or v_audit.operation<>v_op or
-      v_audit.previous_job_card<>v_old or coalesce(v_audit.replacement_job_card,'')<>case when v_op='UNLINK_EXISTING_JOB' then '' else v_new end
+      v_audit.previous_job_card<>v_old or coalesce(v_audit.replacement_job_card,'')<>(case when v_op='UNLINK_EXISTING_JOB' then '' else v_new end)
    then raise exception 'reception_request_conflict'; end if;
    return jsonb_build_object('ok',true,'rc_no',v_rc,'job_card',v_audit.replacement_job_card,'duplicate',true);
  end if;

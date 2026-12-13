@@ -7,6 +7,17 @@ export const closedDelivery=j=>Boolean(j?.delivered)||String(j?.status||'').trim
 export const staffFullEditAllowed=(job,user)=>['Supervisor','Receptionist'].includes(user?.role)&&!closedDelivery(job);
 const identity=['make','model','year','reg','vin','customer','mobile','jobType','insuranceCompany','claimNo'];
 const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+// Versioned field audit: sparse before/after retain existing reader shape.
+// Presence lists distinguish absent properties from explicit JSON null.
+// Compare nested objects canonically; arrays remain ordered values.
+export function changedFieldAudit(before,after){
+ const old=before||{},next=after||{};
+ const keys=[...new Set([...Object.keys(old),...Object.keys(next)])].sort();
+ const changed=keys.filter(k=>!same(old[k],next[k])||Object.hasOwn(old,k)!==Object.hasOwn(next,k));
+ return {auditVersion:2,changedFields:changed,
+  before:Object.fromEntries(changed.filter(k=>Object.hasOwn(old,k)).map(k=>[k,copy(old[k])])),
+  after:Object.fromEntries(changed.filter(k=>Object.hasOwn(next,k)).map(k=>[k,copy(next[k])]))};
+}
 function canonical(v){return Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;}
 // Each editable field owns its legacy aliases and dependent authoritative data.
 // A fresh server snapshot is still committed using the existing revision CAS.
@@ -171,7 +182,7 @@ export function jobEditTransition(data,user,request,now){
    if(prior.suggested!==update.minutes)(candidate.suggestedEdits??=[]).push({job:old.no,assignmentId:a.id,emp:a.emp,oldMinutes:prior.suggested,newMinutes:update.minutes,reason,by:user.id,at:now});
   }
  }
- (candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_EDIT',before:full?copy(old):jobEditProjection(old),after:full?copy(next):jobEditProjection(next),reason,by:user.id,byName:user.name||user.id,at:now});
+ (candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_EDIT',...changedFieldAudit(full?old:jobEditProjection(old),full?next:jobEditProjection(next)),reason,by:user.id,byName:user.name||user.id,at:now});
  return {ok:true,data:candidate,job:next};
 }
 export function preserveJobEditAuthority(candidate,current,user){
@@ -189,8 +200,27 @@ export function preserveJobEditAuthority(candidate,current,user){
   const parsed=optionalJobAmount(j.amount);if(!parsed.ok)j.amount=old.amount;
   if(closedDelivery(old)&&user?.role!=='Manager')for(const k of ['delivered','deliveredAt','deliveredBy','deliveredByName','deliveryDate','status','createdAt']){if(k in old)j[k]=copy(old[k]);else delete j[k];}
   if(old.finalInvoiceAmount!=null&&old.finalInvoiceAmount!=='')j.amount=Number(old.finalInvoiceAmount);
-  const changed=fields.some(k=>JSON.stringify(j[k])!==JSON.stringify(old[k]));
-  if(changed){j.editRevision=Number(old.editRevision||0)+1;(candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_SNAPSHOT_EDIT',before:jobEditProjection(old),after:jobEditProjection(j),by:user.id,at:Date.now()});}
+  // Display-only casing/outer whitespace must not create a business edit.
+  // Keep the stored representation and its aliases stable across snapshot saves.
+  // Explicit job edits remain separately audited. Do not guess model aliases.
+  const equivalentLabel=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.trim().toUpperCase()===b.trim().toUpperCase();
+  // Scoped catalogue spelling variants only; no generic punctuation stripping.
+  const modelKey=(make,model)=>{
+   if(typeof make!=='string'||typeof model!=='string')return null;
+   const m=make.trim().toUpperCase(),v=model.trim().toUpperCase();
+   if(m==='TOYOTA'&&(v==='RAV 4'||v==='RAV4'))return 'toyota:RAV4';
+   if(m==='MAZDA'&&(v==='CX9'||v==='CX-9'))return 'mazda:CX-9';
+   return null;
+  };
+  const oldKey=modelKey(old.make,old.model);
+  const modelEquivalent=same(j.model,old.model)||equivalentLabel(j.model,old.model)||(oldKey!==null&&oldKey===modelKey(j.make,j.model));
+  if((same(j.make,old.make)||equivalentLabel(j.make,old.make))&&modelEquivalent){
+   for(const k of ['make','model','vehicle','brand','vehicleMake','vehicleModel']){
+    if(k in old)j[k]=copy(old[k]);else delete j[k];
+   }
+  }
+  const changed=fields.some(k=>!same(j[k],old[k]));
+  if(changed){j.editRevision=Number(old.editRevision||0)+1;(candidate.jobEdits??=[]).push({job:old.no,operation:'JOB_CARD_SNAPSHOT_EDIT',...changedFieldAudit(jobEditProjection(old),jobEditProjection(j)),by:user.id,at:Date.now()});}
  }
  return candidate;
 }

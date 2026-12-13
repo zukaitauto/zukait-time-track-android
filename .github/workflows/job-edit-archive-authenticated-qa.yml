@@ -1,0 +1,43 @@
+name: Job edit archive authenticated QA
+on:
+  push:
+    branches: [optimisation/job-edit-archive-integration-20261213]
+    paths:
+      - '.github/workflows/job-edit-archive-authenticated-qa.yml'
+      - 'tests/job-edit-archive-supervisor-manager-qa.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: job-edit-archive-authenticated-qa
+  cancel-in-progress: false
+jobs:
+  employee-regression:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/optimisation/job-edit-archive-integration-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Authenticated employee regression (QA only)
+        env:
+          QA_DB_URL: ${{ secrets.QA_DATABASE_URL }}
+        run: node tests/employee-recovery-v97-qa.mjs
+
+  supervisor-manager-regression:
+    if: github.ref == 'refs/heads/optimisation/job-edit-archive-integration-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Authenticated Supervisor and Manager regression (QA only)
+        env:
+          QA_DB_URL: ${{ secrets.QA_DATABASE_URL }}
+        run: node tests/job-edit-archive-supervisor-manager-qa.mjs
