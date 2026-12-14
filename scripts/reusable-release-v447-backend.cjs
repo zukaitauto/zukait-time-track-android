@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 
-const reviewed = '1f3ab1a14459fdc8f0078c8c5ec7c96f9dc50078';
+const reviewed = '4656c26b29283f8a27b6d5406355cc476c9a0f3c';
 const project = 'pjknotnjkufadqavcmii';
 const functionId = 'a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
 const prefix = 'supabase/functions/workshop-api/';
