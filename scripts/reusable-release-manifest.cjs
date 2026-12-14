@@ -33,6 +33,12 @@ function validateManifest(m){
  const a=m.approval;
  exactKeys(a,['approvedForStaff','ownerPublicationRequested','releaseHeldByOwner','releaseScope','authorizedBy','approvedAt','publishNonce','productionBackendChanges','backendDeploymentRequired','phase2ActivationApproved','manualDeferral'],'Approval');
  assert.equal(a.releaseScope,'standard');
+ // V447 changes production database authority; never permit the client-only path.
+ if(c.versionName==='V447'){
+  assert.equal(a.productionBackendChanges,true,'V447 requires protected backend evidence');
+  assert.equal(a.backendDeploymentRequired,true,'V447 requires backend deployment');
+  assert.fail('V447 publication held until dedicated production readback validator is installed');
+ }
  if(c.versionName==='V445')assert.equal(a.productionBackendChanges,true,'V445 requires protected backend evidence');
  if(c.versionName==='V444')assert.equal(a.productionBackendChanges,true,'V444 requires protected backend evidence');
  if(c.versionName==='V443')assert.equal(a.productionBackendChanges,true,'V443 requires protected backend evidence');
