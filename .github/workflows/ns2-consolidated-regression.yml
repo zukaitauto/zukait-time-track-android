@@ -1,7 +1,7 @@
 name: NS2 consolidated regression
 on:
   push:
-    branches: [release/stock-only-20261211]
+    branches: [release/stock-only-20261211, optimisation/final-integration-20261214]
     paths:
       - '.github/workflows/ns2-consolidated-regression.yml'
       - 'app/src/main/assets/**'
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
-          for test in time-management qc-delivery-authority jobcard-reopen-authority jobcard-additional-repeat-cycles cancel-unstarted-allotted-work paint-safety consumables-ui connection-outage-safety ns2-painting-issue-ui ns2-painting-actual-ui material-workshop-traffic consumables-invoice-price-api consumables-invoice-price-reconcile-api accountant-stock-master-api vehicle-global-identity; do
+          for test in workshop-time-rows time-management qc-delivery-authority jobcard-reopen-authority jobcard-additional-repeat-cycles cancel-unstarted-allotted-work paint-safety consumables-ui connection-outage-safety ns2-painting-issue-ui ns2-painting-actual-ui material-workshop-traffic consumables-invoice-price-api consumables-invoice-price-reconcile-api accountant-stock-master-api vehicle-global-identity; do
             if node "tests/$test.mjs"; then echo "PASS $test"; else echo "FAIL $test"; failed=1; fi
           done
           exit "$failed"
