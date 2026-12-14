@@ -82,3 +82,20 @@ test('V447 rejects missing migration, SQL drift, missing dependencies, unsafe gr
  f.flags.push({name:'ZUKAIT_PRODUCTION_TIME_ROWS_ENABLED',digest:crypto.createHash('sha256').update('true').digest('hex')});
  assert.throws(f.check,/remain disabled/);
 });
+
+
+test('direct approval dispatches to the V447 policy and rejects client-only approval',()=>{
+ const {validateApproval,manualChecks}=require('../scripts/reusable-release-approval.cjs');
+ const candidate={versionName:'V447',versionCode:410,sourceCommit:source,signedAcceptanceRun:1,
+  signedArtifactId:2,signedArtifactDigest:'sha256:'+'a'.repeat(64)};
+ const previous={versionName:'V446',versionCode:409};
+ const approval={...candidate,approvedForStaff:true,ownerPublicationRequested:true,releaseHeldByOwner:false,
+  releaseScope:'standard',previousPublishedRelease:previous,authorizedBy:'owner',approvedAt:'2026-12-14T00:00:00Z',
+  publishNonce:'qa-release-test-nonce',productionBackendChanges:true,backendDeploymentRequired:true,
+  phase2ActivationApproved:false,manualDeferral:null};
+ const checked={status:'PASSED',passed:true,evidence:'Synthetic unit test evidence',verifiedAt:approval.approvedAt,verifiedBy:'qa'};
+ const input={candidate,approval,previous,authorizedOwner:'owner',backendChanged:true,
+  acceptance:Object.fromEntries(manualChecks.map(key=>[key,checked]))};
+ assert.doesNotThrow(()=>validateApproval(input));
+ assert.throws(()=>validateApproval({...input,backendChanged:false}),/requires protected backend evidence/);
+});
