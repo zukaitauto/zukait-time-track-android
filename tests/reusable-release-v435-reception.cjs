@@ -61,7 +61,7 @@ try {
   for(const k of Object.keys(manifest.acceptance))manifest.acceptance[k]={status:'PENDING',passed:false,evidence:null,verifiedBy:null,verifiedAt:null};
   Object.assign(manifest.candidate, candidate, {
     signedAcceptanceRun:1, signedArtifactId:9, signedArtifactDigest:'sha256:'+'a'.repeat(64),
-    workflowRuns:Object.fromEntries(Object.keys(manifest.candidate.workflowRuns).map((name,i)=>[name,name==='build-signed-acceptance.yml'?1:i+2]))
+    workflowRuns:Object.fromEntries(require('../scripts/reusable-release-evidence.cjs').workflowsFor(candidate.versionName).map((name,i)=>[name,name==='build-signed-acceptance.yml'?1:i+2]))
   });
   delete process.env.ZUKAIT_PRODUCTION_READBACK;
   assert.throws(() => check({manifest, live:manifest.previous, repository:'zukaitauto/zukait-time-track-android'}),
