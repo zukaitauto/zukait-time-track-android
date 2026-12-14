@@ -399,13 +399,37 @@
     return {kind:'completed_assignment',actor,assignmentId:String(command.assignment_id),actionId:String(command.action_id),revision:r.revision};
   }
 
+  let supervisorRowAllocation=false;
+  const pendingAllocations=new Map();
+  async function allocateExistingJob(job,employee,minutes,assignment){
+    const actor=String(me?.id||''),epoch=sessionEpoch;
+    const key=JSON.stringify([actor,job,employee,minutes]);
+    const existing=pendingAllocations.get(key);
+    if(existing?.inFlight)return existing.inFlight;
+    const {allocationToken}=await import('./time_management_rules.js?v=2026102701');
+    if(stale(epoch)||String(me?.id||'')!==actor||!supervisorRowAllocation)throw Error('invalid_session');
+    const pending=pendingAllocations.get(key)||{command:{operation:'ALLOCATE_NEW',job,targetEmployeeId:employee,
+      minutes,expectedSource:allocationToken(assignment),requestId:'tm-'+crypto.randomUUID()}};
+    if(pending.inFlight)return pending.inFlight;
+    pendingAllocations.set(key,pending);
+    pending.inFlight=timeManagement(pending.command).then(result=>{
+      if(pendingAllocations.get(key)===pending)pendingAllocations.delete(key);
+      return result;
+    }).catch(error=>{
+      // A rejection with a server code is definitive; transport errors retain the receipt ID.
+      if(error.definitiveTimeRejection&&pendingAllocations.get(key)===pending)pendingAllocations.delete(key);
+      throw error;
+    }).finally(()=>{pending.inFlight=null});
+    return pending.inFlight;
+  }
+
   async function timeManagement(command){
     if(!me||!['Supervisor','Manager'].includes(me.role))throw new Error('time_permission_denied');
     if(!navigator.onLine)throw new Error('NETWORK');
-    await syncNow();
+    if(command.operation!=='ALLOCATE_NEW')await syncNow();
     if(cloudDirty||cloudPushing||pullInFlight||!initialDone||localStorage.getItem(PENDING_KEY))throw new Error('TIME_SYNC_PENDING');
     const r=await api({...command,action:'time_management'});
-    if(!r.ok){const e=new Error(r.code||'TIME_CHANGE_FAILED');e.code=r.code||'TIME_CHANGE_FAILED';throw e;}
+    if(!r.ok){const e=new Error(r.code||'TIME_CHANGE_FAILED');e.code=r.code||'TIME_CHANGE_FAILED';e.definitiveTimeRejection=true;throw e;}
     // An authenticated, matching audit is a confirmed save even if a later read fails.
     if(r.audit?.id===command.requestId&&String(r.audit?.by)===String(me?.id)){
       try{await syncNow()}catch(_){}
@@ -834,6 +858,7 @@
       throw new Error(r.code||'LOAD_FAILED');
     }
     if(window.zukaitSessionPrivacy&&(!r.user||r.user.id!==me?.id||r.user.role!==me?.role))throw Error('SESSION_IDENTITY_MISMATCH');
+    if(Object.hasOwn(r,"supervisor_row_allocation"))supervisorRowAllocation=r.supervisor_row_allocation===true;
     const remoteRev=Number(r.revision||0);
     // A user can mark leave while this request is awaiting the server. Do not
     // replace that newer local save (or a newer push acknowledgement) with the
@@ -1588,7 +1613,7 @@
   }
 
   function stop(){
-    sessionEpoch++;managerEditInFlight=false;for(const c of requestControllers)c.abort();requestControllers.clear();
+    sessionEpoch++;supervisorRowAllocation=false;pendingAllocations.clear();managerEditInFlight=false;for(const c of requestControllers)c.abort();requestControllers.clear();
     pollActive=false;pollGeneration++;
     clearTimeout(pollTimer);pollTimer=null;
     clearTimeout(livePollTimer);livePollTimer=null;
@@ -1598,6 +1623,7 @@
 
 
   function resetForSession(){
+    supervisorRowAllocation=false;pendingAllocations.clear();
     stop();cloudDirty=false;cloudPushing=false;managerEditInFlight=false;cloudApplying=false;pullInFlight=false;liveInFlight=false;revisionProbeInFlight=false;
     cloudRevision=0;paintConfirmedRevision=0;paintConfirmedReceipts.clear();dirtyGeneration=0;initialDone=false;lastSyncedState=null;deniedSnapshot=null;
     lastSuccessfulSyncAt=0;lastRevisionProbeAt=0;lastProbedRevision=-1;lastSyncError='';consecutiveSyncErrors=0;
@@ -1761,6 +1787,7 @@
     return api({action:'material_nil_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
   }
   window.zukaitCloud={
+    get supervisorRowAllocation(){return supervisorRowAllocation},allocateExistingJob,
     paintPoCommand,readMaterialRevision,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},

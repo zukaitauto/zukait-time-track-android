@@ -1,4 +1,5 @@
 import { materialWorkshopFields, readMaterialWorkshop } from "./extensions/material_workshop_read.js";
+import { allocationSections, timerSections, workshopTimeRows } from "./extensions/workshop_time_rows.js";
 import { paintingActualApi } from "./extensions/painting_actual_api.js";
 // Preserve production Vehicle Master activation and explicit emergency disable; retain QA opt-in.
 const vehicleIndexLiveEnabled=(name:string)=>Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "")==="https://pjknotnjkufadqavcmii.supabase.co"?Deno.env.get(name)!=="false":Deno.env.get(name)==="true";
@@ -311,6 +312,14 @@ function preserveManagerTimeAuthority(candidate: any, current: any): any {
       const i = rows.findIndex((x:any) => String(x?.id) === String(row.id));
       if (i < 0) rows.push(cloneValue(row));
       else rows[i] = cloneValue(row);
+    }
+    if(key==='assign') {
+      for(const row of current.assign||[]) {
+        if(!row?.serverAllocation) continue;
+        const index=rows.findIndex((entry:any)=>String(entry?.id)===String(row.id));
+        if(index<0) rows.push(cloneValue(row));
+        else if(Number(rows[index].timeManagementRevision||0)<Number(row.timeManagementRevision||0)) rows[index]=cloneValue(row);
+      }
     }
     candidate[key] = rows;
   }
@@ -2163,6 +2172,9 @@ Deno.serve(async (req: Request) => {
       return reply(response);
     }
 
+    const qaTimeRows = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://omqgkqknbdcnotabffek.supabase.co" &&
+      Deno.env.get("ZUKAIT_QA_COMPACT_EMPLOYEE_TIME_ENABLED") === "true";
+
     if (action === "employee_time_action") {
       const projectUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
       const compactTimerProject = projectUrl === "https://pjknotnjkufadqavcmii.supabase.co" ||
@@ -2171,10 +2183,11 @@ Deno.serve(async (req: Request) => {
       const useCompactTime = compactTimerProject &&
         Deno.env.get("ZUKAIT_COMPACT_EMPLOYEE_TIME_ENABLED") !== "false" &&
         ["START","PAUSE","FINISH","STOP_ID001"].includes(String(body.event_type).toUpperCase());
-      const reducedRead = useCompactTime && Deno.env.get("ZUKAIT_EMPLOYEE_TIME_REDUCED_READ_ENABLED") === "true";
+      const rowWrite = qaTimeRows;
+      const reducedRead = rowWrite || (useCompactTime && Deno.env.get("ZUKAIT_EMPLOYEE_TIME_REDUCED_READ_ENABLED") === "true");
       for(let attempt=0;attempt<8;attempt++){
-        const {data:raw,error:readError}=await admin.from("workshop_state").select(reducedRead ? "revision,users:data->users,sessions:data->sessions,assign:data->assign,jobs:data->jobs,employeeTimeActionAudit:data->employeeTimeActionAudit,lastActions:data->lastActions" : "revision,data").eq("id","main").single();
-        const current:any = reducedRead && raw ? {revision:(raw as unknown as {revision:unknown}).revision,data:Object.fromEntries(["users","sessions","assign","jobs","employeeTimeActionAudit","lastActions"].map(key=>[key,(raw as any)[key]]))} : raw;
+        const {data:raw,error:readError}=await admin.from("workshop_state").select(reducedRead ? ["revision",...timerSections.map(key=>key+":data->"+key)].join(",") : "revision,data").eq("id","main").single();
+        const current:any = reducedRead && raw ? {revision:(raw as unknown as {revision:unknown}).revision,data:Object.fromEntries(timerSections.map(key=>[key,(raw as any)[key]]))} : raw;
         if(readError)throw readError;
         if(reducedRead && (!current || !Number.isSafeInteger(Number(current.revision)) || Number(current.revision)<1 || !["users","sessions","assign","jobs"].every(key=>Array.isArray(current.data[key])))) return reply({ok:false,code:"employee_time_reduced_read_invalid_state"},503);
         if(recoverStalePause){
@@ -2208,10 +2221,14 @@ Deno.serve(async (req: Request) => {
         }
         const nextRevision=Number(current.revision||0)+1;
         const live=computeLiveStatus(result.data,nextRevision,String(user.id));
-        const sections = useCompactTime ? employeeTimeSections(current.data, result.data) : null;
-        if(reducedRead && sections === null) return reply({ok:false,code:"employee_time_reduced_read_unsupported"},409);
+        const patch = rowWrite ? workshopTimeRows(current.data,result.data,timerSections.filter(key=>key!=="users")) : null;
+        if(rowWrite && !patch) return reply({ok:false,code:"employee_time_row_write_unsupported"},409);
+        const sections = !rowWrite && useCompactTime ? employeeTimeSections(current.data, result.data) : null;
+        if(reducedRead && !rowWrite && sections === null) return reply({ok:false,code:"employee_time_reduced_read_unsupported"},409);
         const commitArgs = {p_expected_revision:Number(current.revision||0),p_changed_by:String(user.id),p_live:live};
-        const {data:committed,error:commitError} = sections !== null
+        const {data:committed,error:commitError} = rowWrite
+          ? await admin.rpc("zukait_commit_workshop_time_rows",{p_expected_revision:commitArgs.p_expected_revision,p_actor:user.id,p_kind:"employee",p_patch:patch})
+          : sections !== null
           ? await admin.rpc("zukait_commit_workshop_employee_time_sections",{...commitArgs,p_sections:sections})
           : await admin.rpc(useCompactTime ? "zukait_commit_workshop_employee_time_supported" : "zukait_commit_workshop_state_v2",{...commitArgs,p_data:result.data});
         if(commitError)throw commitError;
@@ -2225,15 +2242,25 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "time_management") {
+      const rowWrite = qaTimeRows &&
+        ["ADD","REDUCE","SPLIT","CANCEL_UNSTARTED","ALLOCATE_NEW"].includes(body.operation);
+      if(body.operation==="ALLOCATE_NEW" && !rowWrite) return reply({ok:false,code:"time_allocation_not_enabled"},403);
       for (let attempt=0;attempt<8;attempt++) {
-        const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
+        const {data:raw,error:readError}=await admin.from("workshop_state").select(rowWrite ? ["revision",...allocationSections.map(key=>key+":data->"+key)].join(",") : "revision,data").eq("id","main").single();
         if(readError)throw readError;
+        const current:any = rowWrite && raw ? {revision:(raw as any).revision,
+          data:Object.fromEntries(allocationSections.filter(key=>(raw as any)[key]!=null).map(key=>[key,(raw as any)[key]]))} : raw;
+        if(rowWrite && !["users","jobs","assign","sessions"].every(key=>Array.isArray(current?.data?.[key]))) return reply({ok:false,code:"time_scoped_read_invalid"},503);
         const result=timeManagementTransition(current.data,user,body,Date.now());
         if(!result.ok)return reply({ok:false,code:result.code},result.code==="time_permission_denied"?403:409);
         if(result.duplicate)return reply({ok:true,audit:result.audit,duplicate:true,server_revision:current.revision});
-        result.data=normalizeCompletedSessionStatuses(result.data);
+        if(!rowWrite) result.data=normalizeCompletedSessionStatuses(result.data);
+        const patch=rowWrite ? workshopTimeRows(current.data,result.data,["assign","additionalActions","suggestedEdits","cancelledAssignments","lastActions"]) : null;
+        if(rowWrite && !patch) return reply({ok:false,code:"time_row_write_unsupported"},409);
         const next=Number(current.revision||0)+1;
-        const {data:committed,error:commitError}=await admin.rpc(
+        const {data:committed,error:commitError}= rowWrite
+          ? await admin.rpc("zukait_commit_workshop_time_rows",{p_expected_revision:Number(current.revision),p_actor:user.id,p_kind:"allocation",p_patch:patch})
+          : await admin.rpc(
           Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://pjknotnjkufadqavcmii.supabase.co" &&
           Deno.env.get("ZUKAIT_COMPACT_TIME_MANAGEMENT_ENABLED") !== "false"
             ? "zukait_commit_workshop_time_management" : "zukait_commit_workshop_state_v2",{p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)});
@@ -2417,13 +2444,13 @@ Deno.serve(async (req: Request) => {
           .select("revision,updated_at,updated_by").eq("id","main").single();
         if (metadataError) throw metadataError;
         if (Number(metadata.revision) === body.known_revision) {
-          return reply({ok:true,...metadata,not_modified:true,user});
+          return reply({ok:true,...metadata,not_modified:true,user,supervisor_row_allocation:qaTimeRows&&user.role==="Supervisor"});
         }
       }
       const { data, error } = await admin.from("workshop_state")
         .select("revision,data,updated_at,updated_by").eq("id","main").single();
       if (error) throw error;
-      return reply({ ok: true, ...data, user });
+      return reply({ ok: true, ...data, user, supervisor_row_allocation:qaTimeRows&&user.role==="Supervisor" });
     }
 
     if (action === "live_status") {

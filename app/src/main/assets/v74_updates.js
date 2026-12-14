@@ -2969,7 +2969,22 @@ window.v74ExportJobListPDF=function(){let rows=v74ExportData(),html='<html><head
 /* V119 SUPERVISOR UI AUTHORITY — final mobile layout, no duplicate controls. */
 (function(){'use strict';
  window.v119OpenAssignedJobs=function(){const el=document.getElementById('assignedRows');if(typeof window.openSupervisorAssignedWindow==='function')return window.openSupervisorAssignedWindow();if(el){el.scrollIntoView({behavior:'smooth',block:'start'});return}if(typeof window.openSupervisorJobCardList==='function')return window.openSupervisorJobCardList()};
- window.assignJobExisting=function(){const no=document.getElementById('sj')?.value?.trim()?.toUpperCase()||'',emp=document.getElementById('se2')?.value||'',s=typeof parseWorkMinutes==='function'?parseWorkMinutes(document.getElementById('st2')?.value||''):NaN;if(!no||!job(no))return alert('Select a valid Job Card.');if(!emp||!user(emp)||user(emp).role!=='Employee')return alert('Select a valid technician.');if(!Number.isFinite(s)||s<1)return alert('Enter valid allocated time.');return window.assignJobCore(no,emp,s)};
+ window.assignJobExisting=function(){
+   const no=document.getElementById('sj')?.value?.trim()?.toUpperCase()||'';
+   const emp=document.getElementById('se2')?.value||'';
+   const minutes=typeof parseWorkMinutes==='function'?parseWorkMinutes(document.getElementById('st2')?.value||''):NaN;
+   if(!no||!job(no))return alert('Select a valid Job Card.');
+   if(!emp||user(emp)?.role!=='Employee')return alert('Select a valid technician.');
+   if(!Number.isFinite(minutes)||minutes<1)return alert('Enter valid allocated time.');
+   const cloud=window.zukaitCloud;
+   if(no==='ID001'||me?.role!=='Supervisor'||!cloud?.supervisorRowAllocation)return window.assignJobCore(no,emp,minutes);
+   const open=(state.assign||[]).find(a=>a&&a.job===no&&a.emp===emp&&!a.cancelled&&!a.rework&&!a.completed);
+   const notify=message=>typeof window.v74Msg==='function'?window.v74Msg(message,'Assign Job Card'):alert(message);
+   return cloud.allocateExistingJob(no,emp,minutes,open).then(result=>{
+     notify(result.refreshPending?'Assignment saved. Refresh pending.':'Assignment saved.');
+     return result;
+   }).catch(error=>notify('Assignment save could not be confirmed ('+(error.code||error.message)+').'));
+ };
  const baseAssignCore=window.assignJobCore;window.assignJobCore=function(no,emp,s,reason){no=String(no||'').trim().toUpperCase();emp=String(emp||'').trim();if(no==='ID001')return typeof baseAssignCore==='function'?baseAssignCore(no,emp,s,reason):undefined;if(!no||!job(no))return alert('Select a valid Job Card.');const u=user(emp);if(!emp||!u||u.role!=='Employee')return alert('Select a valid technician.');if(!Number.isFinite(s)||s<1)return alert('Enter valid allocated time.');return typeof baseAssignCore==='function'?baseAssignCore(no,emp,s):undefined};
  const baseCreate=window.createAndAssignJob;window.createAndAssignJob=function(){const no=document.getElementById('newNo')?.value.trim().toUpperCase()||'',v=document.getElementById('newVehicle')?.value.trim()||'',yr=window.zukaitReadVehicleYear?window.zukaitReadVehicleYear('newYear'):{ok:true,value:document.getElementById('newYear')?.value.trim()||''},year=yr.value,reg=document.getElementById('newReg')?.value.trim().toUpperCase()||'',emp=document.getElementById('se')?.value||'',s=typeof parseWorkMinutes==='function'?parseWorkMinutes(document.getElementById('st')?.value||''):NaN;if(!no||!v||!year||!reg||!emp||!user(emp)||user(emp).role!=='Employee'||!Number.isFinite(s)||s<1)return alert('Enter Job Card, Make / Model, Vehicle Year, Registration Number, technician and valid time.');if(!yr.ok)return alert('Enter a valid 4-digit Vehicle Year.');if(job(no))return alert('Job Card Number already exists.');const detectedBrand=(window.v131VehicleBrandAuthority&&typeof window.v131VehicleBrandAuthority.infer==='function')?window.v131VehicleBrandAuthority.infer(v):'';state.jobs.push({no,vehicle:v,year:year,reg:reg,brand:detectedBrand,status:'Open',createdBy:me.id,createdAt:now()});const a=window.assignJobCore(no,emp,s);if(!a){state.jobs=state.jobs.filter(j=>j&&j.no!==no);return}setLastAction('Created and assigned '+no+' to '+user(emp).name);save();render()};
  function apply(){
