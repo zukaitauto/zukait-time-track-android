@@ -1,0 +1,29 @@
+name: Final integration QA regression
+on:
+  push:
+    branches: [optimisation/final-integration-20261214]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  timer-recovery:
+    if: github.ref == 'refs/heads/optimisation/final-integration-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Local regression only (no deployment or QA credentials)
+        run: |
+          set -euo pipefail
+          bash scripts/ci-validate-js.sh
+          for test in employee-manager-sync-recovery employee-ocean-timer job-identity-recovery manager-time-management continue-working time-correction-disposition connection-outage-safety sync-request-deadlines cloud-sync-recovery secure-session-restore account-session-isolation employee-finish-server-authority id001-server-stop employee-pause-journal-recovery supervisor-stable-ui monthly-employee-performance monthly-employee-performance-dom finished-assignment-performance workshop-save-pressure workshop-history-preservation; do
+            node "tests/$test.mjs"
+          done
+          node --test tests/v2-monthly-incentive-actual-achieved.mjs
+          node tests/shared-incentive-window.mjs
