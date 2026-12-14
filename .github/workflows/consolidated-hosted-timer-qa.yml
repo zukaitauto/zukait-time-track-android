@@ -1,0 +1,59 @@
+name: Consolidated hosted QA timer acceptance
+on:
+  push:
+    branches: [optimisation/final-integration-20261214]
+    paths: ['.github/workflows/consolidated-hosted-timer-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hosted-timer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QA_KEY: ${{ secrets.ZUKAIT_QA_ANON_KEY }}
+      QA_TOKEN: ${{ secrets.ZUKAIT_QA_EMPLOYEE_SESSION }}
+      QA_JOB: ${{ vars.ZUKAIT_QA_TIMER_JOB }}
+      QA_ASSIGNMENT: ${{ vars.ZUKAIT_QA_TIMER_ASSIGNMENT }}
+    steps:
+      - name: Authenticated isolated timer and replay acceptance
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {randomUUID} from 'node:crypto';
+          const {QA_KEY,QA_TOKEN,QA_JOB,QA_ASSIGNMENT}=process.env;
+          assert.ok(QA_KEY && QA_TOKEN && QA_JOB && QA_ASSIGNMENT,'Missing dedicated QA key/session/job/assignment configuration');
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-consolidated-qa';
+          async function call(body){
+            const t=performance.now();
+            const response=await fetch(url,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',apikey:QA_KEY,'x-zukait-session':QA_TOKEN},body:JSON.stringify(body),signal:AbortSignal.timeout(35000)});
+            const data=await response.json();
+            console.log(body.event_type||body.action,response.status,Math.round(performance.now()-t)+'ms');
+            assert.ok(response.ok && data.ok, String(data.code||response.status));
+            return data;
+          }
+          const loaded=await call({action:'load'});
+          const epoch=loaded.job_identity?.epoch??loaded.data?.jobIdentityEpoch;
+          assert.ok(Number.isSafeInteger(epoch),'Missing job identity epoch');
+          const assignment=loaded.data?.assign?.find(a=>String(a.id)===QA_ASSIGNMENT&&String(a.job)===QA_JOB);
+          assert.ok(assignment&&!assignment.completed&&!assignment.cancelled,'Dedicated open fixture required');
+          assert.ok(!loaded.data.sessions?.some(s=>String(s.emp)===String(assignment.emp)&&s.end==null&&!s.cancelled),'Fixture employee already working');
+          const base={action:'employee_time_action',job:QA_JOB,assignment_id:QA_ASSIGNMENT,jobIdentityEpoch:epoch};
+          async function event(type,session){
+            const body={...base,event_type:type,action_id:randomUUID(),client_time:Date.now(),...(type==='START'?{new_session_id:session}:{session_id:session})};
+            const first=await call(body);
+            assert.equal(first.audit?.confirmed,true);
+            assert.equal(first.audit?.id,body.action_id);
+            const replay=await call(body);
+            assert.equal(replay.duplicate,true);
+            assert.equal(replay.audit?.id,body.action_id);
+            return first;
+          }
+          const s1=randomUUID(),s2=randomUUID();
+          await event('START',s1);
+          await event('PAUSE',s1);
+          await event('START',s2);
+          await event('FINISH',s2);
+          console.log('PASS hosted timer and exact replay; dedicated fixture consumed');
+          JS
