@@ -1786,7 +1786,16 @@
     if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
     return api({action:'material_nil_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
   }
+  // Keep paged history out of the cached workshop state and save payload.
+  async function readJobEditAuditPage({jobCard=null, cursor=null, limit=50}={}){
+    return api({
+      action:'job_edit_audit_page',job_card:jobCard,limit,
+      before_position:cursor?.position??null,expected_revision:cursor?.revision??null
+    });
+  }
+
   window.zukaitCloud={
+    readJobEditAuditPage,
     get supervisorRowAllocation(){return supervisorRowAllocation},allocateExistingJob,
     paintPoCommand,readMaterialRevision,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
