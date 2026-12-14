@@ -1,0 +1,105 @@
+name: Final integration QA regression
+on:
+  push:
+    branches: [optimisation/final-integration-20261214]
+  workflow_dispatch:
+    inputs:
+      operational_http:
+        description: 'Run against pre-seeded isolated QA employee fixtures'
+        type: boolean
+        default: false
+      fixture_suffix:
+        description: 'Dedicated QA fixture suffix (run-attempt format)'
+        type: string
+        required: false
+      identity_epoch:
+        description: 'Verified QA job identity epoch'
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  timer-recovery:
+    if: github.ref == 'refs/heads/optimisation/final-integration-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Local regression only (no deployment or QA credentials)
+        run: |
+          set -euo pipefail
+          bash scripts/ci-validate-js.sh
+          for test in employee-manager-sync-recovery employee-ocean-timer job-identity-recovery manager-time-management continue-working time-correction-disposition connection-outage-safety sync-request-deadlines cloud-sync-recovery secure-session-restore account-session-isolation employee-finish-server-authority id001-server-stop employee-pause-journal-recovery supervisor-stable-ui monthly-employee-performance monthly-employee-performance-dom finished-assignment-performance workshop-save-pressure workshop-history-preservation; do
+            node "tests/$test.mjs"
+          done
+          node --test tests/v2-monthly-incentive-actual-achieved.mjs
+          node tests/shared-incentive-window.mjs
+          node --test tests/job-edit-archive-compat.mjs
+          npm run test:consumables:stock
+          npm run test:reception
+          npm run test:management
+  postgres-concurrency:
+    if: github.ref == 'refs/heads/optimisation/final-integration-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: reception-test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Isolated PostgreSQL 17 reception concurrency
+        env:
+          ZUKAIT_RECEPTION_ISOLATED: '1'
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGPASSWORD: reception-test-only
+        run: npm run test:reception:concurrency
+  operational-http:
+    if: github.ref == 'refs/heads/optimisation/final-integration-20261214' && github.event_name == 'workflow_dispatch' && inputs.operational_http
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Validate operational runner syntax
+        run: node --check tests/operational-employee-timer-http.mjs
+      - name: Authenticated isolated QA timer regression
+        env:
+          ZUKAIT_OPERATIONAL_QA_OPT_IN: '1'
+          ZUKAIT_B8_TEST_KEY: ${{ secrets.ZUKAIT_OPERATIONAL_QA_API_KEY }}
+          ZUKAIT_B8_TEST_EMPLOYEE: ${{ secrets.ZUKAIT_OPERATIONAL_QA_EMPLOYEE }}
+          ZUKAIT_B8_TEST_OTHER_EMPLOYEE: ${{ secrets.ZUKAIT_OPERATIONAL_QA_OTHER_EMPLOYEE }}
+          ZUKAIT_B8_TEST_DEVICE_SESSION: ${{ secrets.ZUKAIT_OPERATIONAL_QA_DEVICE_SESSION }}
+          ZUKAIT_B8_RUN_SUFFIX: ${{ inputs.fixture_suffix }}
+          ZUKAIT_QA_IDENTITY_EPOCH: ${{ inputs.identity_epoch }}
+        run: |
+          set -euo pipefail
+          for name in ZUKAIT_B8_TEST_KEY ZUKAIT_B8_TEST_EMPLOYEE ZUKAIT_B8_TEST_OTHER_EMPLOYEE ZUKAIT_B8_TEST_DEVICE_SESSION ZUKAIT_B8_RUN_SUFFIX ZUKAIT_QA_IDENTITY_EPOCH; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing isolated QA fixture input: $name"
+              exit 1
+            fi
+          done
+          node tests/operational-employee-timer-http.mjs

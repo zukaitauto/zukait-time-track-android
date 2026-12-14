@@ -1,3 +1,4 @@
+import { jobEditAuditPage, withServerJobEditAudit } from "./extensions/job_edit_archive.js";
 import { materialWorkshopFields, readMaterialWorkshop } from "./extensions/material_workshop_read.js";
 import { allocationSections, timerSections, workshopTimeRows } from "./extensions/workshop_time_rows.js";
 import { paintingActualApi } from "./extensions/painting_actual_api.js";
@@ -1379,6 +1380,9 @@ Deno.serve(async (req: Request) => {
       user = await sessionUser(token);
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
+    if (action === "job_edit_audit_page" && user.role !== "Manager") {
+      return reply({ ok: false, code: user.role === "Receptionist" ? "receptionist_forbidden" : "forbidden" }, 403);
+    }
     identityContext=user._jobIdentity;
     if(identityContext?.enabled){
       const read=jobIdentityRead(body);
@@ -1456,7 +1460,8 @@ Deno.serve(async (req: Request) => {
     }
     if (user._jobNumbers?.length) {
       numberCodec = jobNumberCodec(user._jobNumbers,{currentOnly:identityContext?.enabled===true});
-      body = jobNumberRequest(numberCodec,body);
+      // Full saves must exclude archived audit records before resolving client job numbers.
+      if (action !== "save") body = jobNumberRequest(numberCodec,body);
       for (const field of ["search","query"]) if (typeof body[field] === "string") body[field] = numberCodec.internalNumber(body[field]);
     }
     if(body.newJobNumber !== undefined && action !== "manager_job_full_edit") return reply({ok:false,code:"job_edit_invalid_fields"},400);
@@ -1504,13 +1509,15 @@ Deno.serve(async (req: Request) => {
       const c=body.command;
       if(!c||!['CORRECT','CANCEL'].includes(c.operation)||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||typeof c.issueId!=='string'||!c.issueId.trim()||typeof c.reason!=='string'||!c.reason.trim()||c.reason.trim().length>240||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ISSUE_MUTATION'},400);
       const correcting=c.operation==='CORRECT';
+      if(correcting&&(!c.baseline||typeof c.baseline!=='object'||!Array.isArray(c.baseline.lines)||!c.baseline.lines.length||c.baseline.lines.length>100||!Object.hasOwn(c.baseline,'createdAt')||!Object.hasOwn(c.baseline,'correctedAt')))return reply({ok:false,code:'ISSUE_BASELINE_REQUIRED'},409);
       if(correcting&&(!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||c.lines.some((l:any)=>!l||typeof l.materialId!=='string'||!l.materialId||typeof l.brandId!=='string'||!l.brandId||typeof l.quantity!=='number'||!Number.isFinite(l.quantity)||l.quantity<=0)))return reply({ok:false,code:'INVALID_CORRECTION_LINES'},400);
-      const args={p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_issue_id:c.issueId,p_reason:c.reason.trim(),p_expected_revision:c.expectedRevision,...(correcting?{p_lines:c.lines.map((l:any)=>({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity}))}:{})};
+      const args={p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_issue_id:c.issueId,p_reason:c.reason.trim(),p_expected_revision:c.expectedRevision,...(correcting?{p_baseline:c.baseline,p_lines:c.lines.map((l:any)=>({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity}))}:{})};
       const {data:committed,error}=await admin.rpc(correcting?'zukait_stock_painting_issue_correct_atomic':'zukait_stock_painting_issue_cancel_atomic',args);
       if(error){
         const code=String(error.message||'');
         if(error.code==='42501')return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
-        if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?'ISSUE_REVISION_CONFLICT':'REQUEST_ID_CONFLICT'},409);
+        if(error.code==='PT409'&&code==='ISSUE_BASELINE_CONFLICT')return reply({ok:false,code,retryable:false},409);
+        if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?(code==='ISSUE_BASELINE_CONFLICT'?code:'ISSUE_REVISION_CONFLICT'):'REQUEST_ID_CONFLICT'},409);
         if(['ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','JOB_CARD_INELIGIBLE','ACTUAL_RECORD_EXISTS','RESERVATION_IDENTITY_MISMATCH','NO_QUANTITY_CHANGE','INVALID_QUANTITY','INVALID_CORRECTION_LINES'].includes(code))return reply({ok:false,code},409);
         throw error;
       }
@@ -2441,6 +2448,12 @@ Deno.serve(async (req: Request) => {
       return reply({ok:true,revision:Number(current?.revision||0),data:{jobs},server_time:Date.now()});
     }
 
+    if (action === "job_edit_audit_page") {
+      // Manager-only read, with the same authenticated number translation as Job Card reads.
+      const result = await jobEditAuditPage(databaseAdmin, body);
+      return reply(result.body, result.status);
+    }
+
     if (action === "load") {
       // Opt-in only: older clients continue to receive the full response.
       if (Number.isSafeInteger(body.known_revision) && body.known_revision >= 0) {
@@ -2829,7 +2842,7 @@ Deno.serve(async (req: Request) => {
     if (action === "save") {
       const originalExpected = Number(body.expected_revision);
       const originalProposed = body.data;
-      if (!Number.isFinite(originalExpected) || !originalProposed || typeof originalProposed !== "object") {
+      if (!Number.isFinite(originalExpected) || !originalProposed || typeof originalProposed !== "object" || Array.isArray(originalProposed)) {
         return reply({ ok: false, code: "bad_request" }, 400);
       }
 
@@ -2851,8 +2864,25 @@ Deno.serve(async (req: Request) => {
 
         let candidate:any;
         const currentRevision = Number(current.revision || 0);
+        const archivedAudit = Object.hasOwn(current.data, "jobEditArchive");
+        if (Object.hasOwn(originalProposed, "jobEditArchive") &&
+            (!archivedAudit || !same(originalProposed.jobEditArchive, current.data.jobEditArchive))) {
+          return reply({ ok:false, code:"job_edit_archive_marker_changed", revision:currentRevision, data:current.data }, 409);
+        }
+
+        // A V446 snapshot can contain the old full prefix, omit the marker, or
+        // carry a stale tail. Job Card commands and preserveJobEditAuthority
+        // create new audit entries; client snapshots cannot supply audit records
+        // once the archive is active.
+        const local = { ...originalProposed };
+        if (archivedAudit) {
+          delete local.jobEditArchive;
+          delete local.jobEdits;
+        }
+        const translated = numberCodec ? jobNumberRequest(numberCodec, { action, data:local }).data : local;
+        const proposed = withServerJobEditAudit(translated, current.data);
         if (currentRevision === originalExpected) {
-          candidate = cloneValue(originalProposed);
+          candidate = cloneValue(proposed);
         } else {
           if (!baseData) baseData = await baseStateForRevision(originalExpected, currentRevision, current.data);
           if (!baseData) {
@@ -2861,7 +2891,7 @@ Deno.serve(async (req: Request) => {
             // revision that exists in history.
             return reply({ ok: false, code: "conflict", revision: current.revision, data: current.data }, 409);
           }
-          candidate = threeWayMerge(baseData, current.data, originalProposed);
+          candidate = threeWayMerge(withServerJobEditAudit(baseData, current.data), current.data, proposed);
         }
 
         candidate = preservePaintPurchasingHistory(preserveConsumablesHistory(preserveOperationalHistory(reconcileAutoOvertime(preserveClosedSessions(candidate, current.data), current.data), current.data, user), current.data), current.data);
@@ -2951,7 +2981,10 @@ Deno.serve(async (req: Request) => {
           }
           const committedRevision = Number(committed.revision || next);
           const rebased = currentRevision !== originalExpected;
-          const reconciled = !same(candidate, originalProposed);
+          const auditReconciled = archivedAudit &&
+            (!same(originalProposed.jobEditArchive, current.data.jobEditArchive) ||
+             !same(originalProposed.jobEdits, numberCodec ? numberCodec.toPublic(current.data.jobEdits) : current.data.jobEdits));
+          const reconciled = auditReconciled || !same(candidate, proposed);
           return reply({
             ok: true,
             // Backward compatibility: legacy clients only understand "revision".

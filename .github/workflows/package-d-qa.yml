@@ -1,0 +1,52 @@
+name: Package D authenticated QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: package-d-qa
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    if: github.ref == 'refs/heads/optimisation/final-integration-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ZUKAIT_B8_TEST_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
+      QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Authenticated acceptance with temporary QA sessions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const u=new URL(process.env.QA_DATABASE_URL),r="omqgkqknbdcnotabffek";if(!["postgres:","postgresql:"].includes(u.protocol)||!((u.hostname==="db."+r+".supabase.co"&&u.username==="postgres")||(u.hostname.endsWith(".pooler.supabase.com")&&u.username==="postgres."+r))||u.pathname!=="/postgres"||u.searchParams.get("sslmode")!=="require")throw Error("QA database required")'
+          export QA_MANAGER_TOKEN="$(openssl rand -hex 32)"
+          export QA_SUPERVISOR_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$QA_MANAGER_TOKEN"
+          echo "::add-mask::$QA_SUPERVISOR_TOKEN"
+          h1="$(printf %s "$QA_MANAGER_TOKEN" | sha256sum | cut -d' ' -f1)"
+          h2="$(printf %s "$QA_SUPERVISOR_TOKEN" | sha256sum | cut -d' ' -f1)"
+          cleanup() {
+            psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v h1="$h1" -v h2="$h2" <<'SQL'
+          UPDATE public.staff_sessions SET revoked_at=now() WHERE token_hash IN (:'h1',:'h2');
+          SQL
+          }
+          trap cleanup EXIT
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v h1="$h1" -v h2="$h2" <<'SQL'
+          BEGIN;
+          INSERT INTO public.staff_sessions(token_hash,user_id,created_at,last_seen_at)
+          SELECT :'h1',user_id,now(),now() FROM public.staff_credentials WHERE active AND NOT coalesce(must_change,false) AND role='Manager' LIMIT 1;
+          INSERT INTO public.staff_sessions(token_hash,user_id,created_at,last_seen_at)
+          SELECT :'h2',user_id,now(),now() FROM public.staff_credentials WHERE active AND NOT coalesce(must_change,false) AND role='Supervisor' LIMIT 1;
+          COMMIT;
+          SQL
+          export QA_EPOCH="$(psql "$QA_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT epoch FROM private.workshop_job_identity_control WHERE singleton')"
+          export QA_JOB="$(psql "$QA_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT x->>'no' FROM public.workshop_state w,jsonb_array_elements(w.data->'jobs') x WHERE w.id='main' AND x->>'no' LIKE 'QA%' AND coalesce(x->>'delivered','false')='false' AND upper(coalesce(x->>'status','')) NOT IN ('DELIVERED','CANCELLED','ARCHIVED','DELETED') AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(w.data->'consumables'->'actuals','[]')) a WHERE a->>'jobCard'=x->>'no' AND a->>'department'='Painting' AND a->>'voided' IS DISTINCT FROM 'true') LIMIT 1")"
+          pair="$(psql "$QA_DATABASE_URL" -XAt -F '|' -v ON_ERROR_STOP=1 -c "SELECT s.material_id,s.brand_id FROM public.zukait_stock_balances s JOIN public.zukait_stock_material_keys m USING(material_id) JOIN public.zukait_stock_brand_keys k USING(brand_id) WHERE m.active AND k.active AND m.department IN ('Painting','Both') AND s.physical-s.reserved>=3 LIMIT 1")"
+          IFS='|' read -r QA_MATERIAL QA_BRAND <<< "$pair"
+          export QA_MATERIAL QA_BRAND
+          node tests/package-d-http.mjs
