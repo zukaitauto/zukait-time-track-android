@@ -16,13 +16,13 @@ const files=['index.ts','deno.json','extensions/workshop_time_rows.js','extensio
 const migrationSql=fs.readFileSync('supabase/migrations/20261213190000_workshop_time_row_commands.sql','utf8');
 const md5=value=>crypto.createHash('md5').update(value).digest('hex');
 const migrateBody=/AS \$\$([\s\S]*?)\$\$;/.exec(migrationSql)[1];
-function fixture(t){
+function fixture(t,omitted=[],referenced=false){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'v447-readback-'));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- for(const name of files){const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,name);}
+ for(const name of files){const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,name+(referenced&&name==='index.ts'?' job_number_rules.js':''));}
  const run=args=>{
-  if(args[0]==='ls-tree')return Buffer.from(files.map(name=>'100644 blob '+'a'.repeat(40)+'\t'+prefix+name+'\0').join(''));
-  if(args[0]==='show'&&args[1].includes(prefix))return Buffer.from(args[1].split(prefix)[1]);
+  if(args[0]==='ls-tree')return Buffer.from([...files,...omitted].map(name=>'100644 blob '+'a'.repeat(40)+'\t'+prefix+name+'\0').join(''));
+  if(args[0]==='show'&&args[1].includes(prefix))return Buffer.from(args[1].split(prefix)[1]+(referenced&&args[1].endsWith('/index.ts')?' job_number_rules.js':''));
   if(args[0]==='show'&&args[1].endsWith('.sql'))return Buffer.from(migrationSql);
   return git(args);
  };
@@ -98,4 +98,11 @@ test('direct approval dispatches to the V447 policy and rejects client-only appr
   acceptance:Object.fromEntries(manualChecks.map(key=>[key,checked]))};
  assert.doesNotThrow(()=>validateApproval(input));
  assert.throws(()=>validateApproval({...input,backendChanged:false}),/requires protected backend evidence/);
+});
+
+test('V447 permits only reviewed unreferenced bundle omissions',t=>{
+ const omitted=['accountant/extensions/bill_contracts.js','accountant/extensions/payables_rules.js','accountant/extensions/supplier_contracts.js','accountant/extensions/supplier_reads.js','job_number_rules.js'];
+ assert.equal(fixture(t,omitted).check().backendChanged,true);
+ assert.throws(fixture(t,omitted,true).check,/Missing referenced backend file/);
+ assert.throws(fixture(t,['unknown.js']).check,/Missing deployed backend files/);
 });
