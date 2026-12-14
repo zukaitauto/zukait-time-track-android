@@ -9,7 +9,7 @@ const {execFileSync}=require('node:child_process');
 const {verifyDownloadedProduction}=require('../scripts/reusable-release-v447-backend.cjs');
 const {workflowsFor}=require('../scripts/reusable-release-evidence.cjs');
 
-const source='1f3ab1a14459fdc8f0078c8c5ec7c96f9dc50078';
+const source='4656c26b29283f8a27b6d5406355cc476c9a0f3c';
 const prefix='supabase/functions/workshop-api/';
 const git=args=>execFileSync('git',args,{maxBuffer:8*1024*1024});
 const files=['index.ts','deno.json','extensions/workshop_time_rows.js','extensions/material_workshop_read.js'];
