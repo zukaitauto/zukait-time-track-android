@@ -1,0 +1,31 @@
+name: Job save archive isolated regression
+on:
+  push:
+    branches: [hotfix/job-save-archive-20261214]
+    paths: ['.github/workflows/job-save-archive-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ['test:reception', 'test:mechanical:inspection', 'test:management', 'test:traffic', 'test:consumables:stock', 'archive']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Run isolated regression
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          if [ "$SUITE" = archive ]; then
+            node --test tests/job-edit-archive-compat.mjs
+          else
+            npm run "$SUITE"
+          fi
