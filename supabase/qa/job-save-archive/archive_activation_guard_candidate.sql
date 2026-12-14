@@ -24,6 +24,7 @@ BEGIN
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION private.assert_workshop_job_edit_archive() FROM PUBLIC,anon,authenticated,service_role;
+DROP TRIGGER IF EXISTS zukait_job_edit_archive_assertion ON public.workshop_state;
 DROP TRIGGER IF EXISTS zz_job_edit_archive_guard ON public.workshop_state;
 CREATE TRIGGER zz_job_edit_archive_guard BEFORE UPDATE ON public.workshop_state
 FOR EACH ROW EXECUTE FUNCTION private.assert_workshop_job_edit_archive();
