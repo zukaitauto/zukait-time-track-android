@@ -3,6 +3,19 @@ on:
   push:
     branches: [optimisation/final-integration-20261214]
   workflow_dispatch:
+    inputs:
+      operational_http:
+        description: 'Run against pre-seeded isolated QA employee fixtures'
+        type: boolean
+        default: false
+      fixture_suffix:
+        description: 'Dedicated QA fixture suffix (run-attempt format)'
+        type: string
+        required: false
+      identity_epoch:
+        description: 'Verified QA job identity epoch'
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -54,3 +67,35 @@ jobs:
           PGPORT: '5432'
           PGPASSWORD: reception-test-only
         run: npm run test:reception:concurrency
+  operational-http:
+    if: github.ref == 'refs/heads/optimisation/final-integration-20261214' && github.event_name == 'workflow_dispatch' && inputs.operational_http
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Validate operational runner syntax
+        run: node --check tests/operational-employee-timer-http.mjs
+      - name: Authenticated isolated QA timer regression
+        env:
+          ZUKAIT_OPERATIONAL_QA_OPT_IN: '1'
+          ZUKAIT_B8_TEST_KEY: ${{ secrets.ZUKAIT_OPERATIONAL_QA_API_KEY }}
+          ZUKAIT_B8_TEST_EMPLOYEE: ${{ secrets.ZUKAIT_OPERATIONAL_QA_EMPLOYEE }}
+          ZUKAIT_B8_TEST_OTHER_EMPLOYEE: ${{ secrets.ZUKAIT_OPERATIONAL_QA_OTHER_EMPLOYEE }}
+          ZUKAIT_B8_TEST_DEVICE_SESSION: ${{ secrets.ZUKAIT_OPERATIONAL_QA_DEVICE_SESSION }}
+          ZUKAIT_B8_RUN_SUFFIX: ${{ inputs.fixture_suffix }}
+          ZUKAIT_QA_IDENTITY_EPOCH: ${{ inputs.identity_epoch }}
+        run: |
+          set -euo pipefail
+          for name in ZUKAIT_B8_TEST_KEY ZUKAIT_B8_TEST_EMPLOYEE ZUKAIT_B8_TEST_OTHER_EMPLOYEE ZUKAIT_B8_TEST_DEVICE_SESSION ZUKAIT_B8_RUN_SUFFIX ZUKAIT_QA_IDENTITY_EPOCH; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing isolated QA fixture input: $name"
+              exit 1
+            fi
+          done
+          node tests/operational-employee-timer-http.mjs
