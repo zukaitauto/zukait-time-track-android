@@ -132,6 +132,10 @@ try{
   assert.ok(afterWait.data.data.sessions.every(s=>s.end!=null));
   assert.equal((await call({action:'live_status'})).data.rows[0].status,'Available');
   const wait2={...waiting,assignment_id:'qa-b1-assignment-b8-wait2-'+suffix,action_id:'b8-wait2-start-'+suffix,new_session_id:'wait2-'+suffix,client_time:Date.now()};
+  // The first waiting assignment is now closed. Create the next through the
+  // isolated fixture helper, never through an employee's unrestricted save.
+  assert.ok(process.env.ZUKAIT_QA_WAIT_FIXTURE_HELPER,'QA fixture helper required');
+  await run('bash',[process.env.ZUKAIT_QA_WAIT_FIXTURE_HELPER,suffix]);
   const activeWait=await call({action:'employee_time_action',...wait2});
   assert.equal(activeWait.status,200,JSON.stringify({code:activeWait.data.code}));
   assert.equal(activeWait.data.status,'ID001');
