@@ -1381,7 +1381,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!user) return reply({ ok: false, code: "invalid_session" }, 401);
     if (action === "job_edit_audit_page" && user.role !== "Manager") {
-      return reply({ ok: false, code: "forbidden" }, 403);
+      return reply({ ok: false, code: user.role === "Receptionist" ? "receptionist_forbidden" : "forbidden" }, 403);
     }
     identityContext=user._jobIdentity;
     if(identityContext?.enabled){
