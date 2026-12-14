@@ -88,3 +88,14 @@ const capped=workshopTimeRows({employeeTimeActionAudit:receipts},
 assert.deepEqual(capped.employeeTimeActionAudit,{trim:1,replace:{},append:[{id:'new'}]});
 await db.close();
 console.log('PASS row commands, migration reapplication, permissions, allocation retry and stale revision, timer row writes, history and unrelated data');
+
+ // Execute the actual activation expression for every supported environment.
+ const gateSource=api.slice(api.indexOf('    const timeRowsProject ='),api.indexOf('    if (action === "employee_time_action") {',api.indexOf('    const timeRowsProject =')));
+ assert.ok(gateSource.includes('const qaTimeRows ='));
+ const gate=new Function('Deno',gateSource+';return qaTimeRows;');
+ const qa='https://omqgkqknbdcnotabffek.supabase.co',prod='https://pjknotnjkufadqavcmii.supabase.co';
+ for(const [url,q,p,expected] of [[qa,'true',undefined,true],[qa,undefined,'true',false],[prod,'true',undefined,false],[prod,undefined,'true',true],[prod,undefined,'false',false],[prod,undefined,undefined,false],['https://unknown.supabase.co','true','true',false],[prod+'/','false','true',true]]){
+   const env={SUPABASE_URL:url,ZUKAIT_QA_COMPACT_EMPLOYEE_TIME_ENABLED:q,ZUKAIT_PRODUCTION_TIME_ROWS_ENABLED:p};
+   assert.equal(gate({env:{get:key=>env[key]}}),expected,JSON.stringify(env));
+ }
+ console.log('PASS eight environment activation and default-off checks');
