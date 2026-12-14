@@ -1,0 +1,79 @@
+name: Time row concurrency QA
+on:
+  push:
+    branches: [optimisation/time-concurrency-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable
+          POSTGRES_DB: concurrency_qa
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: disposable
+      PGDATABASE: concurrency_qa
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install minimal disposable schema and actual migration
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create role service_role;
+          create table public.staff_credentials(user_id text primary key, active boolean, role text);
+          create table public.workshop_state(id text primary key, revision bigint, data jsonb, updated_at timestamptz, updated_by text);
+          create table public.workshop_state_history(revision bigint primary key,data jsonb,updated_at timestamptz,updated_by text);
+          insert into staff_credentials values ('a',true,'Employee'),('b',true,'Employee');
+          insert into workshop_state values ('main',1,'{"lastActions":{},"jobs":[{"no":"keep"}]}',now(),'fixture');
+          SQL
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213190000_workshop_time_row_commands.sql
+      - name: Overlapping transactions and retry
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -At > first.log <<'SQL' &
+          begin;
+          select public.zukait_commit_workshop_time_rows(1,'a','employee','{"lastActions":{"a":{"probe":1}}}');
+          select pg_sleep(5);
+          commit;
+          SQL
+          first=$!
+          for i in {1..30}; do
+            if [ "$(psql -Atc "select count(*) from pg_stat_activity where wait_event='PgSleep' and pid<>pg_backend_pid()")" -gt 0 ]; then break; fi
+            sleep 0.1
+          done
+          test "$(psql -Atc "select count(*) from pg_stat_activity where wait_event='PgSleep' and pid<>pg_backend_pid()")" -gt 0
+          psql -v ON_ERROR_STOP=1 -Atc "select public.zukait_commit_workshop_time_rows(1,'b','employee','{\"lastActions\":{\"b\":{\"probe\":2}}}')" > second.log &
+          second=$!
+          blocked=0
+          for i in {1..30}; do
+            if [ "$(psql -Atc "select count(*) from pg_stat_activity where wait_event_type='Lock' and query like '%zukait_commit_workshop_time_rows%'")" -gt 0 ]; then blocked=1; break; fi
+            sleep 0.1
+          done
+          wait "$first"
+          wait "$second"
+          test "$blocked" = 1
+          grep -q '"ok": true' first.log
+          grep -q '"code": "conflict"' second.log
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          declare r jsonb;
+          begin
+            r := public.zukait_commit_workshop_time_rows(2,'b','employee','{"lastActions":{"b":{"probe":2}}}');
+            if r->>'ok' is distinct from 'true' then raise exception 'Retry failed: %',r; end if;
+            if not exists(select 1 from workshop_state where id='main' and revision=3 and data->'lastActions'='{"a":{"probe":1},"b":{"probe":2}}'::jsonb and data->'jobs'='[{"no":"keep"}]'::jsonb) then raise exception 'Lost update'; end if;
+            if (select count(*) from workshop_state_history)<>2 then raise exception 'History mismatch'; end if;
+          end $$;
+          SQL
+          echo "PASS: overlapping lock, stale conflict, retry, preservation, history"
