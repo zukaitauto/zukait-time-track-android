@@ -1516,6 +1516,7 @@ Deno.serve(async (req: Request) => {
       if(error){
         const code=String(error.message||'');
         if(error.code==='42501')return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
+        if(error.code==='PT409'&&code==='ISSUE_BASELINE_CONFLICT')return reply({ok:false,code,retryable:false},409);
         if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?(code==='ISSUE_BASELINE_CONFLICT'?code:'ISSUE_REVISION_CONFLICT'):'REQUEST_ID_CONFLICT'},409);
         if(['ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','JOB_CARD_INELIGIBLE','ACTUAL_RECORD_EXISTS','RESERVATION_IDENTITY_MISMATCH','NO_QUANTITY_CHANGE','INVALID_QUANTITY','INVALID_CORRECTION_LINES'].includes(code))return reply({ok:false,code},409);
         throw error;
