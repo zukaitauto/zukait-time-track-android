@@ -40,6 +40,10 @@ jobs:
           done
           node --test tests/v2-monthly-incentive-actual-achieved.mjs
           node tests/shared-incentive-window.mjs
+          node --test tests/job-edit-archive-compat.mjs
+          npm run test:consumables:stock
+          npm run test:reception
+          npm run test:management
   postgres-concurrency:
     if: github.ref == 'refs/heads/optimisation/final-integration-20261214'
     runs-on: ubuntu-latest
