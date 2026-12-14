@@ -4,6 +4,8 @@ on:
     branches: [release/stock-only-20261211, optimisation/final-integration-20261214]
     paths:
       - '.github/workflows/ns2-consolidated-regression.yml'
+      - 'app/build.gradle'
+      - 'release-request.json'
       - 'app/src/main/assets/**'
       - 'tests/**'
       - 'supabase/migrations/**'
