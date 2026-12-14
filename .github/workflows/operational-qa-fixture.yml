@@ -96,4 +96,17 @@ jobs:
           SQL
           export ZUKAIT_OPERATIONAL_QA_OPT_IN=1
           export ZUKAIT_QA_IDENTITY_EPOCH="$(psql "$QA_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'select epoch from private.workshop_job_identity_control where singleton')"
-          env -u QA_DATABASE_URL node tests/operational-employee-timer-http.mjs
+          export ZUKAIT_QA_WAIT_FIXTURE_HELPER="$RUNNER_TEMP/operational-wait-fixture.sh"
+          cat > "$ZUKAIT_QA_WAIT_FIXTURE_HELPER" <<'SH'
+          set -euo pipefail
+          [[ "$1" =~ ^[0-9]+-[0-9]+$ ]]
+          [[ "$1" == "$ZUKAIT_B8_RUN_SUFFIX" ]]
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v emp="qa-b1-emp-b8-direct-http-$1" -v aid="qa-b1-assignment-b8-wait2-$1" <<'SQL'
+          BEGIN;
+          SELECT revision FROM public.workshop_state WHERE id='main' FOR UPDATE;
+          SELECT 1 / CASE WHEN EXISTS (SELECT 1 FROM public.workshop_state w,jsonb_array_elements(w.data->'assign') a WHERE w.id='main' AND a->>'emp'=:'emp' AND a->>'job'='ID001' AND a->>'completed'='true') AND NOT EXISTS (SELECT 1 FROM public.workshop_state w,jsonb_array_elements(w.data->'assign') a WHERE w.id='main' AND (a->>'id'=:'aid' OR (a->>'emp'=:'emp' AND a->>'job'='ID001' AND a->>'completed' IS DISTINCT FROM 'true'))) THEN 1 ELSE 0 END;
+          UPDATE public.workshop_state SET data=jsonb_set(data,'{assign}',data->'assign'||jsonb_build_array(jsonb_build_object('id',:'aid','emp',:'emp','job','ID001','completed',false,'cancelled',false))),revision=revision+1 WHERE id='main';
+          COMMIT;
+          SQL
+          SH
+          node tests/operational-employee-timer-http.mjs
