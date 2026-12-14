@@ -40,7 +40,7 @@ BEGIN
  IF w.revision IS DISTINCT FROM p_expected_revision THEN RAISE EXCEPTION 'ISSUE_REVISION_CONFLICT' USING errcode='40001'; END IF;
  c:=w.data->'consumables';
  SELECT x INTO STRICT old_row FROM jsonb_array_elements(coalesce(c->'issues','[]')) x WHERE x->>'id'=p_issue_id;
- IF p_baseline IS DISTINCT FROM jsonb_build_object('createdAt',old_row->'createdAt','correctedAt',old_row->'correctedAt','lines',(SELECT jsonb_agg(jsonb_build_object('materialId',v->'materialId','brandId',v->'brandId','quantity',(v->>'quantity')::numeric) ORDER BY t.n) FROM jsonb_array_elements(old_row->'lines') WITH ORDINALITY t(v,n))) THEN RAISE EXCEPTION 'ISSUE_BASELINE_CONFLICT' USING errcode='40001'; END IF;
+ IF p_baseline IS DISTINCT FROM jsonb_build_object('createdAt',old_row->'createdAt','correctedAt',old_row->'correctedAt','lines',(SELECT jsonb_agg(jsonb_build_object('materialId',v->'materialId','brandId',v->'brandId','quantity',(v->>'quantity')::numeric) ORDER BY t.n) FROM jsonb_array_elements(old_row->'lines') WITH ORDINALITY t(v,n))) THEN RAISE EXCEPTION 'ISSUE_BASELINE_CONFLICT' USING errcode='PT409'; END IF;
  IF old_row->>'department' IS DISTINCT FROM 'Painting' OR coalesce(old_row->>'type','') NOT IN ('issued','additional')
  OR old_row->>'voided'='true' OR old_row->>'locked' IS DISTINCT FROM 'true'
  OR jsonb_typeof(old_row->'stockReceipts') IS DISTINCT FROM 'array'
