@@ -128,7 +128,7 @@ const off=cloud(false);off.c.navigator.onLine=false;await off.c.focus();await of
 // Execute the real scheduler with a deterministic clock, including lifecycle races.
 const cloudSource=read(paths.cloud,false);
 let timerNow=0,timerId=0,probes=0,lives=0;const timers=new Map();
-const scheduler={api:{retryAfter:()=>0},Math:Object.assign(Object.create(Math),{random:()=>0}),Date:{now:()=>timerNow},revisionProbeInFlight:false,liveStatusLastFetchedAt:0,sessionEpoch:0,requestControllers:new Set(),managerEditInFlight:false,dashboardRenderPending:false,pollGeneration:1,pollActive:false,pollTimer:null,livePollTimer:null,pushTimer:null,dashboardRenderTimer:null,
+const scheduler={supervisorRowAllocation:true,pendingAllocations:new Map([['qa-pending',{}]]),api:{retryAfter:()=>0},Math:Object.assign(Object.create(Math),{random:()=>0}),Date:{now:()=>timerNow},revisionProbeInFlight:false,liveStatusLastFetchedAt:0,sessionEpoch:0,requestControllers:new Set(),managerEditInFlight:false,dashboardRenderPending:false,pollGeneration:1,pollActive:false,pollTimer:null,livePollTimer:null,pushTimer:null,dashboardRenderTimer:null,
   document:{visibilityState:'visible'},navigator:{onLine:true},sessionToken:()=>true,liveRole:()=>true,
   probeRevision:async()=>{probes++},pullLiveStatus:()=>{lives++},
   setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,at:timerNow+ms});return id},clearTimeout:id=>timers.delete(id)};
@@ -144,7 +144,7 @@ let finishProbe;scheduler.probeRevision=()=>new Promise(r=>finishProbe=r);
 const next=[...timers].find(([,t])=>t.at===timerNow+30000);assert.ok(next,'next revision timer must exist');timers.delete(next[0]);const oldTick=next[1].fn();
 scheduler.start(++scheduler.pollGeneration);const count=timers.size;finishProbe();await oldTick;
 assert.equal(timers.size,count,'obsolete async loop cannot create a second timer');
-scheduler.probeRevision=async()=>{};scheduler.halt();await advance(60000);assert.equal(timers.size,0,'stop cannot resurrect polling');
+scheduler.probeRevision=async()=>{};scheduler.halt();assert.equal(scheduler.pendingAllocations.size,0,'stop clears pending allocation commands');assert.equal(scheduler.supervisorRowAllocation,false,'stop resets allocation capability');await advance(60000);assert.equal(timers.size,0,'stop cannot resurrect polling');
 const cold=cloud(false);cold.c.lastSyncedState=null;await cold.c.focus();assert.equal(cold.meter.actions.load.requests,1,'cold focus still loads full state');
 const dirty=cloud(false);dirty.c.cloudDirty=true;await dirty.c.focus();assert.equal(dirty.c.cloudDirty,false,'focus commits pending changes before revision check');
 
