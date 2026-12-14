@@ -27,7 +27,7 @@ const stale=fixture();stale.sessions[0].start--;assert.equal(change(stale,manage
 // Execute the real server route: a concurrent overlap must prevent the CAS retry committing.
 const api=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8');
 const block=api.slice(api.indexOf('    if (action === "time_management") {'),api.indexOf('    if (action === "qc_delivery") {'));
-const endpoint=new (Object.getPrototypeOf(async function(){}).constructor)('admin','timeManagementTransition','computeLiveStatus','reply','user','body','action','Deno',(()=>{const stripped=stripTypeScriptTypes('async function fixture(){\n'+api.split('// FINAL_SESSION_STATUS_BEGIN')[1].split('// FINAL_SESSION_STATUS_END')[0]+block+'\n}');return stripped.slice(stripped.indexOf('{')+1,stripped.lastIndexOf('}'));})());
+const endpoint=new (Object.getPrototypeOf(async function(){}).constructor)('admin','timeManagementTransition','computeLiveStatus','reply','user','body','action','Deno',(()=>{const stripped=stripTypeScriptTypes('async function fixture(){\nconst qaTimeRows = false;\n'+api.split('// FINAL_SESSION_STATUS_BEGIN')[1].split('// FINAL_SESSION_STATUS_END')[0]+block+'\n}');return stripped.slice(stripped.indexOf('{')+1,stripped.lastIndexOf('}'));})());
 let remote=structuredClone(d),commits=0,saved;
 const db={from(){return{select(){return this},eq(){return this},async single(){return{data:{revision:commits+1,data:structuredClone(remote)}}}}},async rpc(_name,args){commits++;saved=args;return{data:{ok:true,revision:2}}}};
 let response=await endpoint(db,(c,a,q)=>change(c,a,q,at),()=>[],(body,status=200)=>({body,status}),manager,req,'time_management',{env:{get:()=>undefined}});assert.equal(response.body.ok,true);assert.deepEqual(saved.p_data.sessions[0],d.sessions[0]);
