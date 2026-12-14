@@ -2,13 +2,13 @@
 // Read-only live evidence collection; no credentials or publication privileges required
 // beyond the authenticated GitHub CLI's actions:read permission.
 const {execFileSync}=require('node:child_process');
-const {validateEvidence,requiredWorkflows}=require('./reusable-release-evidence.cjs');
+const {validateEvidence,workflowsFor}=require('./reusable-release-evidence.cjs');
 const assert=require('node:assert/strict');
 function collect(candidate,repository,api){
  assert.match(repository,/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
  assert.match(candidate.sourceCommit,/^[a-f0-9]{40}$/);
  assert.ok(Number.isSafeInteger(candidate.signedArtifactId)&&candidate.signedArtifactId>0);
- const runs=requiredWorkflows.map(name=>{
+ const runs=workflowsFor(candidate.versionName).map(name=>{
   const id=candidate.workflowRuns?.[name];
   assert.ok(Number.isSafeInteger(id)&&id>0,'Missing selected run: '+name);
   const run=api('repos/'+repository+'/actions/runs/'+id);

@@ -6,12 +6,14 @@ const requiredWorkflows = Object.freeze([
  'stock-live-data-safety.yml','connection-outage-safety.yml',
  'mechanical-accounting-contracts.yml','build-signed-acceptance.yml','reception-check.yml'
 ]);
+const workflowsFor = version => version==='V447'
+ ? [...requiredWorkflows,'ns2-consolidated-regression.yml'] : requiredWorkflows;
 function validateEvidence({candidate, runs, artifact}) {
  assert.match(candidate.versionName,/^V[1-9][0-9]*$/);
  assert.ok(Number.isSafeInteger(candidate.versionCode)&&candidate.versionCode>0);
  assert.match(candidate.sourceCommit,/^[a-f0-9]{40}$/);
  assert.ok(Array.isArray(runs));
- for(const name of requiredWorkflows){
+ for(const name of workflowsFor(candidate.versionName)){
   const matches=runs.filter(r=>r.path==='.github/workflows/'+name);
   assert.equal(matches.length,1,'Exactly one selected run required: '+name);
   const r=matches[0];
@@ -33,4 +35,4 @@ function validateEvidence({candidate, runs, artifact}) {
  assert.equal(artifact.workflow_run?.head_sha,candidate.sourceCommit);
  return true;
 }
-module.exports={validateEvidence,requiredWorkflows};
+module.exports={validateEvidence,requiredWorkflows,workflowsFor};

@@ -1,0 +1,84 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const {execFileSync}=require('node:child_process');
+const {verifyDownloadedProduction}=require('../scripts/reusable-release-v447-backend.cjs');
+const {workflowsFor}=require('../scripts/reusable-release-evidence.cjs');
+
+const source='1f3ab1a14459fdc8f0078c8c5ec7c96f9dc50078';
+const prefix='supabase/functions/workshop-api/';
+const git=args=>execFileSync('git',args,{maxBuffer:8*1024*1024});
+const files=['index.ts','deno.json','extensions/workshop_time_rows.js','extensions/material_workshop_read.js'];
+const migrationSql=fs.readFileSync('supabase/migrations/20261213190000_workshop_time_row_commands.sql','utf8');
+const md5=value=>crypto.createHash('md5').update(value).digest('hex');
+const migrateBody=/AS \$\$([\s\S]*?)\$\$;/.exec(migrationSql)[1];
+function fixture(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'v447-readback-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ for(const name of files){const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,name);}
+ const run=args=>{
+  if(args[0]==='ls-tree')return Buffer.from(files.map(name=>'100644 blob '+'a'.repeat(40)+'\t'+prefix+name+'\0').join(''));
+  if(args[0]==='show'&&args[1].includes(prefix))return Buffer.from(args[1].split(prefix)[1]);
+  if(args[0]==='show'&&args[1].endsWith('.sql'))return Buffer.from(migrationSql);
+  return git(args);
+ };
+ const candidate={versionName:'V447',versionCode:410,sourceCommit:source};
+ const live=JSON.parse(fs.readFileSync('latest-version.json','utf8'));
+ const previous=Object.fromEntries(['versionName','versionCode','sourceCommit','releaseTag','apkSha256'].map(k=>[k,live[k]]));
+ const id='a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
+ const root='file:///tmp/user_fn_pjknotnjkufadqavcmii_'+id+'_200/source/';
+ const meta={id,slug:'workshop-api',name:'workshop-api',version:200,status:'ACTIVE',verify_jwt:false,import_map:true,
+  entrypoint_path:root+'index.ts',import_map_path:root+'deno.json',created_at:1,updated_at:2,ezbr_sha256:'a'.repeat(64)};
+ const pin={version:200,previousVersion:199,digest:meta.ezbr_sha256,previousDigest:'b'.repeat(64),
+  migrationVersion:'20261214000000',migrationDigest:'c'.repeat(32),stockFrozen:false};
+ const schema={migrations:[{version:pin.migrationVersion,digest:pin.migrationDigest}],time_body:md5(migrateBody),
+  time_permissions:true,time_dependencies:true,stock_authority:true,stock_frozen:false};
+ const flags=[];
+ const check=()=>verifyDownloadedProduction(candidate,previous,meta,{...meta},dir,[schema],pin,flags,run);
+ return {candidate,meta,pin,schema,flags,dir,check};
+}
+test('V447 accepts pinned backend bytes, migration, ACLs and inactive feature',t=>{
+ const f=fixture(t);
+ assert.deepEqual(f.check(),{backendChanged:true,productionVersion:200});
+ f.flags.push({name:'ZUKAIT_PRODUCTION_TIME_ROWS_ENABLED',digest:crypto.createHash('sha256').update('false').digest('hex')});
+ assert.equal(f.check().backendChanged,true);
+ assert.ok(workflowsFor('V447').includes('ns2-consolidated-regression.yml'));
+ assert.ok(!workflowsFor('V446').includes('ns2-consolidated-regression.yml'));
+});
+test('V447 rejects source drift, QA metadata, missing and modified deployed files',t=>{
+ const f=fixture(t);
+ f.candidate.sourceCommit='22c19e9b074ac218302cb2c8309728c5b2a00512';
+ assert.throws(f.check,/merge-base/);
+ f.candidate.sourceCommit=source;
+ f.meta.id='qa';
+ assert.throws(f.check);
+ f.meta.id='a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
+ fs.unlinkSync(path.join(f.dir,'index.ts'));
+ assert.throws(f.check,/Missing deployed backend/);
+ fs.writeFileSync(path.join(f.dir,'index.ts'),'modified');
+ assert.throws(f.check,/bytes differ/);
+});
+test('V447 rejects missing migration, SQL drift, missing dependencies, unsafe grants and active feature',t=>{
+ const f=fixture(t);
+ f.schema.migrations=[];
+ assert.throws(f.check,/registration/);
+ f.schema.migrations=[{version:f.pin.migrationVersion,digest:f.pin.migrationDigest}];
+ const original=f.schema.time_body;
+ f.schema.time_body=null;
+ assert.throws(f.check,/SQL body differs/);
+ f.schema.time_body=original;
+ for(const key of ['time_permissions','time_dependencies','stock_authority']){
+  f.schema[key]=false;
+  assert.throws(f.check,new RegExp(key));
+  f.schema[key]=true;
+ }
+ f.schema.stock_frozen=true;
+ assert.throws(f.check,/freeze state/);
+ f.schema.stock_frozen=false;
+ f.flags.push({name:'ZUKAIT_PRODUCTION_TIME_ROWS_ENABLED',digest:crypto.createHash('sha256').update('true').digest('hex')});
+ assert.throws(f.check,/remain disabled/);
+});

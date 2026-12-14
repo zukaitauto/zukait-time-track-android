@@ -1,7 +1,7 @@
 name: Reusable release validator tests
 on:
   push:
-    branches: [refactor/reusable-release-approval, refactor/protected-publisher-validator, architecture-v2, release/stock-only-20261211, hotfix/v443-refresh-control, hotfix/delivered-material-finalisation-20261213]
+    branches: [refactor/reusable-release-approval, refactor/protected-publisher-validator, architecture-v2, release/stock-only-20261211, hotfix/v443-refresh-control, hotfix/delivered-material-finalisation-20261213, optimisation/final-integration-20261214]
   pull_request:
     branches: [architecture-v2]
     paths:
@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/reusable-release-v445-backend.cjs
+      - run: node --test tests/reusable-release-v447-backend.cjs
       - run: node --test tests/reusable-release-v444-backend.cjs tests/reusable-release-v444-publication.cjs
       - run: node tests/reusable-release-v443-backend.cjs
       - run: node tests/reusable-release-approval.cjs

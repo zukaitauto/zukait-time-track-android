@@ -2,7 +2,7 @@
 // Canonical version-independent release manifest. Structural validation is not
 // authorization; trusted live evidence and the protected environment are required.
 const assert=require('node:assert/strict');
-const {requiredWorkflows}=require('./reusable-release-evidence.cjs');
+const {workflowsFor}=require('./reusable-release-evidence.cjs');
 const {manualChecks}=require('./reusable-release-approval.cjs');
 function exactKeys(value,keys,label){
  assert.ok(value&&typeof value==='object'&&!Array.isArray(value),label+' must be an object');
@@ -18,6 +18,7 @@ function validateManifest(m){
  assert.match(c.sourceCommit,/^[a-f0-9]{40}$/);
  for(const key of ['signedAcceptanceRun','signedArtifactId'])assert.ok(Number.isSafeInteger(c[key])&&c[key]>0);
  assert.match(c.signedArtifactDigest,/^sha256:[a-f0-9]{64}$/);
+ const requiredWorkflows=workflowsFor(c.versionName);
  exactKeys(c.workflowRuns,requiredWorkflows,'Workflow selection');
  for(const id of Object.values(c.workflowRuns))assert.ok(Number.isSafeInteger(id)&&id>0);
  assert.equal(new Set(Object.values(c.workflowRuns)).size,requiredWorkflows.length);
@@ -37,14 +38,13 @@ function validateManifest(m){
  if(c.versionName==='V447'){
   assert.equal(a.productionBackendChanges,true,'V447 requires protected backend evidence');
   assert.equal(a.backendDeploymentRequired,true,'V447 requires backend deployment');
-  assert.fail('V447 publication held until dedicated production readback validator is installed');
  }
  if(c.versionName==='V445')assert.equal(a.productionBackendChanges,true,'V445 requires protected backend evidence');
  if(c.versionName==='V444')assert.equal(a.productionBackendChanges,true,'V444 requires protected backend evidence');
  if(c.versionName==='V443')assert.equal(a.productionBackendChanges,true,'V443 requires protected backend evidence');
  assert.equal(a.phase2ActivationApproved,false);
  if(a.productionBackendChanges===true){
-  require(c.versionName==='V445'?'./reusable-release-v445-backend.cjs':c.versionName==='V444'?'./reusable-release-v444-backend.cjs':c.versionName==='V443'?'./reusable-release-v443-backend.cjs':c.versionName==='V441'?'./reusable-release-v441-backend.cjs':c.versionName==='V440'?'./reusable-release-v440-backend.cjs':c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
+  require(c.versionName==='V447'?'./reusable-release-v447-backend.cjs':c.versionName==='V445'?'./reusable-release-v445-backend.cjs':c.versionName==='V444'?'./reusable-release-v444-backend.cjs':c.versionName==='V443'?'./reusable-release-v443-backend.cjs':c.versionName==='V441'?'./reusable-release-v441-backend.cjs':c.versionName==='V440'?'./reusable-release-v440-backend.cjs':c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
   assert.equal(a.backendDeploymentRequired,true);
  }else{
   assert.equal(a.productionBackendChanges,false);
