@@ -1159,7 +1159,12 @@ async function consAtomicIssueMutation(row,operation,reason,lines,baseline=consI
  const fingerprint=JSON.stringify(payload);
  const storageKey='zukait.painting.issue.pending:'+key;
  let pending=consIssueMutationPending.get(key)||JSON.parse(sessionStorage.getItem(storageKey)||'null');
- if(pending&&pending.fingerprint!==fingerprint)throw Error('Previous save unconfirmed. Retry the identical correction or cancellation.');
+ if(pending&&pending.fingerprint!==fingerprint){
+  // Recover only the original immutable command, never substitute a refreshed baseline.
+  const original=pending.command;
+  const sameIntent=original&&original.operation===operation&&original.issueId===row.id&&original.reason===reason&&JSON.stringify(original.lines)===JSON.stringify(lines);
+  if(!sameIntent||operation!=='CORRECT'||!original.baseline)throw Error('Previous save unconfirmed. Retry the identical correction or cancellation.');
+ }
  if(consIssueMutationBusy.has(key))throw Error('Save already in progress');
  consIssueMutationBusy.add(key);
  try{
