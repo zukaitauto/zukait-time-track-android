@@ -2,7 +2,7 @@
 -- Requires production baseline table and existing workshop schema.
 -- Inactive archive infrastructure candidate; no activation or state mutation.
 -- Requires existing private.workshop_job_edit_audit_baseline and dependency review.
-BEGIN;
+
 CREATE OR REPLACE FUNCTION private.expand_job_edit_archive(p_state jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -260,7 +260,6 @@ REVOKE ALL ON FUNCTION public.zukait_job_edit_current_page(p_job_no text, p_befo
 GRANT EXECUTE ON FUNCTION public.zukait_job_edit_current_page(p_job_no text, p_before_position bigint, p_limit integer, p_expected_revision bigint) TO service_role;
 REVOKE ALL ON FUNCTION public.zukait_job_edit_legacy_current(p_expected_revision bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.zukait_job_edit_legacy_current(p_expected_revision bigint) TO service_role;
-COMMIT;
 
 -- Production-derived candidate; baseline md5 848a89eaff3a35dfce840cc2d8c75aea.
 -- Preserve all existing estimate projection and identity checks.
@@ -514,10 +513,9 @@ begin
     'updated_by', p_changed_by
   );
 end;
-$function$
-
+$function$;
 -- Candidate only: install guard; activation is a separate administrator transaction.
-BEGIN;
+
 CREATE OR REPLACE FUNCTION private.assert_workshop_job_edit_archive()
 RETURNS trigger LANGUAGE plpgsql SET search_path TO '' AS $$
 DECLARE marker jsonb:=OLD.data->'jobEditArchive'; candidate jsonb:=NEW.data->'jobEditArchive';
@@ -546,7 +544,6 @@ DROP TRIGGER IF EXISTS zukait_job_edit_archive_assertion ON public.workshop_stat
 DROP TRIGGER IF EXISTS zz_job_edit_archive_guard ON public.workshop_state;
 CREATE TRIGGER zz_job_edit_archive_guard BEFORE UPDATE ON public.workshop_state
 FOR EACH ROW EXECUTE FUNCTION private.assert_workshop_job_edit_archive();
-COMMIT;
 
 CREATE OR REPLACE FUNCTION private.workshop_manager_edit_delta(p_before jsonb, p_after jsonb, p_job_no text)
  RETURNS jsonb
@@ -617,7 +614,7 @@ begin
   end loop;
   return delta;
 end;
-$function$
+$function$;
 ;
 CREATE OR REPLACE FUNCTION public.zukait_staff_full_job_edit_compact(p_expected_revision bigint, p_data jsonb, p_actor_id text, p_job_card text, p_reason text, p_live jsonb)
  RETURNS jsonb
