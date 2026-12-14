@@ -53,7 +53,23 @@ function verifyInventory(source, directory, run) {
     }
   }
   walk(directory);
-  assert.deepEqual([...files],[],'Missing deployed backend files');
+  // Supabase bundles only reachable modules. Permit only the five reviewed
+  // repository-only modules, and fail closed if any deployed source references them.
+  const repositoryOnly=new Set(['accountant/extensions/bill_contracts.js',
+    'accountant/extensions/payables_rules.js','accountant/extensions/supplier_contracts.js',
+    'accountant/extensions/supplier_reads.js','job_number_rules.js']);
+  const omitted=[...files];
+  assert.deepEqual(omitted.filter(name=>!repositoryOnly.has(name)),[],'Missing deployed backend files');
+  if(omitted.length){
+    for(const entry of inventory){
+      const name=entry.split('\t')[1].slice(prefix.length);
+      if(files.has(name))continue;
+      const content=run(['show',source+':'+prefix+name]).toString();
+      for(const absent of omitted){
+        assert.ok(!content.includes(path.basename(absent)),'Missing referenced backend file: '+absent);
+      }
+    }
+  }
 }
 
 function verifySchemaEvidence(rows, pin, migrationSql) {
