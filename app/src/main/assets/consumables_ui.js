@@ -1172,7 +1172,7 @@ async function consAtomicIssueMutation(row,operation,reason,lines,baseline=consI
   const result=await cloud.consumablesIssueMutationCommand(pending.command);
   if(!result?.ok||result.receipt?.id!==row.id)throw Error('Save confirmation mismatch');
   consIssueMutationPending.delete(key);sessionStorage.removeItem(storageKey);
- }catch(e){if(['ISSUE_REVISION_CONFLICT','INVALID_CORRECTION_LINES','NO_QUANTITY_CHANGE','ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','ACTUAL_RECORD_EXISTS','JOB_CARD_INELIGIBLE','CONSUMABLES_FORBIDDEN'].includes(String(e.message))){consIssueMutationPending.delete(key);sessionStorage.removeItem(storageKey)}throw e
+ }catch(e){if(['ISSUE_BASELINE_CONFLICT','ISSUE_BASELINE_REQUIRED','ISSUE_REVISION_CONFLICT','INVALID_CORRECTION_LINES','NO_QUANTITY_CHANGE','ISSUE_NOT_CORRECTABLE','ISSUE_NOT_CANCELLABLE','ACTUAL_RECORD_EXISTS','JOB_CARD_INELIGIBLE','CONSUMABLES_FORBIDDEN'].includes(String(e.message))){consIssueMutationPending.delete(key);sessionStorage.removeItem(storageKey)}throw e
  }finally{consIssueMutationBusy.delete(key)}
 }
 window.consManagerEditSuggested=async function(id){
@@ -1214,7 +1214,7 @@ window.consManagerSaveSuggested=async function(id){
    }else{C().managerCorrectIssue(state,id,{colourCode:(document.getElementById('consSugColour')?.value||'').trim(),lines},me,reason);save()}
    alert('Suggested / Issued Materials corrected and audit history updated.');
    openConsumablesSavedList('issued',row.jobCard);
- }catch(e){alert(e.message)}
+ }catch(e){if(['ISSUE_BASELINE_CONFLICT','ISSUE_BASELINE_REQUIRED'].includes(e.message)){consIssueFormBaseline.delete(id);alert('Materials changed. Reopen the correction form after refreshing.');}else alert(e.message)}
 };
 function consPrintableWindow(title,body){
  const w=window.zukaitOpenPrintPreview(title);if(!w)return null;
