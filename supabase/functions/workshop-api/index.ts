@@ -2172,8 +2172,12 @@ Deno.serve(async (req: Request) => {
       return reply(response);
     }
 
-    const qaTimeRows = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://omqgkqknbdcnotabffek.supabase.co" &&
-      Deno.env.get("ZUKAIT_QA_COMPACT_EMPLOYEE_TIME_ENABLED") === "true";
+    // Production row writes require explicit activation after migration and acceptance.
+    const timeRowsProject = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
+    const qaTimeRows = (timeRowsProject === "https://omqgkqknbdcnotabffek.supabase.co" &&
+      Deno.env.get("ZUKAIT_QA_COMPACT_EMPLOYEE_TIME_ENABLED") === "true") ||
+      (timeRowsProject === "https://pjknotnjkufadqavcmii.supabase.co" &&
+       Deno.env.get("ZUKAIT_PRODUCTION_TIME_ROWS_ENABLED") === "true");
 
     if (action === "employee_time_action") {
       const projectUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
