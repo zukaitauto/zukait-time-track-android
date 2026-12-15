@@ -61,6 +61,24 @@ jobs:
           INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'mgr',:'h1'),(:'emp',:'h2');
           COMMIT;
           SQL
+          export ACTUAL_PREFIX="qa-p22-actual-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v h1="$h1" -v prefix="$ACTUAL_PREFIX" <<'SQL'
+          BEGIN;
+          SELECT set_config('qa.actor', :'mgr', true),set_config('qa.token', :'h1', true),set_config('qa.prefix', :'prefix', true);
+          DO $fixture$
+          DECLARE m text:='qa25-f0a02d95-8312-4945-8318-dc38f086cd01'; j text:='ZQA-JC-UNRELATED'; a text:=current_setting('qa.actor'); tok text:=current_setting('qa.token'); rid text:=current_setting('qa.prefix'); w public.workshop_state%rowtype; c jsonb; sr jsonb; x jsonb; v jsonb; b public.zukait_stock_balances%rowtype;
+          BEGIN
+          SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
+          SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m FOR UPDATE;
+          IF b.physical<>20 OR b.reserved<>0 OR b.stock_value<>40 THEN RAISE EXCEPTION 'QA fixture baseline mismatch'; END IF;
+          sr:=public.zukait_stock_painting_actual_only(tok,rid||'-seed',j,m,m,6);
+          x:=jsonb_build_object('id',rid||'-a','jobCard',j,'department','Painting','locked',true,'actualAt',floor(extract(epoch FROM clock_timestamp())*1000)::bigint,'lines',jsonb_build_array(jsonb_build_object('materialId',m,'brandId',m,'unit','Liter','actualQuantity',6,'unitPriceSnapshot',2,'lineCost',12,'actualOnly',true)),'stockReceipts',jsonb_build_array(sr),'totalCost',12);
+          c:=jsonb_set(w.data->'consumables','{actuals}',coalesce(w.data->'consumables'->'actuals','[]')||jsonb_build_array(x));
+          v:=public.zukait_commit_painting_actual_section(w.revision,a,c,false);
+          IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'QA seed failed'; END IF;
+          END $fixture$;
+          COMMIT;
+          SQL
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-package2-qa';
@@ -114,4 +132,26 @@ jobs:
           assert.equal(latest.data.data.consumables.prices.find(p=>p.id===price.data.receipt.id).pricePerUnit,3);
           console.log('PASS: authenticated material creation, exact replay, stale revision rejection, forbidden employee, brand creation, price creation and correction, persisted readback');
 
+          const ap=process.env.ACTUAL_PREFIX;
+          const material='qa25-f0a02d95-8312-4945-8318-dc38f086cd01';
+          const action='painting_actual_mutation_command';
+          const ac={operation:'CORRECT',clientRequestId:ap+'-correct',expectedRevision:latest.data.revision,actualId:ap+'-a',reason:'QA actual correction',lines:[{materialId:material,brandId:material,quantity:4}]};
+          const ar=await call(action,token,ac,epoch);
+          assert.equal(ar.status,200);
+          assert.equal(ar.data.receipt.totalCost,8);
+          const rr=await call(action,token,ac,epoch);
+          assert.equal(rr.status,200);
+          assert.equal(rr.data.replayed,true);
+          assert.deepEqual(rr.data.receipt,ar.data.receipt);
+          const conflict=await call(action,token,{...ac,clientRequestId:ap+'-stale'},epoch);
+          assert.equal(conflict.status,409);
+          assert.equal(conflict.data.code,'ACTUAL_REVISION_CONFLICT');
+          assert.equal((await call(action,process.env.EMP_TOKEN,ac,epoch)).status,403);
+          const reopen={operation:'REOPEN',clientRequestId:ap+'-reopen',expectedRevision:ar.data.server_revision,actualId:ap+'-a',reason:'QA actual reopen'};
+          const reopened=await call(action,token,reopen,epoch);
+          assert.equal(reopened.status,200);
+          const replayReopen=await call(action,token,reopen,epoch);
+          assert.equal(replayReopen.status,200);
+          assert.equal(replayReopen.data.replayed,true);
+          console.log('PASS: actual correction, replay, stale rejection, permissions and reopening');
           JS
