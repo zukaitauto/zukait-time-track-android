@@ -1,0 +1,31 @@
+name: Package 2 final application regression
+on:
+  push:
+    branches: [optimisation/package-2-actual-correction]
+    paths: ['.github/workflows/package-2-final-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [test:management, test:traffic, test:reception, test:mechanical:inspection, test:consumables:stock, test:consumables:pdf, actual-ui]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm ci --ignore-scripts
+      - name: Execute existing regression suite
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          if [ "$SUITE" = actual-ui ]; then
+            node --check app/src/main/assets/cloud_sync.js
+            node --check app/src/main/assets/consumables_ui.js
+            node --test scripts/package-2-actual-ui.test.cjs
+          else
+            npm run "$SUITE"
+          fi
