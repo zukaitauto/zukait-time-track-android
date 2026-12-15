@@ -1353,12 +1353,15 @@ async function consAtomicMaterialMaster(payload){
   if(String(me?.id||'')!==actor)throw Error('STALE_SESSION');
   // Receipt is authoritative for this one material; no workshop-wide save.
   const section=C().ensureState(state),receipt=JSON.parse(JSON.stringify(result.receipt));
-  const index=section.materials.findIndex(x=>x.id===receipt.id);
-  if(index<0)section.materials.push(receipt);else section.materials[index]=receipt;
+  const upsert=(rows,row)=>{const index=rows.findIndex(x=>x.id===row.id);const copy=JSON.parse(JSON.stringify(row));if(index<0)rows.push(copy);else rows[index]=copy;};
+  if(Number(result.server_revision)<cloud.revision)throw Error('MATERIAL_REFRESH_UNCONFIRMED');
+  upsert(payload.operation==='BRAND'?section.brands:payload.operation.startsWith('PRICE_')?section.prices:section.materials,receipt);
+  for(const row of result.changedActuals||[])upsert(section.actuals,row);
+  for(const entry of result.audit||[])if(!section.audit.some(x=>x.id===entry.id))section.audit.push(JSON.parse(JSON.stringify(entry)));
   sessionStorage.removeItem(key);
   return receipt;
  }catch(e){
-  if(['MATERIAL_REVISION_CONFLICT','MATERIAL_DUPLICATE','INVALID_MATERIAL_COMMAND','INVALID_MATERIAL_CATEGORY','PAINT_ONLY_MATERIAL','NO_CATEGORY_CHANGE','MATERIAL_NOT_FOUND','MANAGER_ONLY','MATERIAL_MASTER_DISABLED'].includes(String(e.message)))sessionStorage.removeItem(key);
+  if(['MATERIAL_REVISION_CONFLICT','MATERIAL_DUPLICATE','INVALID_MATERIAL_COMMAND','INVALID_MATERIAL_CATEGORY','PAINT_ONLY_MATERIAL','NO_CATEGORY_CHANGE','MATERIAL_NOT_FOUND','MANAGER_ONLY','MATERIAL_MASTER_DISABLED','BRAND_DUPLICATE','INVALID_BRAND_NAME','PRICE_DATE_DUPLICATE','INVALID_PRICE','INVALID_EFFECTIVE_DATE','INVOICE_PRICE_OWNED','NO_PRICE_CHANGE'].includes(String(e.message)))sessionStorage.removeItem(key);
   throw e;
  }finally{consMasterBusy.delete(key)}
 }
@@ -1457,7 +1460,7 @@ window.consMasterPairChanged=function(){
  if(price)price.value=p?Number(p.pricePerUnit).toFixed(3):'';
  if(last)last.textContent=ambiguous?'Select the exact material and brand from search results.':p?'Last effective price: OMR '+Number(p.pricePerUnit).toFixed(3)+' / '+m.unit+' · From '+consOmanPriceDate(p.effectiveFrom):'New material / brand price. Enter the price per unit.';
 };
-window.consSaveMaster=function(){
+window.consSaveMaster=async function(){
  if(role()!=='Manager')return;
  const mn=String(document.getElementById('cmMaterial')?.value||'').trim(),
   bn=String(document.getElementById('cmBrand')?.value||'').trim(),
@@ -1476,11 +1479,10 @@ window.consSaveMaster=function(){
   const effective=new Date(date+'T00:00:00+04:00').getTime();
   if(!Number.isFinite(effective))return alert('Choose a valid effective date.');
   if(b&&c.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&consOmanPriceDate(p.effectiveFrom)===date))return alert('A price period already exists on this Oman date. Review its price history before making a correction.');
-  if(!b)b=C().addBrand(state,{name:bn},{id:me?.id||'',role:'Manager'});
+  if(!b)b=await consAtomicMaterialMaster({operation:'BRAND',name:bn});
   const hasLater=c.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&p.effectiveFrom>effective);
   if(hasLater&&!confirm('This is a backdated price before a newer price period. Affected Actual costs will update from this date up to the next price period. Continue?'))return;
-  C().setPrice(state,{materialId:m.id,brandId:b.id,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()},{id:me?.id||'',role:'Manager'});
-  if(typeof save==='function')save();
+  await consAtomicMaterialMaster({operation:'PRICE_CREATE',materialId:m.id,brandId:b.id,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()});
   consMasterPairChanged();consMasterSuggest();consRenderMaster();
   const status=document.getElementById('cmSaveMessage');if(status)status.textContent='Brand price saved. Previous periods remain in price history.';
   window.consMasterCloseEditor?.();
@@ -1506,7 +1508,7 @@ window.consOpenPriceChange=function(mid,bid){
  const current=C().priceAt(state,mid,bid,Date.now());
  modal('Change Material Price','<div class="cons-entry-shell"><div class="cons-summary"><b>'+esc(m.name)+' · '+esc(b.name)+'</b><span>Current price: '+(current?'OMR '+Number(current.pricePerUnit).toFixed(3):'Not configured')+' / '+esc(m.unit)+'</span></div><p class="notice">Set a new price from the selected date. Previous price periods are retained. Actual material costs from that date up to the next price period will be recalculated with an audit record.</p><label>New Price / '+esc(m.unit)+' (OMR)<input id="cmnPrice" type="number" min="0" step="0.001" inputmode="decimal" required></label><label>Effective From (Oman date)<input id="cmnDate" type="date" value="'+consOmanPriceDate()+'" required></label><label>Reason (required)<input id="cmnReason" maxlength="500" placeholder="Explain the new price"></label><div class="cons-entry-actions"><button class="green" type="button" onclick="consSaveNewPrice(\''+esc(mid)+'\',\''+esc(bid)+'\')">SAVE NEW PRICE</button><button class="secondary" type="button" onclick="consOpenMaster()">CANCEL</button></div></div>','consOpenMaster()');
 };
-window.consSaveNewPrice=function(mid,bid){
+window.consSaveNewPrice=async function(mid,bid){
  if(role()!=='Manager')return;
  const val=id=>String(document.getElementById(id)?.value||'').trim(),raw=val('cmnPrice'),price=Number(raw),date=val('cmnDate'),reason=val('cmnReason'),effective=Date.parse(date+'T00:00:00+04:00');
  if(!raw||!Number.isFinite(price)||price<0||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(effective)||consOmanPriceDate(effective)!==date)return alert('Enter a valid new price and Effective From date.');
@@ -1516,7 +1518,7 @@ window.consSaveNewPrice=function(mid,bid){
  if(c.prices.some(x=>!x.voided&&x.materialId===mid&&x.brandId===bid&&consOmanPriceDate(x.effectiveFrom)===date))return alert('A price period already exists on this Oman date. Review its price history before making a correction.');
  const affected=c.actuals.filter(x=>!x.voided&&x.locked&&Number(x.actualAt)>=effective&&(x.lines||[]).some(l=>l.materialId===mid&&l.brandId===bid)&&!c.prices.some(p=>!p.voided&&p.materialId===mid&&p.brandId===bid&&Number(p.effectiveFrom)>effective&&Number(p.effectiveFrom)<=Number(x.actualAt))).length;
  if(!confirm('Set '+m.name+' / '+b.name+' to OMR '+price.toFixed(3)+' per '+m.unit+' from '+date+' (Oman)? '+affected+' Actual Materials record(s) will be recalculated. Earlier price periods remain unchanged.'))return;
- try{C().setPrice(state,{materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason},me);if(typeof save==='function')save();consOpenMaster()}catch(e){alert(String(e?.message||e))}
+ try{await consAtomicMaterialMaster({operation:'PRICE_CREATE',materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason});consOpenMaster()}catch(e){alert(String(e?.message||e))}
 };
 
 window.consEditMasterRow=function(mid,bid,pid){
@@ -1527,7 +1529,7 @@ window.consEditMasterRow=function(mid,bid,pid){
  const date=consOmanPriceDate(p.effectiveFrom);
  modal('Edit Material Row','<div class="cons-entry-shell"><div class="notice">Changes to a material name, unit or category apply to all brands using that material. Changes to a brand name apply wherever that brand is used. Historical transactions must stay intact. To start a new price period, cancel and choose CHANGE PRICE in Brands &amp; Price.</div><label>Material<input id="cmeName" value="'+esc(m.name)+'"></label><label>Brand<input id="cmeBrand" value="'+esc(b.name)+'"></label><label>Category<select id="cmeCategory">'+options(['Paint','Consumable'],m.category||'Consumable')+'</select></label><label>Unit<select id="cmeUnit">'+options(['Liter','kg','Piece'],m.unit)+'</select></label><label>Price / Unit (OMR)<input id="cmePrice" type="number" step="0.001" min="0" value="'+esc(Number(p.pricePerUnit).toFixed(3))+'"></label><label>Effective From<input id="cmeDate" type="date" value="'+date+'"></label><label>Reason (required)<input id="cmeReason" placeholder="Explain the correction"></label><div class="cons-entry-actions"><button class="green" onclick="consSaveMasterRow(\''+esc(mid)+'\',\''+esc(bid)+'\',\''+esc(pid)+'\')">SAVE CHANGES</button><button class="secondary" onclick="consOpenMaster()">CANCEL</button></div></div>','consOpenMaster()');
 };
-window.consSaveMasterRow=function(mid,bid,pid){
+window.consSaveMasterRow=async function(mid,bid,pid){
  if(role()!=='Manager')return;
  const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false),b=c.brands.find(x=>x.id===bid&&x.active!==false),p=c.prices.find(x=>x.id===pid&&!x.voided&&x.materialId===mid&&x.brandId===bid);
  if(!m||!b||!p)return alert('Row was changed or removed. Reopen the Material Master.');
@@ -1548,6 +1550,8 @@ window.consSaveMasterRow=function(mid,bid,pid){
  const changed=name!==m.name||brand!==b.name||category!==(m.category||'Consumable')||unitChanged||dateChanged||priceChanged;
  if(!changed)return alert('No changes detected.');
  if(!confirm('Save all corrections to this master row?'))return;
+ if(priceChanged&&name===m.name&&brand===b.name&&category===(m.category||'Consumable')&&!unitChanged&&!dateChanged){try{await consAtomicMaterialMaster({operation:'PRICE_CORRECT',priceId:pid,pricePerUnit:price,reason});consOpenMaster()}catch(e){alert(String(e?.message||e))}return;}
+ if(priceChanged)return alert('Save price corrections separately from name, unit, category or date changes.');
  const before={name:m.name,brand:b.name,category:m.category,unit:m.unit,pricePerUnit:p.pricePerUnit,effectiveFrom:p.effectiveFrom};
  // Validate everything before mutation. Keep stable material/brand/price IDs and price history.
  m.name=name;b.name=brand;m.category=category;m.unit=unit;
@@ -1559,7 +1563,7 @@ window.consSaveMasterRow=function(mid,bid,pid){
  if(typeof save==='function')save();consOpenMaster();
 };
 window.consEditMasterNames=function(mid,bid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>String(x.id)===String(mid)&&x.active!==false),b=c.brands.find(x=>String(x.id)===String(bid)&&x.active!==false);if(!m||!b)return alert('Material / Brand record not found.');const mn=prompt('Correct Material Name / spelling',m.name||'');if(mn===null)return;const bn=prompt('Correct Brand Name / spelling',b.name||'');if(bn===null)return;const newM=mn.trim(),newB=bn.trim();if(!newM||!newB)return alert('Material and Brand names cannot be blank.');if(newM===m.name&&newB===b.name)return alert('No name change detected.');const duplicateM=c.materials.find(x=>x!==m&&x.active!==false&&String(x.name||'').trim().toLowerCase()===newM.toLowerCase());if(duplicateM)return alert('Another Material already uses this name. Use that existing Material instead of creating a duplicate.');const duplicateB=c.brands.find(x=>x!==b&&x.active!==false&&String(x.name||'').trim().toLowerCase()===newB.toLowerCase());if(duplicateB)return alert('Another Brand already uses this name. Use that existing Brand instead of creating a duplicate.');const reason=prompt('Reason for Material / Brand correction (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');const before={materialName:m.name,brandName:b.name};m.name=newM;b.name=newB;m.nameCorrectedAt=Date.now();m.nameCorrectedBy=me?.id||'';b.nameCorrectedAt=Date.now();b.nameCorrectedBy=me?.id||'';if(Array.isArray(c.audit))c.audit.push({id:'audit_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type:'MATERIAL_BRAND_NAME_CORRECTED',entityId:m.id,brandId:b.id,by:me?.id||'',at:Date.now(),reason:reason.trim(),before,after:{materialName:newM,brandName:newB}});if(typeof save==='function')save();consRenderMaster();alert('Material / Brand name corrected. Existing IDs, prices and finalized costing remain unchanged.');};
-window.consEditMasterPrice=function(priceId){if(role()!=='Manager')return;const c=C().ensureState(state),p=c.prices.find(x=>x.id===priceId&&!x.voided);if(!p)return alert('Price record not found.');if(C().activeInvoicePriceOwner(c,priceId))return alert('Invoice-owned price. Reconcile through Purchase Invoice History or create a new price period.');const m=c.materials.find(x=>x.id===p.materialId)||{},b=c.brands.find(x=>x.id===p.brandId)||{};const raw=prompt('Edit current price for '+(m.name||'Material')+' / '+(b.name||'Brand')+' ('+(m.unit||'unit')+')',Number(p.pricePerUnit).toFixed(3));if(raw===null)return;const price=Number(raw);if(!Number.isFinite(price)||price<0)return alert('Enter a valid Price / Unit.');if(price===Number(p.pricePerUnit))return alert('No price change detected.');const reason=prompt('Reason for correcting this price (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');try{C().managerCorrectPrice(state,p.id,price,me,reason.trim());if(typeof save==='function')save();consRenderMaster();alert('Price updated. Affected Actual costs recalculated from its effective date.')}catch(e){alert(String(e?.message||e))}};
+window.consEditMasterPrice=async function(priceId){if(role()!=='Manager')return;const c=C().ensureState(state),p=c.prices.find(x=>x.id===priceId&&!x.voided);if(!p)return alert('Price record not found.');if(C().activeInvoicePriceOwner(c,priceId))return alert('Invoice-owned price. Reconcile through Purchase Invoice History or create a new price period.');const m=c.materials.find(x=>x.id===p.materialId)||{},b=c.brands.find(x=>x.id===p.brandId)||{};const raw=prompt('Edit current price for '+(m.name||'Material')+' / '+(b.name||'Brand')+' ('+(m.unit||'unit')+')',Number(p.pricePerUnit).toFixed(3));if(raw===null)return;const price=Number(raw);if(!Number.isFinite(price)||price<0)return alert('Enter a valid Price / Unit.');if(price===Number(p.pricePerUnit))return alert('No price change detected.');const reason=prompt('Reason for correcting this price (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');try{await consAtomicMaterialMaster({operation:'PRICE_CORRECT',priceId:p.id,pricePerUnit:price,reason:reason.trim()});consRenderMaster();alert('Price updated. Affected Actual costs recalculated from its effective date.')}catch(e){alert(String(e?.message||e))}};
 window.consChangeMaterialCategory=async function(mid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false);if(!m)return;const next=String(m.category||'Consumable')==='Paint'?'Consumable':'Paint';if(!confirm('Change '+m.name+' category from '+(m.category||'Consumable')+' to '+next+'? This changes Paint Report classification but does not change historical quantities or prices.'))return;try{await consAtomicMaterialMaster({operation:'CATEGORY',materialId:mid,category:next});consRenderMaster()}catch(e){alert(String(e?.message||e))}};
 window.consPrintMaster=function(){const x=document.getElementById('cmList'),q=document.getElementById('cmListSearch');if(!x)return;const previous=q?.value||'';let copy;try{if(q)q.value='';consRenderMaster();copy=x.cloneNode(true);copy.querySelectorAll('tr').forEach(row=>row.lastElementChild?.remove());}finally{if(q)q.value=previous;consRenderMaster()}const w=consPrintableWindow('Material Price List','<h2>ZUKAIT — Material &amp; Price List</h2><p>Current effective prices as of '+esc(consOmanPriceDate())+'</p>'+copy.innerHTML);if(!w)return alert('Allow pop-ups to print or save PDF.');w.focus();w.print()};
 window.consOpenMaterialSearch=function(){
@@ -1572,9 +1576,9 @@ window.consMaterialHistory=function(){
  const brands=c.brands.filter(b=>c.prices.some(p=>p.materialId===mid&&p.brandId===b.id&&!p.voided));
  out.innerHTML='<div class="cons-summary"><b>'+esc(m.name)+'</b><span>Configured Unit: '+esc(m.unit)+'</span></div>'+brands.map(b=>{const ps=c.prices.filter(p=>p.materialId===mid&&p.brandId===b.id&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom));return '<div class="cons-price-history"><h3>'+esc(b.name)+'</h3><table><tr><th>Effective From</th><th>Price / Unit</th><th>Changed By</th><th>Changed On</th></tr>'+ps.map(p=>'<tr><td>'+esc(new Date(p.effectiveFrom).toLocaleDateString())+'</td><td>OMR '+Number(p.pricePerUnit).toFixed(3)+' / '+esc(m.unit)+'</td><td>'+esc((users||[]).find(u=>u.id===p.createdBy)?.name||p.createdBy||'Manager')+'</td><td>'+esc(p.createdAt?new Date(p.createdAt).toLocaleString():'—')+'</td></tr>').join('')+'</table><div class="cons-price-change"><input id="np_'+esc(b.id)+'" type="number" min="0" step="0.001" placeholder="New Price / Unit"><input id="nd_'+esc(b.id)+'" type="date" value="'+new Date().toISOString().slice(0,10)+'"><button class="blue" onclick="consChangePrice(\''+esc(mid)+'\',\''+esc(b.id)+'\')">SET NEW PRICE</button></div></div>'}).join('');
 };
-window.consChangePrice=function(mid,bid){
+window.consChangePrice=async function(mid,bid){
  if(role()!=='Manager')return;const price=Number(document.getElementById('np_'+bid)?.value),date=document.getElementById('nd_'+bid)?.value;if(!Number.isFinite(price)||price<0||!date)return alert('Enter new Price / Unit and Effective From date.');
- try{const c=C().ensureState(state),latest=c.prices.filter(p=>p.materialId===mid&&p.brandId===bid&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom))[0];if(latest&&new Date(date+'T00:00:00').getTime()<Number(latest.effectiveFrom)&&!confirm('This is a backdated price. Affected Actual costs will update from this date up to the next price period. Continue?'))return;const reason=prompt('Reason for price change (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');const effective=new Date(date+'T00:00:00').getTime();C().setPrice(state,{materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()},me);if(typeof save==='function')save();consMaterialHistory()}catch(e){alert(String(e?.message||e))}
+ try{const c=C().ensureState(state),latest=c.prices.filter(p=>p.materialId===mid&&p.brandId===bid&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom))[0];if(latest&&Date.parse(date+'T00:00:00+04:00')<Number(latest.effectiveFrom)&&!confirm('This is a backdated price. Affected Actual costs will update from this date up to the next price period. Continue?'))return;const reason=prompt('Reason for price change (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');const effective=Date.parse(date+'T00:00:00+04:00');await consAtomicMaterialMaster({operation:'PRICE_CREATE',materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()});consMaterialHistory()}catch(e){alert(String(e?.message||e))}
 };
 
 let consHistoryTab='actual',consHistoryQuery='',consHistoryLimit=20;
