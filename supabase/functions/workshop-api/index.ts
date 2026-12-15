@@ -1540,7 +1540,7 @@ Deno.serve(async (req: Request) => {
         if(/^(ACTUAL_|HISTORICAL_ACTUAL_|INVALID_ACTUAL_|NO_QUANTITY_CHANGE)/.test(code)&&/^[A-Z_]+$/.test(code))return reply({ok:false,code},409);
         throw error;
       }
-      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,server_revision:committed.revision,replayed:committed.replayed===true});
+      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,changedIssues:committed.changedIssues,audit:committed.audit,server_revision:committed.revision,replayed:committed.replayed===true});
       return reply({ok:false,code:'ACTUAL_COMMIT_UNCONFIRMED'},503);
     }
 
