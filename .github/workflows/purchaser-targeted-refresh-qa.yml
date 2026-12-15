@@ -1,0 +1,28 @@
+name: Purchaser targeted refresh QA
+on:
+  push:
+    branches:
+      - optimisation/purchaser-targeted-refresh-20261215
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  client-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Syntax and targeted refresh contract
+        run: |
+          node --check app/src/main/assets/v2/features/spare-parts/main_module.js
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const s = require('node:fs').readFileSync('app/src/main/assets/v2/features/spare-parts/main_module.js','utf8');
+          assert.ok(s.includes('SPARE_PART_FILTER_NOT_HONOURED'));
+          assert.ok(s.includes('filters:options.listNo?'));
+          assert.ok(s.includes('unrelatedLists=options.listNo?read().filter(l=>String(l.listNo)!==String(options.listNo))'));
+          assert.ok(s.includes('for(const l of unrelatedLists)local.push(JSON.parse(JSON.stringify(l)))'));
+          console.log('Static contract checks passed');
+          JS
+
+      - name: Functional cache regression
+        run: node scripts/purchaser-targeted-refresh-regression.cjs
