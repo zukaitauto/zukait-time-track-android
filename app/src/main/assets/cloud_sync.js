@@ -1808,6 +1808,22 @@
       throw Error('ACTUAL_COMMIT_UNCONFIRMED');
     return result;
   }
+  let pendingMaterialsReadFlight=null;
+  async function readPendingMaterials(){
+    if(!navigator.onLine)throw Error('OFFLINE');
+    if(!['Manager','Supervisor'].includes(me?.role))throw Error('material_nil_forbidden');
+    const epoch=sessionEpoch,actor=me.id;
+    if(pendingMaterialsReadFlight?.epoch===epoch&&pendingMaterialsReadFlight.actor===actor)return pendingMaterialsReadFlight.promise;
+    const promise=(async()=>{
+      const r=await api({action:'pending_materials_read'});
+      if(stale(epoch)||me?.id!==actor)throw Error('STALE_SESSION');
+      if(!r.ok&&r.code==='unknown_action')return readLatest();
+      if(!r.ok||!Array.isArray(r.data?.jobs)||r.revision==null||!Number.isSafeInteger(Number(r.revision))||Number(r.revision)<cloudRevision)throw Error(r.code||'PENDING_MATERIALS_READ_UNCONFIRMED');
+      return {revision:Number(r.revision),data:clone(r.data)};
+    })();
+    pendingMaterialsReadFlight={epoch,actor,promise};
+    try{return await promise}finally{if(pendingMaterialsReadFlight?.promise===promise)pendingMaterialsReadFlight=null}
+  }
   async function materialNilCommand(command){
     const identity=window.zukaitJobIdentity;
     if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
@@ -1824,7 +1840,7 @@
   window.zukaitCloud={
     readJobEditAuditPage,
     get supervisorRowAllocation(){return supervisorRowAllocation},allocateExistingJob,
-    paintPoCommand,readMaterialRevision,consumablesIssueCommand,consumablesIssueMutationCommand,materialMasterCommand,paintingActualMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    paintPoCommand,readMaterialRevision,consumablesIssueCommand,consumablesIssueMutationCommand,materialMasterCommand,paintingActualMutationCommand,paintingActualCommand,materialNilCommand,readPendingMaterials,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
