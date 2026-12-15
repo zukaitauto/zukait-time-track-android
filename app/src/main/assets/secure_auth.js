@@ -22,6 +22,8 @@
     privacy()?.clearCachedStorage();
     if(typeof closeModal==='function')closeModal();
     for(const id of ['employeeView','supervisorView','managerView','modal'])document.getElementById(id)?.replaceChildren?.();
+    const purchaserHost=document.getElementById('managerView');
+    if(purchaserHost){delete purchaserHost.dataset.zukaitPurchaserActor;delete purchaserHost.dataset.zukaitPurchaserShell;}
   }
   let nativeTokenCache='';
 
