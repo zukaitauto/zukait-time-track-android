@@ -29,3 +29,5 @@ jobs:
           PY
       - name: Direct landing regression
         run: node tests/purchaser-direct-home.mjs
+      - name: Parts Waiting colour regression
+        run: node tests/parts-waiting-colors.mjs
