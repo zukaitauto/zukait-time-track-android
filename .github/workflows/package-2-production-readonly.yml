@@ -10,6 +10,7 @@ jobs:
   preflight:
     if: github.ref == 'refs/heads/optimisation/package-2-actual-correction'
     runs-on: ubuntu-latest
+    environment: github-pages
     timeout-minutes: 5
     steps:
       - name: Read production prerequisites without modifying production
@@ -19,8 +20,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$DB_READ_TOKEN"
-          test -n "$FUNCTION_READ_TOKEN"
+          test -n "$DB_READ_TOKEN" || { echo "::error::Authorized environment DB read token unavailable"; exit 1; }
+          test -n "$FUNCTION_READ_TOKEN" || { echo "::error::Authorized environment function read token unavailable"; exit 1; }
           project=pjknotnjkufadqavcmii
           cat > "$RUNNER_TEMP/check.sql" <<'SQL'
           SELECT
