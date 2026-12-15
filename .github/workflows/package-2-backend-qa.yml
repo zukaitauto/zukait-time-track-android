@@ -20,7 +20,6 @@ jobs:
     env:
       QA_REF: omqgkqknbdcnotabffek
       QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       QA_PUBLIC_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -28,12 +27,6 @@ jobs:
         run: |
           set -euo pipefail
           node -e 'const u=new URL(process.env.QA_DATABASE_URL),r=process.env.QA_REF;if(!["postgres:","postgresql:"].includes(u.protocol)||!((u.hostname==="db."+r+".supabase.co"&&u.username==="postgres")||(u.hostname.endsWith(".pooler.supabase.com")&&u.username==="postgres."+r))||u.pathname!=="/postgres"||u.searchParams.get("sslmode")!=="require")throw Error("QA database target required")'
-          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::SUPABASE_ACCESS_TOKEN is unavailable"; exit 1; }
-      - name: Deploy complete backend to dedicated QA preview
-        run: |
-          set -euo pipefail
-          cp -a supabase/functions/workshop-api supabase/functions/workshop-api-package2-qa
-          npx --yes supabase@2.67.1 functions deploy workshop-api-package2-qa --project-ref "$QA_REF" --no-verify-jwt --use-api
       - name: Authenticated read and permission smoke tests
         shell: bash
         run: |
