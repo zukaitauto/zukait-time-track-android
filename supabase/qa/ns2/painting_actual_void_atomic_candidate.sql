@@ -31,7 +31,7 @@ BEGIN
   THEN RAISE EXCEPTION 'REQUEST_ID_CONFLICT' USING ERRCODE='23505'; END IF;
   RETURN prior.result||jsonb_build_object('replayed',true);
  END IF;
- IF w.revision<>p_expected_revision THEN RAISE EXCEPTION 'ACTUAL_REVISION_CONFLICT' USING ERRCODE='40001'; END IF;
+ IF w.revision<>p_expected_revision THEN RETURN jsonb_build_object('ok',false,'code','ACTUAL_REVISION_CONFLICT','revision',w.revision); END IF;
  c:=w.data->'consumables';
  SELECT x,ord-1 INTO old_row,idx FROM jsonb_array_elements(c->'actuals') WITH ORDINALITY t(x,ord) WHERE x->>'id'=p_actual_id;
  IF old_row IS NULL OR old_row->>'department' IS DISTINCT FROM 'Painting'
