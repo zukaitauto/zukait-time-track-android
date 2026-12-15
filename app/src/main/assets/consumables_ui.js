@@ -1052,7 +1052,18 @@ window.consConfirmFinishActual=async function(){
    throw Error(result?.code||'ACTUAL_COMMIT_UNCONFIRMED');
   }
   localStorage.removeItem(key);
-  try{if(!window.zukaitCloud.dirty)await window.zukaitCloud.pull(true);}catch(e){console.warn('Actual saved; refresh pending',e)}
+  // Publish the confirmed Actual record without forcing a workshop-wide pull.
+  // A newer local revision must not be overwritten by a replayed receipt.
+  const cloud=window.zukaitCloud;
+  if(Number(result.server_revision)>=cloud.revision){
+   const c=C().ensureState(state),row=result.receipt;
+   const index=c.actuals.findIndex(x=>x.id===row.id);
+   if(index<0)c.actuals.push(JSON.parse(JSON.stringify(row)));
+   else c.actuals[index]=JSON.parse(JSON.stringify(row));
+  }
+  // The normal synchronization cycle still reconciles the full baseline and audit.
+  // Refresh only the Pending Materials projection if this session remains active.
+  void refreshPendingMaterialsConfirmed();
   if(consPurchaseActor()!==actor||draft!==activeDraft)return;
   alert('Actual Materials finished and locked. Total material cost: OMR '+Number(result.receipt.totalCost||0).toFixed(3));
   openPaintingConsumables();
