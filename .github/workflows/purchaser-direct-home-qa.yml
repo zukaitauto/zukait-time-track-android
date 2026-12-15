@@ -31,3 +31,5 @@ jobs:
         run: node tests/purchaser-direct-home.mjs
       - name: Parts Waiting colour regression
         run: node tests/parts-waiting-colors.mjs
+      - name: Spare Parts list filter regression
+        run: node tests/spare-parts-list-filter-regression.mjs
