@@ -1509,18 +1509,18 @@ Deno.serve(async (req: Request) => {
       if(String(user.role)!=='Manager')return reply({ok:false,code:'MANAGER_ONLY'},403);
       if(Deno.env.get('ZUKAIT_MATERIAL_MASTER_ENABLED')!=='true')return reply({ok:false,code:'MATERIAL_MASTER_DISABLED'},423);
       const c=body.command;
-      if(!c||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||!['CREATE','CATEGORY'].includes(c.operation)||JSON.stringify(c).length>4000)return reply({ok:false,code:'INVALID_MATERIAL_COMMAND'},400);
-      const command=c.operation==='CREATE'?{operation:c.operation,name:c.name,unit:c.unit,category:c.category,department:c.department}:{operation:c.operation,materialId:c.materialId,category:c.category};
+      if(!c||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||!['CREATE','CATEGORY','BRAND','PRICE_CREATE','PRICE_CORRECT'].includes(c.operation)||JSON.stringify(c).length>4000)return reply({ok:false,code:'INVALID_MATERIAL_COMMAND'},400);
+      const command=c.operation==='CREATE'?{operation:c.operation,name:c.name,unit:c.unit,category:c.category,department:c.department}:c.operation==='CATEGORY'?{operation:c.operation,materialId:c.materialId,category:c.category}:c.operation==='BRAND'?{operation:c.operation,name:c.name}:c.operation==='PRICE_CREATE'?{operation:c.operation,materialId:c.materialId,brandId:c.brandId,pricePerUnit:c.pricePerUnit,effectiveFrom:c.effectiveFrom,reason:c.reason}:{operation:c.operation,priceId:c.priceId,pricePerUnit:c.pricePerUnit,reason:c.reason};
       const {data:committed,error}=await admin.rpc('zukait_material_master_atomic',{p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_expected_revision:c.expectedRevision,p_command:command});
       if(error){
         const code=String(error.message||'');
         if(error.code==='42501')return reply({ok:false,code:'MANAGER_ONLY'},403);
         if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?'MATERIAL_REVISION_CONFLICT':'REQUEST_ID_CONFLICT'},409);
         if(error.code==='P0002')return reply({ok:false,code:'MATERIAL_NOT_FOUND'},404);
-        if(/^(INVALID_MATERIAL_|MATERIAL_|PAINT_ONLY_MATERIAL|NO_CATEGORY_CHANGE)/.test(code)&&/^[A-Z_]+$/.test(code))return reply({ok:false,code},409);
+        if(/^(INVALID_MATERIAL_|MATERIAL_|PAINT_ONLY_MATERIAL|NO_CATEGORY_CHANGE|BRAND_|INVALID_BRAND_|PRICE_|INVALID_PRICE|INVALID_EFFECTIVE_DATE|INVOICE_PRICE_OWNED|NO_PRICE_CHANGE)/.test(code)&&/^[A-Z_]+$/.test(code))return reply({ok:false,code},409);
         throw error;
       }
-      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,server_revision:committed.revision,replayed:committed.replayed===true});
+      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,changedActuals:committed.changedActuals||[],audit:committed.audit||[],server_revision:committed.revision,replayed:committed.replayed===true});
       return reply({ok:false,code:'MATERIAL_COMMIT_UNCONFIRMED'},503);
     }
 
