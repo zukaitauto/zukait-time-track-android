@@ -2097,8 +2097,8 @@ Deno.serve(async (req: Request) => {
         if (result.duplicate) return reply({ok:true,duplicate:true,job:receptionistDeliveryRow(current.data,result.job)});
         const live=computeLiveStatus(result.data,Number(current.revision||0)+1,user.id);
         if (!live.length) return reply({ok:false,code:"receptionist_live_status_unavailable"},503);
-        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_v2",{
-          p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:live});
+        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_sections",{
+          p_expected_revision:Number(current.revision||0),p_sections:{jobs:result.data.jobs},p_removed:[],p_changed_by:user.id,p_live:live});
         if (commitError) throw commitError;
         if (committed?.ok) return reply({ok:true,job:receptionistDeliveryRow(result.data,result.job)});
         if (committed?.code !== "conflict") return reply({ok:false,code:"receptionist_delivery_unavailable"},503);
@@ -2415,6 +2415,10 @@ Deno.serve(async (req: Request) => {
               ...commitArgs,
               p_job_index: result.data.jobs.indexOf(result.job),
               p_job: result.job
+            })
+          : body.operation === "DELIVER"
+          ? await admin.rpc("zukait_commit_workshop_state_sections", {
+              ...commitArgs,p_sections:{jobs:result.data.jobs},p_removed:[]
             })
           : await admin.rpc("zukait_commit_workshop_state_v2", {...commitArgs,p_data:result.data});
         if(commitError)throw commitError;
