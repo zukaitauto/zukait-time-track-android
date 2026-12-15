@@ -1,0 +1,23 @@
+name: Package 2 Actual UI QA
+on:
+  push:
+    branches: [optimisation/package-2-actual-correction]
+    paths:
+      - '.github/workflows/package-2-actual-ui-qa.yml'
+      - 'scripts/package-2-actual-ui.test.cjs'
+      - 'app/src/main/assets/consumables_ui.js'
+      - 'app/src/main/assets/cloud_sync.js'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify JavaScript syntax
+        run: |
+          node --check app/src/main/assets/consumables_ui.js
+          node --check app/src/main/assets/cloud_sync.js
+      - name: Execute Actual UI regression
+        run: node --test scripts/package-2-actual-ui.test.cjs
