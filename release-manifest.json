@@ -1,30 +1,30 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V447",
-    "versionCode": 410,
-    "sourceCommit": "e1c8d798d853b8820d6c6c3f59e5cd8e6959579b",
-    "signedAcceptanceRun": 49385111343,
-    "signedArtifactId": 16806841708,
-    "signedArtifactDigest": "sha256:195c144b558c27a0e274fd4589cb09405e15ec67d7e0757ad44385d9302ff1f9",
+    "versionName": "V448",
+    "versionCode": 411,
+    "sourceCommit": "cfc8142cab87f88bf6a608a1785ddf880e9bdc06",
+    "signedAcceptanceRun": 49574849662,
+    "signedArtifactId": 16897576326,
+    "signedArtifactDigest": "sha256:bd20a14f1bb31e3a80bfc358fcceb058da626652645233be8f2cdf95908c9a15",
     "workflowRuns": {
-      "accountant-qa.yml": 49385111366,
-      "architecture-v2-android.yml": 49385111188,
-      "build-apk.yml": 49385111454,
-      "build-signed-acceptance.yml": 49385111343,
-      "connection-outage-safety.yml": 49385111227,
-      "mechanical-accounting-contracts.yml": 49385111266,
-      "ns2-consolidated-regression.yml": 49385111195,
-      "reception-check.yml": 49385111191,
-      "stock-live-data-safety.yml": 49385111283
+      "build-apk.yml": 49574849562,
+      "accountant-qa.yml": 49574849634,
+      "architecture-v2-android.yml": 49574849500,
+      "stock-live-data-safety.yml": 49574849593,
+      "connection-outage-safety.yml": 49574849571,
+      "mechanical-accounting-contracts.yml": 49574849570,
+      "build-signed-acceptance.yml": 49574849662,
+      "reception-check.yml": 49574849452,
+      "ns2-consolidated-regression.yml": 49574849852
     }
   },
   "previous": {
-    "versionName": "V446",
-    "versionCode": 409,
-    "sourceCommit": "fa384a4a3ff8b87a303cc2cd6d7b217730ea1905",
-    "releaseTag": "release-V446-architecture-v2",
-    "apkSha256": "1148062ad5d1a952713d93b813ac2b4bac7e72861a801e92010c4d62cd698696"
+    "versionName": "V447",
+    "versionCode": 410,
+    "sourceCommit": "e1c8d798d853b8820d6c6c3f59e5cd8e6959579b",
+    "releaseTag": "release-V447-architecture-v2",
+    "apkSha256": "305993c9007f484bb2fcbd0217c92087e32ecb747ebfe26b31d366f277b10bcd"
   },
   "approval": {
     "approvedForStaff": true,
@@ -32,19 +32,19 @@
     "releaseHeldByOwner": false,
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-14T20:37:28Z",
-    "publishNonce": "V447-20261215-16806841708",
+    "approvedAt": "2026-12-15T15:40:22.381Z",
+    "publishNonce": "V448-20261215-16897576326",
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
     "manualDeferral": {
-      "versionName": "V447",
-      "versionCode": 410,
-      "sourceCommit": "e1c8d798d853b8820d6c6c3f59e5cd8e6959579b",
-      "signedAcceptanceRun": 49385111343,
+      "versionName": "V448",
+      "versionCode": 411,
+      "sourceCommit": "cfc8142cab87f88bf6a608a1785ddf880e9bdc06",
+      "signedAcceptanceRun": 49574849662,
       "authorizedBy": "zukaitauto",
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "reason": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "checks": [
         "client_https_restart",
         "physical_android",
@@ -52,8 +52,8 @@
         "full_data_preservation",
         "fresh_backup_restored",
         "pc_site_reconciled",
-        "production_authenticated_acceptance",
-        "production_backend_smoke"
+        "production_backend_smoke",
+        "production_authenticated_acceptance"
       ]
     }
   },
@@ -61,56 +61,56 @@
     "client_https_restart": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
-      "verifiedBy": null,
-      "verifiedAt": null
-    },
-    "production_authenticated_acceptance": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner authorized fast-track V447 publication with manual acceptance deferred; these manual checks were not performed.",
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
+      "verifiedBy": null,
+      "verifiedAt": null
+    },
+    "production_authenticated_acceptance": {
+      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "passed": false,
+      "evidence": "Owner explicitly authorized V448 production publication with manual acceptance tests and backup restore test deferred. These manual checks were not performed.",
       "verifiedBy": null,
       "verifiedAt": null
     }
