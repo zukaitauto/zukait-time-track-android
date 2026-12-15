@@ -64,9 +64,9 @@ jobs:
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-package2-qa';
-          async function call(action, token) {
+          async function call(action, token, command, epoch) {
             const start=performance.now();
-            const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_PUBLIC_KEY,'content-type':'application/json','x-zukait-session':token},body:JSON.stringify({action}),signal:AbortSignal.timeout(30000)});
+            const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_PUBLIC_KEY,'content-type':'application/json','x-zukait-session':token},body:JSON.stringify({action,...(command?{command}:{}),...(Number.isSafeInteger(epoch)?{jobIdentityEpoch:epoch}:{})}),signal:AbortSignal.timeout(30000)});
             const raw=await r.text();
             const data=JSON.parse(raw);
             console.log(JSON.stringify({action,status:r.status,ms:Math.round(performance.now()-start),bytes:Buffer.byteLength(raw),code:data.code??null}));
@@ -81,4 +81,37 @@ jobs:
           assert.equal((await call('pending_materials_read',process.env.EMP_TOKEN)).status,403);
           assert.equal((await call('pending_materials_read','invalid-qa-session')).status,401);
           console.log('PASS: authenticated selective read, forbidden employee, invalid session');
+          const token=process.env.MGR_TOKEN;
+          const loaded=await call('load',token);
+          assert.equal(loaded.status,200);
+          const epoch=Number(loaded.data.jobIdentityEpoch??loaded.data.job_identity_epoch??loaded.data.data?.jobIdentityEpoch??loaded.data.job_identity?.epoch??0);
+          let revision=read.data.revision;
+          const prefix='qa-p22-'+process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT;
+          const command={operation:'CREATE',clientRequestId:prefix+'-material',expectedRevision:revision,name:prefix,unit:'Liter',category:'Consumable',department:'Painting'};
+          const first=await call('material_master_command',token,command,epoch);
+          assert.equal(first.status,200);
+          assert.equal(first.data.receipt.name,prefix);
+          const replay=await call('material_master_command',token,command,epoch);
+          assert.equal(replay.status,200);
+          assert.equal(replay.data.replayed,true);
+          assert.deepEqual(replay.data.receipt,first.data.receipt);
+          assert.equal(replay.data.server_revision,first.data.server_revision);
+          const stale=await call('material_master_command',token,{...command,clientRequestId:prefix+'-stale',name:prefix+'-stale'},epoch);
+          assert.equal(stale.status,409);
+          const forbidden=await call('material_master_command',process.env.EMP_TOKEN,command,epoch);
+          assert.equal(forbidden.status,403);
+          const brand=await call('material_master_command',token,{operation:'BRAND',clientRequestId:prefix+'-brand',expectedRevision:first.data.server_revision,name:prefix},epoch);
+          assert.equal(brand.status,200);
+          const price=await call('material_master_command',token,{operation:'PRICE_CREATE',clientRequestId:prefix+'-price',expectedRevision:brand.data.server_revision,materialId:first.data.receipt.id,brandId:brand.data.receipt.id,pricePerUnit:2,effectiveFrom:1796078400000,reason:'Isolated QA fixture'},epoch);
+          assert.equal(price.status,200);
+          assert.equal(price.data.receipt.pricePerUnit,2);
+          const corrected=await call('material_master_command',token,{operation:'PRICE_CORRECT',clientRequestId:prefix+'-price-correct',expectedRevision:price.data.server_revision,priceId:price.data.receipt.id,pricePerUnit:3,reason:'Isolated QA correction'},epoch);
+          assert.equal(corrected.status,200);
+          assert.equal(corrected.data.receipt.pricePerUnit,3);
+          const latest=await call('pending_materials_read',token);
+          assert.equal(latest.status,200);
+          assert.equal(latest.data.data.consumables.prices.filter(p=>p.id===price.data.receipt.id).length,1);
+          assert.equal(latest.data.data.consumables.prices.find(p=>p.id===price.data.receipt.id).pricePerUnit,3);
+          console.log('PASS: authenticated material creation, exact replay, stale revision rejection, forbidden employee, brand creation, price creation and correction, persisted readback');
+
           JS
