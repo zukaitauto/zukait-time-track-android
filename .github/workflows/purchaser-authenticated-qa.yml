@@ -1,0 +1,46 @@
+name: Purchaser authenticated QA
+on:
+  push:
+    branches: [optimisation/purchaser-targeted-refresh-20261215]
+    paths: ['.github/workflows/purchaser-authenticated-qa.yml']
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+    steps:
+      - name: Temporary Purchaser session and HTTP checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const u=new URL(process.env.QA_DATABASE_URL),r="omqgkqknbdcnotabffek";if(!["postgres:","postgresql:"].includes(u.protocol)||!((u.hostname==="db."+r+".supabase.co"&&u.username==="postgres")||(u.hostname.endsWith(".pooler.supabase.com")&&u.username==="postgres."+r))||u.pathname!=="/postgres"||u.searchParams.get("sslmode")!=="require")throw Error("QA URL required")'
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          hash=$(printf %s "$token" | sha256sum | cut -d' ' -f1)
+          id="qa-purchaser-refresh-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cleanup() {
+            psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v id="$id" -v hash="$hash" <<'SQL'
+          UPDATE public.staff_sessions SET revoked_at=now() WHERE user_id=:'id' AND token_hash=:'hash';
+          UPDATE public.staff_credentials SET active=false WHERE user_id=:'id';
+          SQL
+          }
+          trap cleanup EXIT
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v id="$id" -v hash="$hash" <<'SQL'
+          BEGIN;
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change) VALUES (:'id','Purchaser isolated QA','Purchaser','Bodyshop',gen_random_uuid()::text,gen_random_uuid()::text,true,false);
+          INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'id',:'hash');
+          COMMIT;
+          SQL
+          export QA_TOKEN="$token"
+          env -u QA_DATABASE_URL node <<'JS'
+          const assert=require('node:assert/strict');
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-job-save-archive-qa';
+          async function page(filters,token=process.env.QA_TOKEN){
+            const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json','apikey':'sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO','x-zukait-session':token},body:JSON.stringify({action:'v2_report_page',report:'SPARE_PARTS',limit:500,filters})});
+            return {status:res.status,body:await res.json()};
+          }
+          (async()=>{const all=await page({});assert.equal(all.status,200);assert.ok(all.body.ok&&all.body.rows.length);const list=all.body.rows.find(r=>r.payload?.listNo).payload.listNo;const scoped=await page({listNo:list});assert.equal(scoped.status,200);assert.deepEqual(scoped.body.rows.map(r=>r.event_id),all.body.rows.filter(r=>r.payload?.listNo===list).map(r=>r.event_id));const empty=await page({listNo:'qa-nonexistent-'+process.env.GITHUB_RUN_ID});assert.equal(empty.status,200);assert.equal(empty.body.rows.length,0);const denied=await page({},'invalid-token');assert.ok([401,403].includes(denied.status));console.log('Authenticated report scope, empty result and unauthorized rejection PASS');})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
