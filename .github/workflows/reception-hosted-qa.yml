@@ -31,10 +31,19 @@ jobs:
           import {randomUUID} from 'node:crypto';
           const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-reception-selective-qa';
           async function call(body,token=process.env.QA_TOKEN){const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_KEY,'x-zukait-session':token,'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();return {status:r.status,ok:j.ok,duplicate:j.duplicate,code:j.code};}
-          const body={jobIdentityEpoch:Number(process.env.QA_EPOCH),action:'reception_promise_date',job_card:'ZQA-V316-RELEASE-CASH',promise_date:'2026-12-17',expected_promise_date:'',request_id:randomUUID()};
+          const body={jobIdentityEpoch:Number(process.env.QA_EPOCH),action:'reception_promise_date',job_card:'ZQA-V316-RELEASE-CASH',promise_date:'2026-12-18',expected_promise_date:'2026-12-17',request_id:randomUUID()};
           const denied=await call(body,'invalid');assert.ok([401,403].includes(denied.status),JSON.stringify(denied));
           const first=await call(body);assert.equal(first.ok,true,JSON.stringify(first));
           const replay=await call(body);assert.equal(replay.duplicate,true,JSON.stringify(replay));
-          const stale=await call({...body,request_id:randomUUID(),promise_date:'2026-12-18'});assert.equal(stale.ok,false,JSON.stringify(stale));
+          const stale=await call({...body,request_id:randomUUID(),promise_date:'2026-12-19'});assert.equal(stale.ok,false,JSON.stringify(stale));
           console.log('PASS authenticated Promise Date, duplicate, stale and invalid session');
+          for(const req of [
+            {action:'reception_vehicle_movement',job_card:'ZQA-V316-RELEASE-CASH',location:'VWC',expected_location:'VIW',movement_date:'2026-12-15',reason:'QA selective test'},
+            {action:'insurance_lpo',job_card:'ZQA-V316-RELEASE-INSURANCE',amount:'10.500',received_date:'2026-12-15',expected_revision:1,reason:'QA selective test'}
+          ]){
+            const command={...req,jobIdentityEpoch:Number(process.env.QA_EPOCH),request_id:randomUUID()};
+            const saved=await call(command);assert.equal(saved.ok,true,JSON.stringify(saved));
+            const again=await call(command);assert.equal(again.duplicate,true,JSON.stringify(again));
+            console.log('PASS authenticated '+req.action);
+          }
           JS
