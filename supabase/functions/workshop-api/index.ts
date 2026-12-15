@@ -1504,6 +1504,27 @@ Deno.serve(async (req: Request) => {
       return reply(result.body,result.status);
     }
 
+    // Package 2.2A: gated until the atomic Actual migrations and QA acceptance are complete.
+    if(action==='painting_actual_mutation_command'){
+      if(String(user.role)!=='Manager')return reply({ok:false,code:'MANAGER_ONLY'},403);
+      if(Deno.env.get('ZUKAIT_PAINTING_ACTUAL_MUTATION_ENABLED')!=='true')return reply({ok:false,code:'ACTUAL_MUTATION_DISABLED'},423);
+      const c=body.command;
+      if(!c||!['CORRECT','REOPEN','VOID'].includes(c.operation)||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||typeof c.actualId!=='string'||!c.actualId.trim()||typeof c.reason!=='string'||!c.reason.trim()||c.reason.trim().length>240||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ACTUAL_MUTATION'},400);
+      const correcting=c.operation==='CORRECT';
+      if(correcting&&(!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||c.lines.some((l:any)=>!l||typeof l.materialId!=='string'||!l.materialId||typeof l.brandId!=='string'||!l.brandId||typeof l.quantity!=='number'||!Number.isFinite(l.quantity)||l.quantity<0)))return reply({ok:false,code:'INVALID_CORRECTION_LINES'},400);
+      const rpc=c.operation==='CORRECT'?'zukait_stock_painting_actual_correct_atomic':c.operation==='REOPEN'?'zukait_stock_painting_actual_reopen_atomic':'zukait_stock_painting_actual_void_atomic';
+      const {data:committed,error}=await admin.rpc(rpc,{p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_actual_id:c.actualId,p_reason:c.reason.trim(),p_expected_revision:c.expectedRevision,...(correcting?{p_lines:c.lines.map((l:any)=>({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity}))}:{})});
+      if(error){
+        const code=String(error.message||'');
+        if(error.code==='42501')return reply({ok:false,code:'MANAGER_ONLY'},403);
+        if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?'ACTUAL_REVISION_CONFLICT':'REQUEST_ID_CONFLICT'},409);
+        if(/^(ACTUAL_|HISTORICAL_ACTUAL_|INVALID_ACTUAL_|NO_QUANTITY_CHANGE)/.test(code)&&/^[A-Z_]+$/.test(code))return reply({ok:false,code},409);
+        throw error;
+      }
+      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,server_revision:committed.revision,replayed:committed.replayed===true});
+      return reply({ok:false,code:'ACTUAL_COMMIT_UNCONFIRMED'},503);
+    }
+
     if(action==='consumables_issue_mutation_command'){
       if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'CONSUMABLES_FORBIDDEN'},403);
       const c=body.command;
