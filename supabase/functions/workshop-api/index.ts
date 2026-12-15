@@ -2038,7 +2038,7 @@ Deno.serve(async (req: Request) => {
         const next=Number(current.revision||0)+1;
         const live=computeLiveStatus(result.data,next,user.id);
         if(!live.length)return reply({ok:false,code:'insurance_live_status_unavailable'},503);
-        const {data:committed,error:commitError}=await admin.rpc('zukait_commit_workshop_state_v2',{p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:live});
+        const {data:committed,error:commitError}=await admin.rpc('zukait_commit_workshop_state_sections',{p_expected_revision:Number(current.revision||0),...sharedWorkshopSections(current.data,result.data),p_changed_by:user.id,p_live:live});
         if(commitError)throw commitError;
         if(committed?.ok)return reply({ok:true,job:result.job,server_revision:committed.revision||next});
         if(committed?.code!=='conflict')return reply({ok:false,code:'insurance_lpo_commit_failed'},409);
@@ -2052,7 +2052,7 @@ Deno.serve(async (req: Request) => {
         const result=vehicleMovement(current.data,user,body);if(!result.ok)return reply({ok:false,code:result.code},409);
         if(result.duplicate)return reply({ok:true,duplicate:true,job:result.job});
         const live=computeLiveStatus(result.data,Number(current.revision)+1,user.id);if(!live.length)return reply({ok:false,code:'movement_live_unavailable'},503);
-        const {data:saved,error:saveError}=await admin.rpc('zukait_commit_workshop_state_v2',{p_expected_revision:Number(current.revision),p_data:result.data,p_changed_by:user.id,p_live:live});if(saveError)throw saveError;
+        const {data:saved,error:saveError}=await admin.rpc('zukait_commit_workshop_state_sections',{p_expected_revision:Number(current.revision),...sharedWorkshopSections(current.data,result.data),p_changed_by:user.id,p_live:live});if(saveError)throw saveError;
         if(saved?.ok)return reply({ok:true,job:result.job});if(saved?.code!=='conflict')return reply({ok:false,code:'movement_save_failed'},409);
       }return reply({ok:false,code:'movement_conflict'},409);
     }
@@ -2068,8 +2068,8 @@ Deno.serve(async (req: Request) => {
         const nextRevision=Number(current.revision||0)+1;
         const live=computeLiveStatus(result.data,nextRevision,String(user.id));
         if(!live.length)return reply({ok:false,code:"reception_live_status_unavailable"},503);
-        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_v2",{
-          p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:String(user.id),p_live:live});
+        const {data:committed,error:commitError}=await admin.rpc('zukait_commit_workshop_state_sections',{
+          p_expected_revision:Number(current.revision||0),...sharedWorkshopSections(current.data,result.data),p_changed_by:String(user.id),p_live:live});
         if(commitError)throw commitError;
         if(committed?.ok)return reply({ok:true,job_card:result.job_card,promise_date:result.promise_date,server_revision:committed.revision||nextRevision});
         if(committed?.code!=="conflict")return reply({ok:false,code:"reception_promise_commit_failed"},409);
