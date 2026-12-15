@@ -1,4 +1,4 @@
-name: Purchaser consolidated acceptance
+name: Package 1 consolidated acceptance
 on:
   push:
     branches: [optimisation/purchaser-targeted-refresh-20261215]
@@ -14,10 +14,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --include=dev
+      - run: node tests/time-management.mjs
+      - run: node tests/workshop-time-rows.mjs
       - run: node scripts/purchaser-targeted-refresh-regression.cjs
       - run: node tests/spare-invoice-vehicle-label.mjs
       - run: node tests/invoice-entry.mjs
