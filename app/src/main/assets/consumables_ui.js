@@ -1178,6 +1178,16 @@ async function consAtomicActualMutation(row,operation,reason,lines,formRevision)
   const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
   if(!actual||JSON.stringify(canonical(actual))!==JSON.stringify(canonical(result.receipt)))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
   if(operation==='REOPEN'&&(result.receipt.restoredReservations||[]).some(link=>!latest.data.consumables.issues?.some(i=>i.id===link.issueId&&i.stockReceipts?.some(r=>r.reservationId===link.newReservationId))))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  // Publish only the confirmed affected records; never enqueue a legacy snapshot.
+  if(String(me?.id)+':'+row.id!==key)throw Error('STALE_SESSION');
+  if(latest.revision<Number(result.server_revision)||latest.revision<cloud.revision)throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  const section=C().ensureState(state);
+  const replaceConfirmed=(rows,confirmed)=>{const index=rows.findIndex(x=>x.id===confirmed.id);const copy=JSON.parse(JSON.stringify(confirmed));if(index<0)rows.push(copy);else rows[index]=copy;};
+  replaceConfirmed(section.actuals,actual);
+  const issueIds=new Set((result.receipt.restoredReservations||[]).map(x=>x.issueId));
+  for(const issue of latest.data.consumables.issues||[])if(issueIds.has(issue.id))replaceConfirmed(section.issues,issue);
+  const affectedIds=new Set([row.id,...issueIds]);
+  for(const entry of latest.data.consumables.audit||[])if(affectedIds.has(entry.entityId)&&!section.audit.some(x=>x.id===entry.id))section.audit.push(JSON.parse(JSON.stringify(entry)));
   sessionStorage.removeItem(storageKey);consActualFormRevision.delete(row.id);
   return result;
  }catch(e){
