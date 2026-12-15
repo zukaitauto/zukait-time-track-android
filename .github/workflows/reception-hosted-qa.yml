@@ -1,0 +1,39 @@
+name: Reception hosted QA
+on:
+  push:
+    branches: [optimisation/reception-selective-20261215]
+    paths: ['.github/workflows/reception-hosted-qa.yml']
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+      QA_KEY: ${{ secrets.ZUKAIT_QA_PUBLISHABLE_KEY }}
+    steps:
+      - name: Authenticated QA smoke and replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const u=new URL(process.env.QA_DATABASE_URL),r="omqgkqknbdcnotabffek";if(!((u.hostname==="db."+r+".supabase.co"&&u.username==="postgres")||(u.hostname.endsWith(".pooler.supabase.com")&&u.username==="postgres."+r))||u.searchParams.get("sslmode")!=="require"||!process.env.QA_KEY.startsWith("sb_publishable_"))throw Error("QA credentials required")'
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          hash=$(printf %s "$token" | sha256sum | cut -d' ' -f1)
+          cleanup(){ psql "$QA_DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -c "update public.staff_sessions set revoked_at=now() where token_hash='$hash'"; }
+          trap cleanup EXIT
+          psql "$QA_DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -c "insert into public.staff_sessions(token_hash,user_id) select '$hash',user_id from public.staff_credentials where active and not coalesce(must_change,false) and role='Manager' limit 1"
+          export QA_TOKEN="$token"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {randomUUID} from 'node:crypto';
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-reception-selective-qa';
+          async function call(body,token=process.env.QA_TOKEN){const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_KEY,'x-zukait-session':token,'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();return {status:r.status,ok:j.ok,duplicate:j.duplicate,code:j.code};}
+          const body={action:'reception_promise_date',job_card:'ZQA-V316-RELEASE-CASH',promise_date:'2026-12-17',expected_promise_date:'',request_id:randomUUID()};
+          const denied=await call(body,'invalid');assert.ok([401,403].includes(denied.status),JSON.stringify(denied));
+          const first=await call(body);assert.equal(first.ok,true,JSON.stringify(first));
+          const replay=await call(body);assert.equal(replay.duplicate,true,JSON.stringify(replay));
+          const stale=await call({...body,request_id:randomUUID(),promise_date:'2026-12-18'});assert.equal(stale.ok,false,JSON.stringify(stale));
+          console.log('PASS authenticated Promise Date, duplicate, stale and invalid session');
+          JS
