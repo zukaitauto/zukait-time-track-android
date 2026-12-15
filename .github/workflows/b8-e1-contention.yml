@@ -1,0 +1,33 @@
+name: B8 E1 simultaneous QA contention
+on:
+  push:
+    branches: [architecture-v2]
+    paths: ['.github/workflows/b8-e1-contention.yml']
+permissions:
+  contents: read
+jobs:
+  contention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+    steps:
+      - name: Two independent QA connections
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const u=new URL(process.env.QA_DATABASE_URL),r="omqgkqknbdcnotabffek";if(!["postgres:","postgresql:"].includes(u.protocol)||!((u.hostname==="db."+r+".supabase.co"&&u.username==="postgres")||(u.hostname.endsWith(".pooler.supabase.com")&&u.username==="postgres."+r))||u.pathname!=="/postgres"||u.searchParams.get("sslmode")!=="require")throw Error("QA database required")'
+          rev=$(psql "$QA_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "select revision from public.workshop_state where id='main'")
+          cat > /tmp/probe.sql <<'SQL'
+          begin;
+          set local statement_timeout='35s';
+          with actor as (select user_id from public.staff_credentials where active and role='Employee' and user_id like 'qa%' order by user_id offset :idx limit 1), result as materialized (select public.zukait_commit_workshop_time_rows(:rev,user_id,'employee',jsonb_build_object('lastActions',jsonb_build_object(user_id,jsonb_build_object('text','QA contention rollback','at',1)))) outcome from actor)
+          select jsonb_build_object('outcome',outcome,'pid',pg_backend_pid(),'started',extract(epoch from statement_timestamp()),'finished',extract(epoch from clock_timestamp())) from result cross join lateral (select pg_sleep(case when :idx=0 and outcome->>'ok'='true' then 8 else 0 end)) hold;
+          rollback;
+          SQL
+          psql "$QA_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -v rev="$rev" -v idx=0 -f /tmp/probe.sql > /tmp/a & a=$!
+          sleep 2
+          psql "$QA_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -v rev="$rev" -v idx=1 -f /tmp/probe.sql > /tmp/b & b=$!
+          wait "$a"; wait "$b"
+          node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync("/tmp/a")),b=JSON.parse(fs.readFileSync("/tmp/b"));console.log({a,b});if(!a.outcome.ok||!b.outcome.ok||a.pid===b.pid||!(b.started<a.finished&&b.finished>=a.finished&&b.finished-b.started>3))throw Error("Simultaneous lock contention not proven")'
+          test "$(psql "$QA_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "select revision from public.workshop_state where id='main'")" = "$rev"
