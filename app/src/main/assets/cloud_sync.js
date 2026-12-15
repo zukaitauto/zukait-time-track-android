@@ -1778,7 +1778,11 @@
     if(stale(epoch)||me?.id!==actor)throw Error('STALE_SESSION');
     if(!result?.ok||!result.receipt?.id||result.server_revision==null||!Number.isSafeInteger(Number(result.server_revision))||
        (command.operation==='CREATE'&&(result.receipt.name!==command.name.trim()||result.receipt.unit!==command.unit||result.receipt.department!==command.department))||
-       (command.operation==='CATEGORY'&&result.receipt.id!==command.materialId)||result.receipt.category!==command.category)throw Error(result?.code||'MATERIAL_COMMIT_UNCONFIRMED');
+       (command.operation==='CATEGORY'&&result.receipt.id!==command.materialId)||(['CREATE','CATEGORY'].includes(command.operation)&&result.receipt.category!==command.category)||
+       (command.operation==='BRAND'&&result.receipt.name!==command.name.trim())||
+       (command.operation==='PRICE_CREATE'&&(result.receipt.materialId!==command.materialId||result.receipt.brandId!==command.brandId||Number(result.receipt.effectiveFrom)!==command.effectiveFrom))||
+       (command.operation==='PRICE_CORRECT'&&result.receipt.id!==command.priceId)||
+       (['PRICE_CREATE','PRICE_CORRECT'].includes(command.operation)&&(Math.round(Number(result.receipt.pricePerUnit)*1000)!==Math.round(command.pricePerUnit*1000)||!Array.isArray(result.changedActuals)||!Array.isArray(result.audit))))throw Error(result?.code||'MATERIAL_COMMIT_UNCONFIRMED');
     return result;
   }
   async function paintingActualMutationCommand(command){
