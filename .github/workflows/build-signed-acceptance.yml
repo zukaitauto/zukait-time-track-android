@@ -46,6 +46,10 @@ jobs:
               out.write(f"version_name={name}\nversion_code={code}\n")
           PY
 
+      - name: Verify V448 protected release policy
+        if: steps.candidate.outputs.version_name == 'V448'
+        run: node --test scripts/reusable-release-v448.test.cjs
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:

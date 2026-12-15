@@ -6,7 +6,7 @@ const requiredWorkflows = Object.freeze([
  'stock-live-data-safety.yml','connection-outage-safety.yml',
  'mechanical-accounting-contracts.yml','build-signed-acceptance.yml','reception-check.yml'
 ]);
-const workflowsFor = version => version==='V447'
+const workflowsFor = version => ['V447','V448'].includes(version)
  ? [...requiredWorkflows,'ns2-consolidated-regression.yml'] : requiredWorkflows;
 function validateEvidence({candidate, runs, artifact}) {
  assert.match(candidate.versionName,/^V[1-9][0-9]*$/);
