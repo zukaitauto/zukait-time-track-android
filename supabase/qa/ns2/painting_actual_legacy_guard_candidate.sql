@@ -8,7 +8,7 @@ RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path='' AS $$
  'managerReopen',p_row->'managerReopen','reopenedAt',p_row->'reopenedAt',
  'stockReceipts',p_row->'stockReceipts','stockReturnReceipts',p_row->'stockReturnReceipts',
  'restoredReservations',p_row->'restoredReservations',
- 'lines',COALESCE((SELECT jsonb_agg(x - ARRAY['unitPriceSnapshot','lineCost']::text[] ORDER BY ord)
+ 'lines',COALESCE((SELECT jsonb_agg(x - ARRAY['priceId','unitPriceSnapshot','lineCost']::text[] ORDER BY ord)
  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_row->'lines')='array' THEN p_row->'lines' ELSE '[]'::jsonb END) WITH ORDINALITY t(x,ord)),'[]'::jsonb))
 $$;
 CREATE OR REPLACE FUNCTION public.zukait_guard_painting_actual_state()
