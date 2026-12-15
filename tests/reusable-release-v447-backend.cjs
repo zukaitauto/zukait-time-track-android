@@ -27,8 +27,7 @@ function fixture(t,omitted=[],referenced=false){
   return git(args);
  };
  const candidate={versionName:'V447',versionCode:410,sourceCommit:source};
- const live=JSON.parse(fs.readFileSync('latest-version.json','utf8'));
- const previous=Object.fromEntries(['versionName','versionCode','sourceCommit','releaseTag','apkSha256'].map(k=>[k,live[k]]));
+ const previous={versionName:'V446',versionCode:409,sourceCommit:'fa384a4a3ff8b87a303cc2cd6d7b217730ea1905',releaseTag:'release-V446-architecture-v2',apkSha256:'1148062ad5d1a952713d93b813ac2b4bac7e72861a801e92010c4d62cd698696'};
  const id='a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4';
  const root='file:///tmp/user_fn_pjknotnjkufadqavcmii_'+id+'_200/source/';
  const meta={id,slug:'workshop-api',name:'workshop-api',version:200,status:'ACTIVE',verify_jwt:false,import_map:true,
