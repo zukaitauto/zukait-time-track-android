@@ -1527,6 +1527,7 @@ Deno.serve(async (req: Request) => {
         if(/^(INVALID_MATERIAL_|MATERIAL_|PAINT_ONLY_MATERIAL|NO_CATEGORY_CHANGE|BRAND_|INVALID_BRAND_|PRICE_|INVALID_PRICE|INVALID_EFFECTIVE_DATE|INVOICE_PRICE_OWNED|NO_PRICE_CHANGE)/.test(code)&&/^[A-Z_]+$/.test(code))return reply({ok:false,code},409);
         throw error;
       }
+      if(committed?.ok===false&&committed.code==='MATERIAL_REVISION_CONFLICT')return reply({ok:false,code:committed.code,server_revision:committed.revision},409);
       if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,changedActuals:committed.changedActuals||[],audit:committed.audit||[],server_revision:committed.revision,replayed:committed.replayed===true});
       return reply({ok:false,code:'MATERIAL_COMMIT_UNCONFIRMED'},503);
     }
