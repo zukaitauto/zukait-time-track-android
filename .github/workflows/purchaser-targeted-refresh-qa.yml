@@ -22,3 +22,6 @@ jobs:
           assert.ok(s.includes('options.listNo&&String(l.listNo)!==String(options.listNo)'));
           console.log('Static contract checks passed');
           JS
+
+      - name: Functional cache regression
+        run: node scripts/purchaser-targeted-refresh-regression.cjs
