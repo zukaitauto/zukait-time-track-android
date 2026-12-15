@@ -107,8 +107,23 @@ function deptCard(title,icon,enabled,fn){
 let pendingMaterialsView='consumables';
 const pendingNilStorageKey=(owner,kind,no,operation)=>'zukait.pendingMaterialNil.v1:'+JSON.stringify([owner,kind,String(no).trim().toUpperCase(),operation]);
 let pendingNilBusy=false;
+let pendingMaterialsReadCache=null;
+function pendingMaterialsConfirmedState(){
+ const cloud=window.zukaitCloud,owner=consPurchaseStaffId(),identity=window.zukaitJobIdentity;
+ const cached=pendingMaterialsReadCache;
+ if(cached&&cached.owner===owner&&cached.role===role()&&cached.identity===identity?.epoch&&!identity?.stale&&cached.revision>=cloud.revision&&cached.revision>=Number(cloud.liveRevision||0))return cached.data;
+ return cloud?.confirmedState;
+}
+async function readPendingMaterialsConfirmed(){
+ const cloud=window.zukaitCloud,owner=consPurchaseStaffId(),r=role(),identity=window.zukaitJobIdentity?.epoch;
+ const result=await (typeof cloud.readPendingMaterials==='function'?cloud.readPendingMaterials():cloud.readLatest());
+ if(owner!==consPurchaseStaffId()||r!==role()||identity!==window.zukaitJobIdentity?.epoch||window.zukaitJobIdentity?.stale)throw Error('STALE_SESSION');
+ if(result.revision<cloud.revision||result.revision<Number(cloud.liveRevision||0))throw Error('PENDING_MATERIALS_READ_UNCONFIRMED');
+ pendingMaterialsReadCache={owner,role:r,identity,revision:result.revision,data:result.data};
+ return result;
+}
 async function refreshPendingMaterialsConfirmed(){
- try{await window.zukaitCloud.readLatest();pendingMaterialsRefresh()}catch(e){console.warn('Pending materials read unavailable',e)}
+ try{await readPendingMaterialsConfirmed();pendingMaterialsRefresh()}catch(e){console.warn('Pending materials read unavailable',e)}
 }
 window.pendingMaterialsNil=async function(no,kind,operation){
  if(!['Manager','Supervisor'].includes(role())||pendingNilBusy||!['paint','consumables'].includes(kind)||!['MARK','REVERSE'].includes(operation))return;
@@ -129,7 +144,7 @@ window.pendingMaterialsNil=async function(no,kind,operation){
    if(result?._status>=400&&result._status<500&&result._status!==429&&result.code!=='material_nil_retry_required')localStorage.removeItem(k);
    throw Error(result?.code||'material_nil_unconfirmed');
   }
-  const latest=await window.zukaitCloud.readLatest();
+  const latest=await readPendingMaterialsConfirmed();
   const receipt=latest?.data?.pendingMaterialNilAudit?.find(x=>x.requestId===command.requestId&&x.by===owner&&x.kind===kind&&x.operation===operation&&String(x.jobCard).trim().toUpperCase()===String(no).trim().toUpperCase());
   if(!receipt)throw Error('material_nil_refresh_unconfirmed');
   localStorage.removeItem(k);
@@ -139,7 +154,7 @@ window.pendingMaterialsNil=async function(no,kind,operation){
 };
 
 function pendingMaterialsProjection(){
- const snapshot=window.zukaitCloud?.confirmedState;
+ const snapshot=pendingMaterialsConfirmedState();
  if(!snapshot||!Array.isArray(snapshot.jobs)||!window.ZukaitPendingMaterials)return null;
  return window.ZukaitPendingMaterials.project(snapshot,snapshot.jobs);
 }
@@ -178,7 +193,7 @@ function renderPendingMaterials(){
  const out=document.getElementById('pendingMaterialsRows');if(!out)return;
  const p=pendingMaterialsProjection();
  if(!p){out.innerHTML='<div class="notice">Confirmed server records unavailable. Counts cannot be verified.</div>';return}
- const snapshot=window.zukaitCloud.confirmedState,api=window.ZukaitPendingMaterials,paint=pendingMaterialsView==='paint',delivered=pendingMaterialsView==='delivered';
+ const snapshot=pendingMaterialsConfirmedState(),api=window.ZukaitPendingMaterials,paint=pendingMaterialsView==='paint',delivered=pendingMaterialsView==='delivered';
  const backlog=api.deliveredPending(snapshot,snapshot.jobs);
  const labels={PENDING:'Pending',ASSIGNED:paint?'PO Issued':'Suggested',DONE:paint?'Paint Received':'Finalised',NIL:'NIL',ALL:'All'};
  const classify=j=>{const raw=paint?api.paintStatus(snapshot,j.no):api.materialStatus(snapshot,j.no);return raw==='NIL PURCHASE'?'NIL':raw==='FINALISED'||raw==='RECEIVED'?'DONE':raw==='SUGGESTED'||raw==='ASSIGNED'?'ASSIGNED':'PENDING'};
@@ -215,14 +230,14 @@ function renderPendingMaterials(){
 }
 window.pendingMaterialsReviewDelivered=function(no,kind){
  if(!['Manager','Supervisor'].includes(role())||!['paint','consumables'].includes(kind))return;
- const snapshot=window.zukaitCloud?.confirmedState;
+ const snapshot=pendingMaterialsConfirmedState();
  if(!snapshot||!window.ZukaitPendingMaterials.deliveredPending(snapshot,snapshot.jobs).some(x=>String(x.job.no)===String(no)))return;
  if(typeof window.zukaitOpenDeliveredMaterials==='function')return window.zukaitOpenDeliveredMaterials(no,kind);
  alert('Delivered material review is unavailable. Refresh the application.');
 };
 window.pendingMaterialsOpenRecord=function(no){
  if(!['Manager','Supervisor'].includes(role()))return;
- const snapshot=window.zukaitCloud?.confirmedState,api=window.ZukaitPendingMaterials,p=pendingMaterialsProjection();
+ const snapshot=pendingMaterialsConfirmedState(),api=window.ZukaitPendingMaterials,p=pendingMaterialsProjection();
  if(!p||!p.rows.some(j=>String(j.no)===String(no)))return;
  if(pendingMaterialsView==='paint'){
   const orders=(snapshot.paintPurchasing?.orders||[]).filter(o=>o&&!o.voided&&String(o.jobCard).trim().toUpperCase()===String(no).trim().toUpperCase());
