@@ -6,6 +6,7 @@ on:
       - '.github/workflows/package-2-backend-qa.yml'
       - 'supabase/functions/workshop-api/**'
       - 'supabase/qa/ns2/painting_actual_integrated_install.sql'
+      - 'supabase/migrations/20261215140500_package_2_actual_material_master.sql'
   workflow_dispatch:
 permissions:
   contents: read
@@ -70,6 +71,22 @@ jobs:
           BEGIN
           SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
           SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m FOR UPDATE;
+          -- Recover only the stranded fixture from the known failed date-validation run.
+          IF b.physical=14 AND b.reserved=0 AND b.stock_value=28 THEN
+            SELECT xrow INTO x FROM jsonb_array_elements(w.data->'consumables'->'actuals') xrow
+            WHERE xrow->>'id'='qa-p22-actual-49558890184-1-a'
+              AND xrow->>'jobCard'=j AND xrow->>'department'='Painting'
+              AND xrow->>'locked'='true' AND xrow->>'voided' IS DISTINCT FROM 'true'
+              AND jsonb_array_length(xrow->'lines')=1
+              AND xrow->'lines'->0->>'materialId'=m AND xrow->'lines'->0->>'brandId'=m
+              AND xrow->'lines'->0->>'actualQuantity'='6';
+            IF x IS NOT NULL THEN
+              v:=public.zukait_stock_painting_actual_reopen_atomic(tok,rid||'-recover-failed-run',x->>'id',w.revision,'Recover isolated QA fixture from failed date test');
+              IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'QA fixture recovery failed'; END IF;
+              SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
+              SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m FOR UPDATE;
+            END IF;
+          END IF;
           IF b.physical<>20 OR b.reserved<>0 OR b.stock_value<>40 THEN RAISE EXCEPTION 'QA fixture baseline mismatch'; END IF;
           sr:=public.zukait_stock_painting_actual_only(tok,rid||'-seed',j,m,m,6);
           x:=jsonb_build_object('id',rid||'-a','jobCard',j,'department','Painting','locked',true,'actualAt',floor(extract(epoch FROM clock_timestamp())*1000)::bigint,'lines',jsonb_build_array(jsonb_build_object('materialId',m,'brandId',m,'unit','Liter','actualQuantity',6,'unitPriceSnapshot',2,'lineCost',12,'actualOnly',true)),'stockReceipts',jsonb_build_array(sr),'totalCost',12);
@@ -120,9 +137,19 @@ jobs:
           assert.equal(forbidden.status,403);
           const brand=await call('material_master_command',token,{operation:'BRAND',clientRequestId:prefix+'-brand',expectedRevision:first.data.server_revision,name:prefix},epoch);
           assert.equal(brand.status,200);
-          const price=await call('material_master_command',token,{operation:'PRICE_CREATE',clientRequestId:prefix+'-price',expectedRevision:brand.data.server_revision,materialId:first.data.receipt.id,brandId:brand.data.receipt.id,pricePerUnit:2,effectiveFrom:1796078400000,reason:'Isolated QA fixture'},epoch);
+          assert.ok(first.data.audit.some(a=>a.type==='MATERIAL_CREATED'&&a.entityId===first.data.receipt.id));
+          assert.deepEqual(replay.data.audit,first.data.audit);
+          assert.ok(brand.data.audit.some(a=>a.type==='BRAND_CREATED'&&a.entityId===brand.data.receipt.id));
+          const effective=Date.parse('2026-12-01T00:00:00+04:00');
+          const priceCommand={operation:'PRICE_CREATE',clientRequestId:prefix+'-price',expectedRevision:brand.data.server_revision,materialId:first.data.receipt.id,brandId:brand.data.receipt.id,pricePerUnit:2,effectiveFrom:effective,reason:'Isolated QA fixture'};
+          const invalidDate=await call('material_master_command',token,{...priceCommand,clientRequestId:prefix+'-bad-date',effectiveFrom:effective+9600000},epoch);
+          assert.equal(invalidDate.status,409);assert.equal(invalidDate.data.code,'INVALID_EFFECTIVE_DATE');
+          const price=await call('material_master_command',token,priceCommand,epoch);
           assert.equal(price.status,200);
           assert.equal(price.data.receipt.pricePerUnit,2);
+          assert.equal(price.data.receipt.effectiveFrom,effective);
+          const duplicateDate=await call('material_master_command',token,{...priceCommand,clientRequestId:prefix+'-duplicate-date',expectedRevision:price.data.server_revision},epoch);
+          assert.equal(duplicateDate.status,409);assert.equal(duplicateDate.data.code,'PRICE_DATE_DUPLICATE');
           const corrected=await call('material_master_command',token,{operation:'PRICE_CORRECT',clientRequestId:prefix+'-price-correct',expectedRevision:price.data.server_revision,priceId:price.data.receipt.id,pricePerUnit:3,reason:'Isolated QA correction'},epoch);
           assert.equal(corrected.status,200);
           assert.equal(corrected.data.receipt.pricePerUnit,3);
