@@ -714,15 +714,16 @@ window.consShowTotalConsumables=function(no){const d=jcData(no),out=document.get
 
 window.consManagerEditFinalActual=function(id){
  if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided&&x.locked);if(!a)return;
+ consActualFormRevision.set(id,window.zukaitCloud?.revision);
  const rows=(a.lines||[]).map((l,i)=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};return '<div class="cons-review-card cons-manager-correct-row"><div><b>'+esc(m.name||'—')+'</b><span>'+esc(b.name||'—')+'</span></div><div><small>ISSUED</small><b>'+Number(l.issuedQuantity||0)+' '+esc(l.unit||m.unit||'')+'</b></div><label><small>CORRECT ACTUAL QTY</small><input class="cons-correct-actual-qty" data-material="'+esc(l.materialId)+'" data-brand="'+esc(l.brandId)+'" type="number" min="0" step="0.001" value="'+esc(Number(l.actualQuantity||0))+'"></label><div><small>CURRENT COST</small><b>OMR '+Number(l.lineCost||0).toFixed(3)+'</b></div></div>'}).join('');
  modal('Manager Correction — Final Materials',consVehicleDetails(jcData(a.jobCard),'')+'<div class="notice"><b>Final confirmed material correction</b><br>Change only the incorrect quantities. The system will recalculate cost and reports automatically.</div><div class="cons-review-cards">'+rows+'</div><label>Correction Reason (required)<input id="consActualCorrectionReason" placeholder="Why is this correction required?"></label><div class="cons-export-actions"><button class="green" onclick="consManagerSaveFinalActual(\''+a.id+'\')">SAVE CORRECTION</button></div>','openTotalConsumables()');
 };
-window.consManagerSaveFinalActual=function(id){
+window.consManagerSaveFinalActual=async function(id){
  if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided&&x.locked);if(!a)return;const reason=(document.getElementById('consActualCorrectionReason')?.value||'').trim();if(!reason)return alert('Correction Reason is required.');
  const inputs=[...document.querySelectorAll('.cons-correct-actual-qty')],lines=inputs.map(x=>({materialId:x.dataset.material,brandId:x.dataset.brand,quantity:Number(x.value)}));
  if(lines.some(x=>!Number.isFinite(x.quantity)||x.quantity<0))return alert('Check corrected quantities.');
  if(!confirm('Save Manager correction to final confirmed materials? Old values will remain in audit history.'))return;
- try{C().managerCorrectActual(state,id,lines,me,reason);const row=c.actuals.find(x=>x.id===id);if(row)row.correctionReason=reason;save();alert('Final materials corrected. Consumables total and reports recalculated.');openTotalConsumables();setTimeout(()=>{const e=document.getElementById('consTotalJc');if(e){e.value=a.jobCard;consShowTotalConsumables(a.jobCard)}},0)}catch(e){alert(e.message)}
+ try{if(a.department==='Painting'){await consAtomicActualMutation(a,'CORRECT',reason,lines,consActualFormRevision.get(id))}else{C().managerCorrectActual(state,id,lines,me,reason);const row=c.actuals.find(x=>x.id===id);if(row)row.correctionReason=reason;save();}alert('Final materials corrected. Consumables total and reports recalculated.');openTotalConsumables();setTimeout(()=>{const e=document.getElementById('consTotalJc');if(e){e.value=a.jobCard;consShowTotalConsumables(a.jobCard)}},0)}catch(e){alert(e.message)}
 };
 let draft={type:null,jc:null,lines:[]};
 function jcData(no){
@@ -1149,6 +1150,40 @@ window.consShowSearch=function(exactJobCard){
  out.innerHTML=common+content+((role()==='Manager'||role()==='Supervisor')&&consSearchView==='issued'&&base?'<div class="cons-export-actions"><button class="amber" onclick="consManagerEditSuggested(\''+base.id+'\')">EDIT SUGGESTED MATERIALS</button></div>':'')+(role()==='Manager'&&consSearchView==='actual'&&actual?.locked?'<div class="cons-export-actions"><button class="amber" onclick="consManagerEditFinalActual(\''+actual.id+'\')">EDIT FINAL MATERIALS</button></div>':'')+(base?.correctedAt&&consSearchView==='issued'?'<div class="notice"><b>'+esc(base.correctedByRole||'Manager')+' corrected</b> · '+esc(new Date(base.correctedAt).toLocaleString())+(base.correctionReason?' · '+esc(base.correctionReason):'')+'</div>':'')+(actual?.correctedAt&&consSearchView==='actual'?'<div class="notice"><b>Manager corrected</b> · '+esc(new Date(actual.correctedAt).toLocaleString())+(actual.correctionReason?' · '+esc(actual.correctionReason):'')+'</div>':'')+'<div class="cons-print-price-box"><b>Price on Print / PDF</b><div class="cons-price-choice"><button type="button" data-price-mode="with" class="'+(consPrintPriceMode==='with'?'active':'')+'" onclick="consSetPrintPriceMode(\'with\')">WITH PRICE</button><button type="button" data-price-mode="without" class="'+(consPrintPriceMode==='without'?'active':'')+'" onclick="consSetPrintPriceMode(\'without\')">WITHOUT PRICE</button></div><small>Choose price visibility before printing this list.</small></div><div class="cons-export-actions"><button class="secondary" onclick="consPrintSearch()">PRINT / PDF</button><button class="green" onclick="consWhatsAppPdfSearch()">PDF → WHATSAPP</button><button class="blue" onclick="consShareSearch()">SHARE TEXT</button></div>';
 };
 
+const consActualFormRevision=new Map(),consActualBusy=new Set();
+async function consAtomicActualMutation(row,operation,reason,lines,formRevision){
+ const cloud=window.zukaitCloud;
+ if(!cloud?.ready||!Number.isSafeInteger(cloud.revision)||typeof cloud.paintingActualMutationCommand!=='function')throw Error('Materials server unavailable');
+ reason=String(reason||'').trim();
+ if(!reason||reason.length>240)throw Error('Correction reason required (maximum 240 characters).');
+ if(operation==='CORRECT'&&(!Array.isArray(lines)||!lines.length||lines.some(l=>!Number.isFinite(l.quantity)||l.quantity<0)))throw Error('INVALID_CORRECTION_LINES');
+ const key=String(me.id)+':'+row.id,storageKey='zukait.painting.actual.pending:'+key;
+ if(consActualBusy.has(key))throw Error('Save already in progress');
+ const payload={operation,actualId:row.id,reason,...(operation==='CORRECT'?{lines}:{})};
+ const fingerprint=JSON.stringify(payload);
+ let pending=JSON.parse(sessionStorage.getItem(storageKey)||'null');
+ if(pending&&pending.fingerprint!==fingerprint)throw Error('Previous save unconfirmed. Retry the identical operation.');
+ consActualBusy.add(key);
+ try{
+  if(!pending){
+   const revision=formRevision??cloud.revision;
+   if(!Number.isSafeInteger(revision)||revision!==cloud.revision||await cloud.readMaterialRevision()!==revision)throw Error('ACTUAL_REVISION_CONFLICT');
+   pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:revision}};
+   sessionStorage.setItem(storageKey,JSON.stringify(pending));
+  }
+  const result=await cloud.paintingActualMutationCommand(pending.command);
+  // Reopening also modifies Issue receipt links. Confirm both sections from server before rendering.
+  const latest=await cloud.readLatest();
+  const actual=latest?.data?.consumables?.actuals?.find(x=>x.id===row.id);
+  if(!actual||JSON.stringify(actual)!==JSON.stringify(result.receipt))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  if(operation==='REOPEN'&&(result.receipt.restoredReservations||[]).some(link=>!latest.data.consumables.issues?.some(i=>i.id===link.issueId&&i.stockReceipts?.some(r=>r.reservationId===link.newReservationId))))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  sessionStorage.removeItem(storageKey);consActualFormRevision.delete(row.id);
+  return result;
+ }catch(e){
+  if(['ACTUAL_REVISION_CONFLICT','INVALID_ACTUAL_MUTATION','INVALID_CORRECTION_LINES','NO_QUANTITY_CHANGE','ACTUAL_NOT_CORRECTABLE','MANAGER_ONLY','ACTUAL_MUTATION_DISABLED'].includes(String(e.message)))sessionStorage.removeItem(storageKey);
+  throw e;
+ }finally{consActualBusy.delete(key)}
+}
 const consIssueMutationPending=new Map(),consIssueMutationBusy=new Set(),consIssueFormBaseline=new Map();
 function consIssueBaseline(row){return {createdAt:row.createdAt??null,correctedAt:row.correctedAt??null,lines:(row.lines||[]).map(l=>({materialId:l.materialId,brandId:l.brandId,quantity:Number(l.quantity)}))}}
 async function consAtomicIssueMutation(row,operation,reason,lines,baseline=consIssueBaseline(row)){
@@ -1568,9 +1603,9 @@ window.consOpenHistory=function(options){
  consHistoryRender();
 };
 window.consHistoryCorrectIssue=async function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.issues.find(x=>x.id===id&&!x.voided);if(!a)return;const baseline=consIssueBaseline(a);try{const lines=(a.lines||[]).map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' issued quantity',String(l.quantity));if(q===null)throw new Error('CANCEL');const n=Number(q);if(!Number.isFinite(n)||n<0)throw new Error('INVALID_QUANTITY');return {materialId:l.materialId,brandId:l.brandId,quantity:n}});const colourCode=a.department==='Painting'?String(a.colourCode||''):prompt('Colour Code',String(a.colourCode||''));if(colourCode===null)return;const reason=prompt('Reason for correction (required)');if(reason===null)return;if(a.department==='Painting'){if(lines.some(l=>l.quantity<=0))throw Error('Use VOID to cancel the entire issue. Quantities must be positive.');await consAtomicIssueMutation(a,'CORRECT',reason.trim(),lines,baseline)}else{C().managerCorrectIssue(state,id,{colourCode,lines},me,reason);save()}consOpenHistory({reset:false});alert('Issued / Additional record corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
-window.consHistoryCorrectActual=function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided);if(!a)return;try{const lines=a.lines.map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' actual quantity',String(l.actualQuantity));if(q===null)throw new Error('CANCEL');return {materialId:l.materialId,brandId:l.brandId,quantity:Number(q)}});const reason=prompt('Reason for correction (required)');if(reason===null)return;C().managerCorrectActual(state,id,lines,me,reason);save();consOpenHistory({reset:false});alert('Actual Materials corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
-window.consHistoryReopen=function(id){if(role()!=='Manager')return;const reason=prompt('Reason for reopening this Actual record (required)');if(reason===null)return;try{C().managerReopenActual(state,id,me,reason);save();consOpenHistory({reset:false});alert('Actual record reopened and audited.')}catch(e){alert(e.message)}};
-window.consHistoryVoid=async function(kind,id){if(role()!=='Manager')return;const reason=prompt('Reason for voiding this record (required)');if(reason===null)return;if(!confirm('Void this record? The original remains in Edit History.'))return;try{const row=C().ensureState(state).issues.find(x=>x.id===id&&!x.voided);if(kind!=='actual'&&row?.department==='Painting'){await consAtomicIssueMutation(row,'CANCEL',reason.trim())}else{C().managerVoid(state,kind,id,me,reason);save()}consOpenHistory({reset:false});alert('Record voided. Original history retained.')}catch(e){alert(e.message)}};
+window.consHistoryCorrectActual=async function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided);if(!a)return;try{const lines=a.lines.map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' actual quantity',String(l.actualQuantity));if(q===null)throw new Error('CANCEL');return {materialId:l.materialId,brandId:l.brandId,quantity:Number(q)}});const reason=prompt('Reason for correction (required)');if(reason===null)return;if(a.department==='Painting'){await consAtomicActualMutation(a,'CORRECT',reason,lines)}else{C().managerCorrectActual(state,id,lines,me,reason);save()}consOpenHistory({reset:false});alert('Actual Materials corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
+window.consHistoryReopen=async function(id){if(role()!=='Manager')return;const a=C().ensureState(state).actuals.find(x=>x.id===id&&!x.voided);if(!a)return;const reason=prompt('Reason for reopening this Actual record (required)');if(reason===null)return;try{if(a.department==='Painting'){await consAtomicActualMutation(a,'REOPEN',reason)}else{C().managerReopenActual(state,id,me,reason);save()}consOpenHistory({reset:false});alert('Actual record reopened and audited.')}catch(e){alert(e.message)}};
+window.consHistoryVoid=async function(kind,id){if(role()!=='Manager')return;const reason=prompt('Reason for voiding this record (required)');if(reason===null)return;if(!confirm('Void this record? The original remains in Edit History.'))return;try{const c=C().ensureState(state),row=(kind==='actual'?c.actuals:c.issues).find(x=>x.id===id&&!x.voided);if(!row)return;if(kind==='actual'&&row.department==='Painting'){await consAtomicActualMutation(row,'VOID',reason)}else if(kind!=='actual'&&row.department==='Painting'){await consAtomicIssueMutation(row,'CANCEL',reason.trim())}else{C().managerVoid(state,kind,id,me,reason);save()}consOpenHistory({reset:false});alert('Record voided. Original history retained.')}catch(e){alert(e.message)}};
 function consOmanReportDay(value){const n=Number(value)||(typeof value==='string'?Date.parse(value):0);return Number.isFinite(n)&&n>0?new Date(n+4*3600000).toISOString().slice(0,10):''}
 window.consOpenReports=function(){
  if(role()!=='Manager')return;const c=C().ensureState(state),opts=(arr,label)=>'<option value="">All '+label+'</option>'+arr.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
