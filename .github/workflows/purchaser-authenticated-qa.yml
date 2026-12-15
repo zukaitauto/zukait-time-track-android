@@ -39,8 +39,8 @@ jobs:
           const assert=require('node:assert/strict');
           const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-job-save-archive-qa';
           async function page(filters,token=process.env.QA_TOKEN){
-            const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json','apikey':'sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO','x-zukait-session':token},body:JSON.stringify({action:'v2_report_page',report:'SPARE_PARTS',limit:500,filters})});
-            return {status:res.status,body:await res.json()};
+            const started=performance.now();const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json','apikey':'sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO','x-zukait-session':token},body:JSON.stringify({action:'v2_report_page',report:'SPARE_PARTS',limit:500,filters})});
+            const body=await res.json();console.log(JSON.stringify({scope:filters.listNo?'targeted':'unfiltered',status:res.status,ms:Math.round(performance.now()-started),bytes:Buffer.byteLength(JSON.stringify(body))}));return {status:res.status,body};
           }
           (async()=>{const all=await page({});assert.equal(all.status,200);assert.ok(all.body.ok&&all.body.rows.length);const list=all.body.rows.find(r=>r.payload?.listNo).payload.listNo;const scoped=await page({listNo:list});assert.equal(scoped.status,200);assert.deepEqual(scoped.body.rows.map(r=>r.event_id),all.body.rows.filter(r=>r.payload?.listNo===list).map(r=>r.event_id));const empty=await page({listNo:'qa-nonexistent-'+process.env.GITHUB_RUN_ID});assert.equal(empty.status,200);assert.equal(empty.body.rows.length,0);const denied=await page({},'invalid-token');assert.ok([401,403].includes(denied.status));console.log('Authenticated report scope, empty result and unauthorized rejection PASS');})().catch(e=>{console.error(e);process.exitCode=1});
           JS
