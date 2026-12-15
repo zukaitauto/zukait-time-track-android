@@ -1175,7 +1175,8 @@ async function consAtomicActualMutation(row,operation,reason,lines,formRevision)
   // Reopening also modifies Issue receipt links. Confirm both sections from server before rendering.
   const latest=await cloud.readLatest();
   const actual=latest?.data?.consumables?.actuals?.find(x=>x.id===row.id);
-  if(!actual||JSON.stringify(actual)!==JSON.stringify(result.receipt))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+  if(!actual||JSON.stringify(canonical(actual))!==JSON.stringify(canonical(result.receipt)))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
   if(operation==='REOPEN'&&(result.receipt.restoredReservations||[]).some(link=>!latest.data.consumables.issues?.some(i=>i.id===link.issueId&&i.stockReceipts?.some(r=>r.reservationId===link.newReservationId))))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
   sessionStorage.removeItem(storageKey);consActualFormRevision.delete(row.id);
   return result;
