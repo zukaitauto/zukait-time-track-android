@@ -18,14 +18,14 @@ const actor={id:'SUP001',role:'Supervisor',name:'QA Supervisor'};
 try{
  await client.connect(); await client.query("begin; set local lock_timeout='5s'; set local statement_timeout='25s'");
  const original=await snapshot();
- const no='QA-DELIVERY-PRECISION';
- const job={no,status:'Completed',jobType:'CASH',qcPassed:true};
- const work={jobs:[job],assign:[{id:no,job:no,emp:'QA-EMP',completed:true,completedAt:20}],sessions:[]};
- job.qcWorkflow={revision:2,fingerprint:qcWork(work,no).fingerprint,painting:{result:'PASS'},final:{result:'PASS'},history:[]};
- await client.query("update public.workshop_state set data=jsonb_set(jsonb_set(data,'{jobs}',data->'jobs'||$1::jsonb),'{assign}',coalesce(data->'assign','[]')||$2::jsonb),revision=revision+1 where id='main'",[JSON.stringify([job]),JSON.stringify(work.assign)]);
- // Seed a precision-sensitive atomic issue using the existing scoped helper, not by disabling protection.
- const f=await row("select revision,data->'consumables' c from public.workshop_state where id='main'");
- const c=await row("select jsonb_set(coalesce($1::jsonb,'{}'),'{issues}',coalesce($1::jsonb->'issues','[]')||jsonb_build_array(jsonb_build_object('id','QA-DELIVERY-PRECISION-ISSUE','department','Painting','stockReceipts','[]'::jsonb,'precisionProbe',0.12345678901234567890123456789))) c",[JSON.stringify(f.c)]);
+ const existing=original.data.jobs.find(j=>j.no==='QAN28D65FD1J'&&!j.delivered&&!j.deleted&&!j.archived&&!j.cancelled);
+ assert.ok(existing,'Existing allocated isolated QA job required');
+ const no=existing.no;
+ const work={jobs:[existing],assign:original.data.assign.filter(a=>a.job===no&&!a.cancelled),sessions:original.data.sessions.filter(a=>a.job===no&&!a.cancelled)};
+ assert.ok(qcWork(work,no).complete,'Existing QA job must have completed work');
+ const job={...existing,qcPassed:true,qcWorkflow:{revision:2,fingerprint:qcWork(work,no).fingerprint,painting:{result:'PASS'},final:{result:'PASS'},history:[]}};
+ const index=original.data.jobs.findIndex(j=>j.no===no);
+ await client.query("update public.workshop_state set data=jsonb_set(data,ARRAY['jobs',$1::text],$2::jsonb,false),revision=revision+1 where id='main'",[index,JSON.stringify(job)]);
  // Build the section entirely in SQL to preserve existing arbitrary-precision JSON.
  const seeded=await row("select public.zukait_commit_painting_issue_section(revision,'SUP001',jsonb_set(coalesce(data->'consumables','{}'),'{issues}',coalesce(data->'consumables'->'issues','[]')||jsonb_build_array(jsonb_build_object('id','QA-DELIVERY-PRECISION-ISSUE','department','Painting','stockReceipts','[]'::jsonb,'precisionProbe',0.12345678901234567890123456789)))) result from public.workshop_state where id='main'");
  assert.equal(seeded.result.ok,true);
