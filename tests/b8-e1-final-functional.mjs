@@ -11,3 +11,36 @@ for(const [i,operation,minutes] of [[1,'ADD',30],[2,'REDUCE',10],[3,'SPLIT',20]]
 assert.equal(data.assign[0].suggested,120);assert.equal(data.assign[1].suggested,20);
 assert.equal(timeManagementTransition(data,{id:'e1',role:'Employee'},{operation:'ADD'},at).code,'time_permission_denied');
 console.log('PASS ADD REDUCE SPLIT replay request reuse permissions');
+
+import fs from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+const backend=fs.readFileSync('supabase/functions/workshop-api/index.ts','utf8');
+const start=backend.indexOf('function employeeTimeTransition('),end=backend.indexOf('// ID001_ASSIGNMENT_RULE_BEGIN',start);
+assert.ok(start>=0&&end>start);
+const transition=new Function('cloneValue',stripTypeScriptTypes(backend.slice(start,end))+';return employeeTimeTransition;')(structuredClone);
+const employee={id:'e1',role:'Employee'};
+let state={jobs:[{no:'QA1',status:'Open'}],assign:[{id:'idle',job:'ID001',emp:'e1'},{id:'work',job:'QA1',emp:'e1'}],sessions:[]};
+let tick=0;
+function event(event_type,job,assignment_id,session_id,new_session_id){
+ const body={event_type,job,assignment_id,session_id,new_session_id,action_id:'qa-b8-'+(++tick)};
+ const result=transition(state,employee,body,at+tick*60000);
+ assert.equal(result.ok,true,JSON.stringify(result));state=result.data;
+ assert.equal(transition(state,employee,body,at+999999).duplicate,true);
+ assert.equal(transition(state,employee,{...body,event_type:event_type==='START'?'FINISH':'START'},at+999999).code,'employee_time_action_id_conflict');
+ return result;
+}
+event('START','ID001','idle',undefined,'s-idle');
+event('START','QA1','work',undefined,'s-work');
+assert.equal(state.sessions[0].autoStoppedForNormalWork,true);
+assert.equal(state.assign[0].completed,true);
+event('PAUSE','QA1','work','s-work');
+event('START','QA1','work',undefined,'s-resume');
+event('FINISH','QA1','work','s-resume');
+assert.equal(state.jobs[0].status,'Completed');
+assert.equal(state.sessions.filter(s=>s.end==null).length,0);
+state.assign.push({id:'idle2',job:'ID001',emp:'e1'});
+event('START','ID001','idle2',undefined,'s-idle2');
+event('STOP_ID001','ID001','idle2','s-idle2');
+assert.equal(state.sessions.filter(s=>s.end==null).length,0);
+assert.equal(transition(state,actor,{event_type:'START'},at).code,'employee_time_forbidden');
+console.log('PASS B8 START PAUSE RESUME FINISH ID001 auto-stop explicit stop replay permissions');
