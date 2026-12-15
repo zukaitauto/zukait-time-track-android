@@ -1770,6 +1770,18 @@
     await refreshConfirmedPaintingIssue(result,epoch);
     return result;
   }
+  async function paintingActualMutationCommand(command){
+    if(!me||me.role!=='Manager')throw Error('MANAGER_ONLY');
+    const epoch=sessionEpoch,actor=me.id,identity=window.zukaitJobIdentity;
+    if(identity?.required&&(identity.stale||state?.jobIdentityEpoch!==identity.epoch))throw Error('job_identity_stale');
+    const result=await api({action:'painting_actual_mutation_command',command,...(identity?.required?{jobIdentityEpoch:identity.epoch}:{})});
+    if(stale(epoch)||me?.id!==actor)throw Error('STALE_SESSION');
+    if(!result?.ok||result.receipt?.id!==command.actualId||!Number.isSafeInteger(Number(result.server_revision))||result.server_revision==null||
+       (command.operation==='CORRECT'&&(!result.receipt.locked||result.receipt.voided))||
+       (command.operation!=='CORRECT'&&result.receipt.voided!==true)||
+       (command.operation==='REOPEN'&&result.receipt.managerReopen!==true))throw Error(result?.code||'ACTUAL_COMMIT_UNCONFIRMED');
+    return result;
+  }
   async function paintingActualCommand(command){
     if(!me||!['Manager','Supervisor'].includes(me.role))throw Error('CONSUMABLES_FORBIDDEN');
     const epoch=sessionEpoch,actor=me.id,identity=window.zukaitJobIdentity;
@@ -1797,7 +1809,7 @@
   window.zukaitCloud={
     readJobEditAuditPage,
     get supervisorRowAllocation(){return supervisorRowAllocation},allocateExistingJob,
-    paintPoCommand,readMaterialRevision,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
+    paintPoCommand,readMaterialRevision,consumablesIssueCommand,consumablesIssueMutationCommand,paintingActualMutationCommand,paintingActualCommand,materialNilCommand,resetForSession,init,pull,push,vehicleIndexRequest,stockRequest,invoicePriceApply,invoicePriceReconcile,managerJobEdit,probeRevision,pullLiveStatus,stop,syncNow,readLatest,readMonthlyFollowup,readManagerProfit,readMechanicalQcOverview,openMechanicalWorkspace,openMechanicalDelivery,addSublet,editSublet,backupNow,backupList,timeManagement,employeeTimeAction,inspectObsoleteEmployeeStart,v2CommitEvent,allocateSparePartList:v2AllocateSparePartList,allocateEstimateNo:v2AllocateEstimateNo,v2PilotStatus,v2PilotClaim,
     configured:()=>true,
     get confirmedState(){return confirmedReadRevision>=cloudRevision?confirmedReadState:null},
     get revision(){return cloudRevision},
