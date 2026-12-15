@@ -1,9 +1,9 @@
--- Package 2.2A.2: isolated reopening candidate. Retire actual-only/NIL finalisation; fail closed for issued reservations pending link reconciliation. No automatic activation.
+-- Package 2.2A.2: isolated reopening candidate. Restore linked issue reservations with original locked lots; preserve superseded finalisation and audited links. No automatic activation.
 -- Reuses the stock RETURN authority, retains original prices and exact JSONB.
 CREATE OR REPLACE FUNCTION public.zukait_stock_painting_actual_reopen_atomic(
  p_session_hash text,p_request_id text,p_actual_id text,p_expected_revision bigint,
  p_reason text
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
  a text; w public.workshop_state%rowtype; c jsonb; old_row jsonb; next_row jsonb;
  prior public.zukait_stock_request_receipts%rowtype; fp text; idx bigint;
@@ -12,9 +12,9 @@ DECLARE
  net_qty numeric; n integer:=0; changed boolean:=false;
  next_lines jsonb:='[]'::jsonb; returns jsonb:='[]'::jsonb;
  total numeric:=0; committed jsonb; result jsonb; at_ms bigint;
- issue_ids uuid[]; receipt_ids uuid[];
+ issue_ids uuid[]; receipt_ids uuid[]; ir record; lot record; new_res uuid; left_qty numeric; take_qty numeric; eligible_qty numeric; issue_qty numeric; replacement jsonb; links jsonb:='[]'::jsonb; issue_before jsonb; issue_after jsonb; issue_idx bigint; issue_receipts jsonb; actor_name text; issue_audit jsonb:='[]'::jsonb;
 BEGIN
- SELECT sc.user_id INTO a FROM public.staff_sessions ss JOIN public.staff_credentials sc ON sc.user_id=ss.user_id
+ SELECT sc.user_id,sc.display_name INTO a,actor_name FROM public.staff_sessions ss JOIN public.staff_credentials sc ON sc.user_id=ss.user_id
  WHERE ss.token_hash=p_session_hash AND ss.revoked_at IS NULL AND sc.active
  AND NOT coalesce(sc.must_change,false) AND sc.role='Manager';
  IF a IS NULL THEN RAISE EXCEPTION 'MANAGER_ONLY' USING ERRCODE='42501'; END IF;
@@ -70,10 +70,17 @@ BEGIN
  OR EXISTS(SELECT 1 FROM unnest(issue_ids) i WHERE NOT (i=ANY(receipt_ids)))
  OR EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'issues','[]')) ix WHERE ix->>'department'='Painting' AND ix->>'jobCard'=old_row->>'jobCard' AND ix->>'voided' IS DISTINCT FROM 'true' AND jsonb_typeof(ix->'stockReceipts') IS DISTINCT FROM 'array')
  THEN RAISE EXCEPTION 'ACTUAL_REOPEN_RESERVATION_REVIEW_REQUIRED'; END IF;
- -- Existing issue receipts remain immutable. Until issue correction can follow replacement links,
- -- do not reopen records with issued reservations. Actual-only / NIL can be reopened safely.
- IF cardinality(issue_ids)>0 THEN RAISE EXCEPTION 'ACTUAL_REOPEN_ISSUE_LINK_REVIEW_REQUIRED'; END IF;
- IF EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'issues','[]')) ix WHERE ix->>'department'='Painting' AND ix->>'jobCard'=old_row->>'jobCard' AND ix->>'voided' IS DISTINCT FROM 'true') THEN RAISE EXCEPTION 'ACTUAL_REOPEN_ISSUE_LINK_REVIEW_REQUIRED'; END IF;
+ -- Every linked issue must have exactly one matching receipt per line.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(c->'issues','[]')) ix
+ WHERE ix->>'department'='Painting' AND ix->>'jobCard'=old_row->>'jobCard' AND ix->>'voided' IS DISTINCT FROM 'true'
+ AND (jsonb_typeof(ix->'lines') IS DISTINCT FROM 'array' OR jsonb_array_length(ix->'lines')<>jsonb_array_length(ix->'stockReceipts')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(ix->'stockReceipts') rx WHERE
+ (SELECT count(*) FROM jsonb_array_elements(ix->'lines') lx WHERE lx->>'materialId'=rx->>'materialId' AND lx->>'brandId'=rx->>'brandId')<>1)))
+ THEN RAISE EXCEPTION 'ACTUAL_REOPEN_ISSUE_LINK_REVIEW_REQUIRED'; END IF;
+ IF (SELECT count(*) FROM jsonb_array_elements(coalesce(c->'issues','[]')) ix
+ CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(ix->'stockReceipts')='array' THEN ix->'stockReceipts' ELSE '[]'::jsonb END) rx
+ WHERE ix->>'department'='Painting' AND ix->>'jobCard'=old_row->>'jobCard' AND ix->>'voided' IS DISTINCT FROM 'true')<>cardinality(issue_ids)
+ THEN RAISE EXCEPTION 'ACTUAL_REOPEN_DUPLICATE_ISSUE_LINK'; END IF;
  FOR rr IN SELECT r.* FROM jsonb_array_elements(old_row->'stockReceipts') x
  JOIN public.zukait_stock_reservations r ON r.id=(x->>'reservationId')::uuid
  ORDER BY r.material_id,r.brand_id,r.created_at DESC,r.id DESC FOR UPDATE OF r LOOP
@@ -85,14 +92,51 @@ BEGIN
     returns:=returns||jsonb_build_array(sr);
    END IF;
  END LOOP;
+ -- Create fresh reservation rows from the original issue quantities and original FIFO lots.
+ -- Historical finalized rows and movements stay immutable except for standard RETURN credits.
+ FOR ir IN SELECT ix, ord-1 AS idx FROM jsonb_array_elements(coalesce(c->'issues','[]')) WITH ORDINALITY t(ix,ord)
+ WHERE ix->>'department'='Painting' AND ix->>'jobCard'=old_row->>'jobCard' AND ix->>'voided' IS DISTINCT FROM 'true'
+ ORDER BY ix->>'id' LOOP
+  issue_before:=ir.ix; issue_receipts:='[]'::jsonb;
+  FOR replacement IN SELECT x FROM jsonb_array_elements(issue_before->'stockReceipts') x ORDER BY x->>'materialId',x->>'brandId' LOOP
+   SELECT * INTO STRICT rr FROM public.zukait_stock_reservations WHERE id=(replacement->>'reservationId')::uuid FOR UPDATE;
+   SELECT (x->>'quantity')::numeric INTO STRICT issue_qty FROM jsonb_array_elements(issue_before->'lines') x
+   WHERE x->>'materialId'=rr.material_id AND x->>'brandId'=rr.brand_id;
+   IF issue_qty IS NULL OR issue_qty<=0 OR round(issue_qty,4)<>issue_qty OR rr.job_card IS DISTINCT FROM old_row->>'jobCard'
+   OR rr.status<>'finalised' OR rr.actual_qty<>rr.returned_qty THEN RAISE EXCEPTION 'ACTUAL_REOPEN_ISSUE_BASELINE_CONFLICT'; END IF;
+   PERFORM 1 FROM public.zukait_stock_balances WHERE material_id=rr.material_id AND brand_id=rr.brand_id FOR UPDATE;
+   INSERT INTO public.zukait_stock_reservations(material_id,brand_id,job_card,reserved_qty,created_by)
+   VALUES(rr.material_id,rr.brand_id,rr.job_card,issue_qty,a) RETURNING id INTO new_res;
+   left_qty:=issue_qty; eligible_qty:=0;
+   FOR lot IN SELECT * FROM public.zukait_stock_reservation_lots WHERE reservation_id=rr.id ORDER BY assigned_at ASC NULLS FIRST,id LOOP
+    EXIT WHEN left_qty=0;
+    take_qty:=least(left_qty,lot.quantity);
+    INSERT INTO public.zukait_stock_reservation_lots(reservation_id,quantity,unit_cost,assigned_at)
+    VALUES(new_res,take_qty,lot.unit_cost,lot.assigned_at);
+    IF public.zukait_stock_cutoff_eligible(lot.assigned_at) THEN eligible_qty:=eligible_qty+take_qty; END IF;
+    left_qty:=left_qty-take_qty;
+   END LOOP;
+   IF left_qty<>0 THEN RAISE EXCEPTION 'ACTUAL_REOPEN_LOT_BALANCE_MISMATCH'; END IF;
+   UPDATE public.zukait_stock_balances SET reserved=reserved+eligible_qty,updated_at=now()
+   WHERE material_id=rr.material_id AND brand_id=rr.brand_id;
+   n:=n+1;
+   INSERT INTO public.zukait_stock_movements(material_id,brand_id,action,physical_delta,reserved_delta,cost_delta,job_card,reservation_id,actor_id,request_id,note)
+   VALUES(rr.material_id,rr.brand_id,'RESERVE',0,eligible_qty,0,rr.job_card,new_res,a,p_request_id||'-restore-'||n,'Restore original issue reservation on Actual reopening');
+   issue_receipts:=issue_receipts||jsonb_build_array(replacement||jsonb_build_object('reservationId',new_res,'restoredFromReservationId',rr.id));
+   links:=links||jsonb_build_array(jsonb_build_object('issueId',issue_before->>'id','oldReservationId',rr.id,'newReservationId',new_res,'quantity',issue_qty,'eligibleQuantity',eligible_qty));
+  END LOOP;
+  issue_after:=issue_before||jsonb_build_object('stockReceipts',issue_receipts);
+  c:=jsonb_set(c,ARRAY['issues',ir.idx::text],issue_after,false);
+  issue_audit:=issue_audit||jsonb_build_array(jsonb_build_object('id','actual-reopen-issue-'||p_request_id||'-'||ir.idx,'type','ISSUE_RESERVATION_RESTORED','entityId',issue_before->>'id','jobCard',old_row->>'jobCard','by',a,'at',floor(extract(epoch from clock_timestamp())*1000)::bigint,'reason',btrim(p_reason),'before',issue_before,'after',issue_after));
+ END LOOP;
  at_ms:=floor(extract(epoch from clock_timestamp())*1000)::bigint;
  next_row:=old_row||jsonb_build_object('voided',true,'locked',false,'managerReopen',true,'reopenedAt',at_ms,'reopenedBy',a,'reopenedByRole','Manager',
- 'reopenReason',btrim(p_reason),'voidedAt',at_ms,'voidedBy',a,'voidedByRole','Manager','voidReason','Superseded by reopening: '||btrim(p_reason),'stockReturnReceipts',coalesce(old_row->'stockReturnReceipts','[]'::jsonb)||returns);
+ 'reopenReason',btrim(p_reason),'voidedAt',at_ms,'voidedBy',a,'voidedByRole','Manager','voidReason','Superseded by reopening: '||btrim(p_reason),'stockReturnReceipts',coalesce(old_row->'stockReturnReceipts','[]'::jsonb)||returns,'restoredReservations',links);
  c:=jsonb_set(c,ARRAY['actuals',idx::text],next_row,false);
- c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]'::jsonb)||jsonb_build_array(jsonb_build_object(
+ c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]'::jsonb)||issue_audit||jsonb_build_array(jsonb_build_object(
  'id','actual-reopen-'||p_request_id,'type','ACTUAL_REOPENED','entityId',p_actual_id,
  'by',a,'role','Manager','at',at_ms,'reason',btrim(p_reason),'before',old_row,'after',next_row)));
- committed:=public.zukait_commit_workshop_state_sections(w.revision,jsonb_build_object('consumables',c),ARRAY[]::text[],a,'[]'::jsonb);
+ committed:=public.zukait_commit_painting_issue_section(w.revision,a,c);
  IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.workshop_state saved,
  jsonb_array_elements(saved.data->'consumables'->'actuals') x WHERE saved.id='main' AND x=next_row)
  THEN RAISE EXCEPTION 'ACTUAL_COMMIT_UNCONFIRMED'; END IF;
