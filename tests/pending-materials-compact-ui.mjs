@@ -4,6 +4,12 @@ import {chromium} from 'playwright';
 const source=fs.readFileSync('app/src/main/assets/consumables_ui.js','utf8');
 const projection=fs.readFileSync('app/src/main/assets/pending_materials_status.js','utf8');
 const snippet=source.slice(source.indexOf('let pendingMaterialsFilter='),source.indexOf('window.pendingMaterialsOpenRecord='));
+const readerStart=source.indexOf('let pendingMaterialsReadCache=');
+const readerEnd=source.indexOf('async function readPendingMaterialsConfirmed()',readerStart);
+const projectionStart=source.indexOf('function pendingMaterialsProjection(){');
+const projectionEnd=source.indexOf('let pendingMaterialsFilter=',projectionStart);
+assert.ok(readerStart>=0&&readerEnd>readerStart&&projectionStart>=0&&projectionEnd>projectionStart);
+const confirmedReader=source.slice(readerStart,readerEnd)+source.slice(projectionStart,projectionEnd);
 const browser=await chromium.launch({headless:true});
 try{
 for(const width of [360,390,1100]){
@@ -17,10 +23,10 @@ for(const width of [360,390,1100]){
  const consMenuIcon=()=>'<span class="cons-menu-icon">icon</span>',consMenuArrow='';
  const state={jobs:[{no:'12241',vehicle:'HINO TANKER',reg:'7564-ML'},{no:'12240',vehicle:'Lexus ES350',reg:'35038-HH'},{no:'12239',vehicle:'Toyota Corolla'},{no:'12238',vehicle:'Nissan Sunny'},{no:'12237',vehicle:'Delivered Test',delivered:true}],consumables:{issues:[{jobCard:'12240',locked:true,type:'issued'}],actuals:[{jobCard:'12239',locked:true}]},paintPurchasing:{orders:[{jobCard:'12240',lines:[{}]},{jobCard:'12239',lines:[{}],receivedAt:123}]},pendingMaterialNil:['consumables','paint'].map(kind=>({jobCard:'12238',kind,active:true,confirmedBy:'QA',confirmedAt:123}))};
  window.zukaitCloud={confirmedState:state};
- function pendingMaterialsProjection(){return window.ZukaitPendingMaterials.project(state,state.jobs)}
+ const consPurchaseStaffId=()=> 'QA';
  function refreshPendingMaterialsConfirmed(){reads++}
  function modal(t,h){document.getElementById('host').innerHTML=h}
- `+snippet+"\nwindow.openPendingMaterials();window.readCount=()=>reads;"});
+ `+confirmedReader+snippet+"\nwindow.openPendingMaterials();window.readCount=()=>reads;"});
  assert.equal(await page.locator('.pm-row:not(.pm-head)').count(),4);
  assert.equal(await page.locator('.pm-status').allTextContents().then(x=>x.join('|')),'PENDING|SUGGESTED|FINALISED|NIL');
  assert.equal(await page.locator('.pm-row.pm-pending button').count(),2);
