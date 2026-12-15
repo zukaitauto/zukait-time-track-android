@@ -19,7 +19,8 @@ jobs:
           const s = require('node:fs').readFileSync('app/src/main/assets/v2/features/spare-parts/main_module.js','utf8');
           assert.ok(s.includes('SPARE_PART_FILTER_NOT_HONOURED'));
           assert.ok(s.includes('filters:options.listNo?'));
-          assert.ok(s.includes('options.listNo&&String(l.listNo)!==String(options.listNo)'));
+          assert.ok(s.includes('unrelatedLists=options.listNo?read().filter(l=>String(l.listNo)!==String(options.listNo))'));
+          assert.ok(s.includes('for(const l of unrelatedLists)local.push(JSON.parse(JSON.stringify(l)))'));
           console.log('Static contract checks passed');
           JS
 
