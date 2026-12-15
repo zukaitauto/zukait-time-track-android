@@ -9,7 +9,7 @@ BEGIN
  IF a IS NULL THEN RAISE EXCEPTION 'MANAGER_ONLY' USING ERRCODE='42501'; END IF;
  IF p_request_id IS NULL OR p_request_id !~ '^[a-zA-Z0-9-]{16,80}$' OR p_expected_revision IS NULL OR p_expected_revision<0 OR jsonb_typeof(p_command) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'INVALID_MATERIAL_COMMAND'; END IF;
  op:=p_command->>'operation';
- IF op IS NULL OR op NOT IN ('CREATE','CATEGORY') THEN RAISE EXCEPTION 'INVALID_MATERIAL_COMMAND'; END IF;
+ IF op IS NULL OR op NOT IN ('CREATE','CATEGORY','BRAND') THEN RAISE EXCEPTION 'INVALID_MATERIAL_COMMAND'; END IF;
  fp:=md5(p_command::text);
  SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
  PERFORM pg_advisory_xact_lock(hashtextextended('zukait-stock:'||p_request_id,0));
@@ -24,6 +24,16 @@ BEGIN
  IF NOT c ? 'materials' THEN c:=jsonb_set(c,'{materials}','[]'); END IF;
  IF jsonb_typeof(c->'materials') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'INVALID_MATERIAL_MASTER'; END IF;
  at_ms:=floor(extract(epoch from clock_timestamp())*1000)::bigint;
+ IF op='BRAND' THEN
+  nm:=btrim(coalesce(p_command->>'name',''));
+  IF length(nm) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'INVALID_BRAND_NAME'; END IF;
+  IF NOT c ? 'brands' THEN c:=jsonb_set(c,'{brands}','[]'); END IF;
+  IF jsonb_typeof(c->'brands') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'INVALID_MATERIAL_MASTER'; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(c->'brands') x WHERE x->>'active' IS DISTINCT FROM 'false' AND lower(btrim(x->>'name'))=lower(nm)) THEN RAISE EXCEPTION 'BRAND_DUPLICATE'; END IF;
+  mid:='brand-'||gen_random_uuid()::text;
+  new_row:=jsonb_build_object('id',mid,'name',nm,'active',true,'createdAt',at_ms,'createdBy',a);
+  c:=jsonb_set(c,'{brands}',c->'brands'||jsonb_build_array(new_row));
+ ELSE
  cat:=p_command->>'category';
  IF cat IS NULL OR cat NOT IN ('Paint','Consumable') THEN RAISE EXCEPTION 'INVALID_MATERIAL_CATEGORY'; END IF;
  IF op='CREATE' THEN
@@ -42,9 +52,10 @@ BEGIN
   new_row:=old_row||jsonb_build_object('category',cat,'categoryChangedAt',at_ms,'categoryChangedBy',a);
   c:=jsonb_set(c,ARRAY['materials',idx::text],new_row,false);
  END IF;
- c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]')||jsonb_build_array(jsonb_build_object('id','material-master-'||p_request_id,'type',CASE WHEN op='CREATE' THEN 'MATERIAL_CREATED' ELSE 'MATERIAL_CATEGORY_CHANGED' END,'entityId',mid,'by',a,'at',at_ms,'before',old_row,'after',new_row)));
+ END IF;
+ c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]')||jsonb_build_array(jsonb_build_object('id','material-master-'||p_request_id,'type',CASE WHEN op='CREATE' THEN 'MATERIAL_CREATED' WHEN op='BRAND' THEN 'BRAND_CREATED' ELSE 'MATERIAL_CATEGORY_CHANGED' END,'entityId',mid,'by',a,'at',at_ms,'before',old_row,'after',new_row)));
  committed:=public.zukait_commit_workshop_state_sections(w.revision,jsonb_build_object('consumables',c),ARRAY[]::text[],a,'[]'::jsonb);
- IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.workshop_state s CROSS JOIN LATERAL jsonb_array_elements(s.data->'consumables'->'materials') x WHERE s.id='main' AND x=new_row) THEN RAISE EXCEPTION 'MATERIAL_COMMIT_UNCONFIRMED'; END IF;
+ IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.workshop_state s CROSS JOIN LATERAL jsonb_array_elements(s.data->'consumables'->(CASE WHEN op='BRAND' THEN 'brands' ELSE 'materials' END)) x WHERE s.id='main' AND x=new_row) THEN RAISE EXCEPTION 'MATERIAL_COMMIT_UNCONFIRMED'; END IF;
  result:=jsonb_build_object('ok',true,'receipt',new_row,'revision',committed->'revision');
  INSERT INTO public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result) VALUES(p_request_id,a,'MATERIAL_MASTER',fp,result);
  RETURN result;
