@@ -1,0 +1,55 @@
+name: Package 2 production read-only compatibility
+on:
+  push:
+    branches: [optimisation/package-2-actual-correction]
+    paths: ['.github/workflows/package-2-production-readonly.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/optimisation/package-2-actual-correction'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read production prerequisites without modifying production
+        env:
+          DB_READ_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_DB_READ_TOKEN }}
+          FUNCTION_READ_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_FUNCTION_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DB_READ_TOKEN"
+          test -n "$FUNCTION_READ_TOKEN"
+          project=pjknotnjkufadqavcmii
+          cat > "$RUNNER_TEMP/check.sql" <<'SQL'
+          SELECT
+            (SELECT count(*)=8 FROM unnest(ARRAY['workshop_state','staff_sessions','staff_credentials','zukait_stock_request_receipts','zukait_stock_reservations','zukait_stock_reservation_lots','zukait_stock_balances','zukait_stock_movements']) n WHERE to_regclass('public.'||n) IS NOT NULL) AS tables_ok,
+            (SELECT count(*)=5 FROM unnest(ARRAY['zukait_commit_painting_issue_section(bigint,text,jsonb)','zukait_commit_workshop_state_sections(bigint,jsonb,text[],text,jsonb)','zukait_stock_painting_actual_only(text,text,text,text,text,numeric)','zukait_invoice_price_apply_commit(text,uuid,integer,text,jsonb,bigint,jsonb,jsonb,jsonb)','zukait_invoice_price_reconcile_commit(text,uuid,integer,text,text,text,jsonb,jsonb,bigint,jsonb,jsonb,jsonb)']) n WHERE to_regprocedure('public.'||n) IS NOT NULL) AS signatures_ok,
+            EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='zukait_stock_command') AS stock_command_exists,
+            EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='zukait_stock_cutoff_eligible') AS cutoff_exists,
+            EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.workshop_state'::regclass AND tgname='zz_painting_actual_state_guard' AND NOT tgisinternal) AS actual_guard_already_installed,
+            EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='zukait_material_master_atomic') AS material_master_already_installed;
+          SQL
+          jq -n --rawfile query "$RUNNER_TEMP/check.sql" '{query:$query}' > "$RUNNER_TEMP/request.json"
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $DB_READ_TOKEN" -H "Content-Type: application/json" --data-binary @"$RUNNER_TEMP/request.json" "https://api.supabase.com/v1/projects/$project/database/query/read-only" > "$RUNNER_TEMP/schema.json"
+          jq -e 'if type=="array" and length==1 then .[0] else error("Unexpected schema response") end | {tables_ok,signatures_ok,stock_command_exists,cutoff_exists,actual_guard_already_installed,material_master_already_installed}' "$RUNNER_TEMP/schema.json"
+          jq -e '.[0] | .tables_ok and .signatures_ok and .stock_command_exists and .cutoff_exists' "$RUNNER_TEMP/schema.json" >/dev/null
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $FUNCTION_READ_TOKEN" "https://api.supabase.com/v1/projects/$project/secrets" > "$RUNNER_TEMP/secret-metadata.json"
+          python3 - "$RUNNER_TEMP/secret-metadata.json" <<'PY'
+          import hashlib,json,sys
+          data=json.load(open(sys.argv[1]))
+          assert isinstance(data,list)
+          for name in ('ZUKAIT_MATERIAL_MASTER_ENABLED','ZUKAIT_PAINTING_ACTUAL_MUTATION_ENABLED'):
+              rows=[x for x in data if x.get('name')==name]
+              assert len(rows)<=1
+              if not rows: status='absent (disabled by backend default)'
+              else:
+                  digest=rows[0].get('digest') or rows[0].get('value')
+                  if digest==hashlib.sha256(b'true').hexdigest(): status='enabled'
+                  elif digest==hashlib.sha256(b'false').hexdigest(): status='disabled'
+                  else: status='unknown'
+              print(name+': '+status)
+              assert status.startswith('absent') or status=='disabled', 'Production feature gate not confirmed disabled'
+          PY
+          echo "PASS: production prerequisite catalog and inactive feature gates; no production mutations"
