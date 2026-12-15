@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const f=fs.readFileSync('app/src/main/assets/v2/features/spare-parts/main_module.js','utf8');
+const sql=fs.readFileSync('supabase/migrations/20261215181000_spare_parts_report_list_filter.sql','utf8');
+assert.ok(sql.includes("e.payload->>'listNo'=trim(p_filters->>'listNo')"));
+assert.ok(f.includes("SPARE_PART_FILTER_NOT_HONOURED"));
+assert.ok(f.includes("hydrateAuthoritativeLists({listNo,requireFresh:true,partId:itemId})"));
+let opened=0,alerts=[],fail=false;
+const ctx={hydrateAuthoritativeLists:async o=>{assert.equal(o.listNo,'PL163');assert.equal(o.requireFresh,true);if(fail)throw Error('FILTER_ERROR')},openList:async()=>opened++,alert:x=>alerts.push(x),console};
+vm.runInNewContext(f.split('\n').find(x=>x.startsWith('async function bucketOpen(')),ctx);
+const button={dataset:{list:'PL163'},disabled:false};await ctx.bucketOpen(button);assert.equal(opened,1);assert.equal(button.disabled,false);fail=true;await ctx.bucketOpen(button);assert.equal(opened,1);assert.equal(button.disabled,false);assert.match(alerts[0],/FILTER_ERROR/);
+console.log('Targeted refresh, safe navigation, error recovery and SQL filter contract passed');
