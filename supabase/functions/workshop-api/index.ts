@@ -1467,6 +1467,13 @@ Deno.serve(async (req: Request) => {
     if(body.newJobNumber !== undefined && action !== "manager_job_full_edit") return reply({ok:false,code:"job_edit_invalid_fields"},400);
 
     // Default-off until the database writer inventory and QA concurrency tests pass.
+    if(action==='pending_materials_read'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'material_nil_forbidden'},403);
+      const {data:current,error}=await readMaterialWorkshop(admin,materialWorkshopFields.nil);
+      if(error)throw error;
+      return reply({ok:true,revision:Number(current.revision),data:current.data});
+    }
+
     if(action==='material_nil_command'){
       if(Deno.env.get('ZUKAIT_MATERIAL_NIL_ENABLED')!=='true')return reply({ok:false,code:'material_nil_disabled'},403);
       if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'material_nil_forbidden'},403);
@@ -1502,6 +1509,48 @@ Deno.serve(async (req: Request) => {
       if(!body.command||JSON.stringify(body.command).length>32000)return reply({ok:false,code:'INVALID_ACTUAL'},400);
       const result=await paintingActualApi(admin,user,body.command,await sha256Hex(token),sha256Hex);
       return reply(result.body,result.status);
+    }
+
+    // Package 2.2A: gated until the atomic Actual migrations and QA acceptance are complete.
+    if(action==='material_master_command'){
+      if(String(user.role)!=='Manager')return reply({ok:false,code:'MANAGER_ONLY'},403);
+      if(Deno.env.get('ZUKAIT_MATERIAL_MASTER_ENABLED')!=='true')return reply({ok:false,code:'MATERIAL_MASTER_DISABLED'},423);
+      const c=body.command;
+      if(!c||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||!['CREATE','CATEGORY','BRAND','PRICE_CREATE','PRICE_CORRECT'].includes(c.operation)||JSON.stringify(c).length>4000)return reply({ok:false,code:'INVALID_MATERIAL_COMMAND'},400);
+      const command=c.operation==='CREATE'?{operation:c.operation,name:c.name,unit:c.unit,category:c.category,department:c.department}:c.operation==='CATEGORY'?{operation:c.operation,materialId:c.materialId,category:c.category}:c.operation==='BRAND'?{operation:c.operation,name:c.name}:c.operation==='PRICE_CREATE'?{operation:c.operation,materialId:c.materialId,brandId:c.brandId,pricePerUnit:c.pricePerUnit,effectiveFrom:c.effectiveFrom,reason:c.reason}:{operation:c.operation,priceId:c.priceId,pricePerUnit:c.pricePerUnit,reason:c.reason};
+      const {data:committed,error}=await admin.rpc('zukait_material_master_atomic',{p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_expected_revision:c.expectedRevision,p_command:command});
+      if(error){
+        const code=String(error.message||'');
+        if(error.code==='42501')return reply({ok:false,code:'MANAGER_ONLY'},403);
+        if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?'MATERIAL_REVISION_CONFLICT':'REQUEST_ID_CONFLICT'},409);
+        if(error.code==='P0002')return reply({ok:false,code:'MATERIAL_NOT_FOUND'},404);
+        if(/^(INVALID_MATERIAL_|MATERIAL_|PAINT_ONLY_MATERIAL|NO_CATEGORY_CHANGE|BRAND_|INVALID_BRAND_|PRICE_|INVALID_PRICE|INVALID_EFFECTIVE_DATE|INVOICE_PRICE_OWNED|NO_PRICE_CHANGE)/.test(code)&&/^[A-Z_]+$/.test(code))return reply({ok:false,code},409);
+        throw error;
+      }
+      if(committed?.ok===false&&committed.code==='MATERIAL_REVISION_CONFLICT')return reply({ok:false,code:committed.code,server_revision:committed.revision},409);
+      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,changedActuals:committed.changedActuals||[],audit:committed.audit||[],server_revision:committed.revision,replayed:committed.replayed===true});
+      return reply({ok:false,code:'MATERIAL_COMMIT_UNCONFIRMED'},503);
+    }
+
+    if(action==='painting_actual_mutation_command'){
+      if(String(user.role)!=='Manager')return reply({ok:false,code:'MANAGER_ONLY'},403);
+      if(Deno.env.get('ZUKAIT_PAINTING_ACTUAL_MUTATION_ENABLED')!=='true')return reply({ok:false,code:'ACTUAL_MUTATION_DISABLED'},423);
+      const c=body.command;
+      if(!c||!['CORRECT','REOPEN','VOID'].includes(c.operation)||typeof c.clientRequestId!=='string'||!/^[a-zA-Z0-9-]{16,80}$/.test(c.clientRequestId)||typeof c.actualId!=='string'||!c.actualId.trim()||typeof c.reason!=='string'||!c.reason.trim()||c.reason.trim().length>240||!Number.isSafeInteger(c.expectedRevision)||c.expectedRevision<0||JSON.stringify(c).length>32000)return reply({ok:false,code:'INVALID_ACTUAL_MUTATION'},400);
+      const correcting=c.operation==='CORRECT';
+      if(correcting&&(!Array.isArray(c.lines)||!c.lines.length||c.lines.length>100||c.lines.some((l:any)=>!l||typeof l.materialId!=='string'||!l.materialId||typeof l.brandId!=='string'||!l.brandId||typeof l.quantity!=='number'||!Number.isFinite(l.quantity)||l.quantity<0)))return reply({ok:false,code:'INVALID_CORRECTION_LINES'},400);
+      const rpc=c.operation==='CORRECT'?'zukait_stock_painting_actual_correct_atomic':c.operation==='REOPEN'?'zukait_stock_painting_actual_reopen_atomic':'zukait_stock_painting_actual_void_atomic';
+      const {data:committed,error}=await admin.rpc(rpc,{p_session_hash:await sha256Hex(token),p_request_id:c.clientRequestId,p_actual_id:c.actualId,p_reason:c.reason.trim(),p_expected_revision:c.expectedRevision,...(correcting?{p_lines:c.lines.map((l:any)=>({materialId:l.materialId,brandId:l.brandId,quantity:l.quantity}))}:{})});
+      if(error){
+        const code=String(error.message||'');
+        if(error.code==='42501')return reply({ok:false,code:'MANAGER_ONLY'},403);
+        if(error.code==='40001'||error.code==='23505')return reply({ok:false,code:error.code==='40001'?'ACTUAL_REVISION_CONFLICT':'REQUEST_ID_CONFLICT'},409);
+        if(/^(ACTUAL_|HISTORICAL_ACTUAL_|INVALID_ACTUAL_|NO_QUANTITY_CHANGE)/.test(code)&&/^[A-Z_]+$/.test(code))return reply({ok:false,code},409);
+        throw error;
+      }
+      if(committed?.ok===false&&committed.code==='ACTUAL_REVISION_CONFLICT')return reply({ok:false,code:committed.code,server_revision:committed.revision},409);
+      if(committed?.ok&&committed.receipt)return reply({ok:true,receipt:committed.receipt,changedIssues:committed.changedIssues,audit:committed.audit,server_revision:committed.revision,replayed:committed.replayed===true});
+      return reply({ok:false,code:'ACTUAL_COMMIT_UNCONFIRMED'},503);
     }
 
     if(action==='consumables_issue_mutation_command'){

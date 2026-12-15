@@ -1,0 +1,237 @@
+name: Package 2 isolated backend QA
+on:
+  push:
+    branches: [optimisation/package-2-actual-correction]
+    paths:
+      - '.github/workflows/package-2-backend-qa.yml'
+      - 'supabase/functions/workshop-api/**'
+      - 'supabase/qa/ns2/painting_actual_integrated_install.sql'
+      - 'supabase/migrations/20261215140500_package_2_actual_material_master.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: package-2-isolated-backend-qa
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/optimisation/package-2-actual-correction'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QA_REF: omqgkqknbdcnotabffek
+      QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+      QA_PUBLIC_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate isolated QA target
+        run: |
+          set -euo pipefail
+          node -e 'const u=new URL(process.env.QA_DATABASE_URL),r=process.env.QA_REF;if(!["postgres:","postgresql:"].includes(u.protocol)||!((u.hostname==="db."+r+".supabase.co"&&u.username==="postgres")||(u.hostname.endsWith(".pooler.supabase.com")&&u.username==="postgres."+r))||u.pathname!=="/postgres"||u.searchParams.get("sslmode")!=="require")throw Error("QA database target required")'
+      - name: Authenticated read and permission smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          export MGR_TOKEN="$(openssl rand -hex 32)"
+          export EMP_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$MGR_TOKEN"
+          echo "::add-mask::$EMP_TOKEN"
+          mgr="qa-p22-manager-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          emp="qa-p22-employee-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          h1="$(printf %s "$MGR_TOKEN" | sha256sum | cut -d' ' -f1)"
+          h2="$(printf %s "$EMP_TOKEN" | sha256sum | cut -d' ' -f1)"
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if ! psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v emp="$emp" -v h1="$h1" -v h2="$h2" <<'SQL'
+          BEGIN;
+          UPDATE public.staff_sessions SET revoked_at=now() WHERE token_hash IN (:'h1',:'h2') AND user_id IN (:'mgr',:'emp');
+          UPDATE public.staff_credentials SET active=false WHERE user_id IN (:'mgr',:'emp') AND EXISTS (SELECT 1 FROM public.staff_sessions s WHERE s.user_id=staff_credentials.user_id AND s.token_hash IN (:'h1',:'h2'));
+          COMMIT;
+          SQL
+            then rc=1; fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v emp="$emp" -v h1="$h1" -v h2="$h2" <<'SQL'
+          BEGIN;
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change) VALUES
+          (:'mgr','Package 2 QA Manager','Manager','Bodyshop',gen_random_uuid()::text,gen_random_uuid()::text,true,false),
+          (:'emp','Package 2 QA Employee','Employee','Bodyshop',gen_random_uuid()::text,gen_random_uuid()::text,true,false);
+          INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'mgr',:'h1'),(:'emp',:'h2');
+          COMMIT;
+          SQL
+          export ACTUAL_PREFIX="qa-p22-actual-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v h1="$h1" -v prefix="$ACTUAL_PREFIX" <<'SQL'
+          BEGIN;
+          SELECT set_config('qa.actor', :'mgr', true) IS NOT NULL,set_config('qa.token', :'h1', true) IS NOT NULL,set_config('qa.prefix', :'prefix', true) IS NOT NULL;
+          DO $fixture$
+          DECLARE m text:='qa25-f0a02d95-8312-4945-8318-dc38f086cd01'; j text:='ZQA-JC-UNRELATED'; a text:=current_setting('qa.actor'); tok text:=current_setting('qa.token'); rid text:=current_setting('qa.prefix'); w public.workshop_state%rowtype; c jsonb; sr jsonb; x jsonb; v jsonb; b public.zukait_stock_balances%rowtype;
+          BEGIN
+          SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
+          SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m FOR UPDATE;
+          -- Recover only the stranded fixture from the known failed date-validation run.
+          IF b.physical=14 AND b.reserved=0 AND b.stock_value=28 THEN
+            SELECT xrow INTO x FROM jsonb_array_elements(w.data->'consumables'->'actuals') xrow
+            WHERE xrow->>'id'='qa-p22-actual-49558890184-1-a'
+              AND xrow->>'jobCard'=j AND xrow->>'department'='Painting'
+              AND xrow->>'locked'='true' AND xrow->>'voided' IS DISTINCT FROM 'true'
+              AND jsonb_array_length(xrow->'lines')=1
+              AND xrow->'lines'->0->>'materialId'=m AND xrow->'lines'->0->>'brandId'=m
+              AND xrow->'lines'->0->>'actualQuantity'='6';
+            IF x IS NOT NULL THEN
+              v:=public.zukait_stock_painting_actual_reopen_atomic(tok,rid||'-recover-failed-run',x->>'id',w.revision,'Recover isolated QA fixture from failed date test');
+              IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'QA fixture recovery failed'; END IF;
+              SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
+              SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m FOR UPDATE;
+            END IF;
+          END IF;
+          IF b.physical<>20 OR b.reserved<>0 OR b.stock_value<>40 THEN RAISE EXCEPTION 'QA fixture baseline mismatch'; END IF;
+          sr:=public.zukait_stock_painting_actual_only(tok,rid||'-seed',j,m,m,6);
+          x:=jsonb_build_object('id',rid||'-a','jobCard',j,'department','Painting','locked',true,'actualAt',floor(extract(epoch FROM clock_timestamp())*1000)::bigint,'lines',jsonb_build_array(jsonb_build_object('materialId',m,'brandId',m,'unit','Liter','actualQuantity',6,'unitPriceSnapshot',2,'lineCost',12,'actualOnly',true)),'stockReceipts',jsonb_build_array(sr),'totalCost',12);
+          c:=jsonb_set(w.data->'consumables','{actuals}',coalesce(w.data->'consumables'->'actuals','[]')||jsonb_build_array(x));
+          v:=public.zukait_commit_painting_actual_section(w.revision,a,c,false);
+          IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'QA seed failed'; END IF;
+          END $fixture$;
+          COMMIT;
+          SQL
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-package2-qa';
+          async function call(action, token, command, epoch) {
+            const start=performance.now();
+            const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_PUBLIC_KEY,'content-type':'application/json','x-zukait-session':token},body:JSON.stringify({action,...(command?{command}:{}),...(Number.isSafeInteger(epoch)?{jobIdentityEpoch:epoch}:{})}),signal:AbortSignal.timeout(30000)});
+            const raw=await r.text();
+            const data=JSON.parse(raw);
+            console.log(JSON.stringify({action,status:r.status,ms:Math.round(performance.now()-start),bytes:Buffer.byteLength(raw),code:data.code??null}));
+            return {status:r.status,data};
+          }
+          const read=await call('pending_materials_read',process.env.MGR_TOKEN);
+          assert.equal(read.status,200);
+          assert.equal(read.data.ok,true);
+          assert.ok(Number.isSafeInteger(read.data.revision));
+          assert.ok(read.data.data && typeof read.data.data==='object');
+          for(const k of Object.keys(read.data.data)) assert.ok(['jobs','consumables','paintPurchasing','pendingMaterialNil','pendingMaterialNilAudit'].includes(k),'Unexpected field: '+k);
+          assert.equal((await call('pending_materials_read',process.env.EMP_TOKEN)).status,403);
+          assert.equal((await call('pending_materials_read','invalid-qa-session')).status,401);
+          console.log('PASS: authenticated selective read, forbidden employee, invalid session');
+          const token=process.env.MGR_TOKEN;
+          const loaded=await call('load',token);
+          assert.equal(loaded.status,200);
+          const epoch=Number(loaded.data.jobIdentityEpoch??loaded.data.job_identity_epoch??loaded.data.data?.jobIdentityEpoch??loaded.data.job_identity?.epoch??0);
+          let revision=read.data.revision;
+          const prefix='qa-p22-'+process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT;
+          const command={operation:'CREATE',clientRequestId:prefix+'-material',expectedRevision:revision,name:prefix,unit:'Liter',category:'Consumable',department:'Painting'};
+          const first=await call('material_master_command',token,command,epoch);
+          assert.equal(first.status,200);
+          assert.equal(first.data.receipt.name,prefix);
+          const replay=await call('material_master_command',token,command,epoch);
+          assert.equal(replay.status,200);
+          assert.equal(replay.data.replayed,true);
+          assert.deepEqual(replay.data.receipt,first.data.receipt);
+          assert.equal(replay.data.server_revision,first.data.server_revision);
+          const stale=await call('material_master_command',token,{...command,clientRequestId:prefix+'-stale',name:prefix+'-stale'},epoch);
+          assert.equal(stale.status,409);
+          const forbidden=await call('material_master_command',process.env.EMP_TOKEN,command,epoch);
+          assert.equal(forbidden.status,403);
+          const brand=await call('material_master_command',token,{operation:'BRAND',clientRequestId:prefix+'-brand',expectedRevision:first.data.server_revision,name:prefix},epoch);
+          assert.equal(brand.status,200);
+          assert.ok(first.data.audit.some(a=>a.type==='MATERIAL_CREATED'&&a.entityId===first.data.receipt.id));
+          assert.deepEqual(replay.data.audit,first.data.audit);
+          assert.ok(brand.data.audit.some(a=>a.type==='BRAND_CREATED'&&a.entityId===brand.data.receipt.id));
+          const effective=Date.parse('2026-12-01T00:00:00+04:00');
+          const priceCommand={operation:'PRICE_CREATE',clientRequestId:prefix+'-price',expectedRevision:brand.data.server_revision,materialId:first.data.receipt.id,brandId:brand.data.receipt.id,pricePerUnit:2,effectiveFrom:effective,reason:'Isolated QA fixture'};
+          const invalidDate=await call('material_master_command',token,{...priceCommand,clientRequestId:prefix+'-bad-date',effectiveFrom:effective+9600000},epoch);
+          assert.equal(invalidDate.status,409);assert.equal(invalidDate.data.code,'INVALID_EFFECTIVE_DATE');
+          const price=await call('material_master_command',token,priceCommand,epoch);
+          assert.equal(price.status,200);
+          assert.equal(price.data.receipt.pricePerUnit,2);
+          assert.equal(price.data.receipt.effectiveFrom,effective);
+          const duplicateDate=await call('material_master_command',token,{...priceCommand,clientRequestId:prefix+'-duplicate-date',expectedRevision:price.data.server_revision},epoch);
+          assert.equal(duplicateDate.status,409);assert.equal(duplicateDate.data.code,'PRICE_DATE_DUPLICATE');
+          const corrected=await call('material_master_command',token,{operation:'PRICE_CORRECT',clientRequestId:prefix+'-price-correct',expectedRevision:price.data.server_revision,priceId:price.data.receipt.id,pricePerUnit:3,reason:'Isolated QA correction'},epoch);
+          assert.equal(corrected.status,200);
+          assert.equal(corrected.data.receipt.pricePerUnit,3);
+          const latest=await call('pending_materials_read',token);
+          assert.equal(latest.status,200);
+          assert.equal(latest.data.data.consumables.prices.filter(p=>p.id===price.data.receipt.id).length,1);
+          assert.equal(latest.data.data.consumables.prices.find(p=>p.id===price.data.receipt.id).pricePerUnit,3);
+          console.log('PASS: authenticated material creation, exact replay, stale revision rejection, forbidden employee, brand creation, price creation and correction, persisted readback');
+
+          const ap=process.env.ACTUAL_PREFIX;
+          const material='qa25-f0a02d95-8312-4945-8318-dc38f086cd01';
+          const action='painting_actual_mutation_command';
+          const ac={operation:'CORRECT',clientRequestId:ap+'-correct',expectedRevision:latest.data.revision,actualId:ap+'-a',reason:'QA actual correction',lines:[{materialId:material,brandId:material,quantity:4}]};
+          const ar=await call(action,token,ac,epoch);
+          assert.equal(ar.status,200);
+          assert.equal(ar.data.receipt.totalCost,8);
+          const rr=await call(action,token,ac,epoch);
+          assert.equal(rr.status,200);
+          assert.equal(rr.data.replayed,true);
+          assert.deepEqual(rr.data.receipt,ar.data.receipt);
+          const conflict=await call(action,token,{...ac,clientRequestId:ap+'-stale'},epoch);
+          assert.equal(conflict.status,409);
+          assert.equal(conflict.data.code,'ACTUAL_REVISION_CONFLICT');
+          assert.equal((await call(action,process.env.EMP_TOKEN,ac,epoch)).status,403);
+          const reopen={operation:'REOPEN',clientRequestId:ap+'-reopen',expectedRevision:ar.data.server_revision,actualId:ap+'-a',reason:'QA actual reopen'};
+          const reopened=await call(action,token,reopen,epoch);
+          assert.equal(reopened.status,200);
+          const replayReopen=await call(action,token,reopen,epoch);
+          assert.equal(replayReopen.status,200);
+          assert.equal(replayReopen.data.replayed,true);
+          console.log('PASS: actual correction, replay, stale rejection, permissions and reopening');
+          const afterReopen=await call('pending_materials_read',token);
+          assert.equal(afterReopen.status,200);
+          const old=afterReopen.data.data.consumables.actuals.find(x=>x.id===ap+'-a');
+          assert.ok(old);
+
+          JS
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v h1="$h1" -v prefix="$ACTUAL_PREFIX" <<'SQL'
+          BEGIN;
+          SELECT set_config('qa.actor', :'mgr', true) IS NOT NULL,set_config('qa.token', :'h1', true) IS NOT NULL,set_config('qa.prefix', :'prefix', true) IS NOT NULL;
+          DO $fixture$
+          DECLARE m text:='qa25-f0a02d95-8312-4945-8318-dc38f086cd01'; j text:='ZQA-JC-UNRELATED'; a text:=current_setting('qa.actor'); tok text:=current_setting('qa.token'); rid text:=current_setting('qa.prefix'); w public.workshop_state%rowtype; c jsonb; sr jsonb; x jsonb; v jsonb; b public.zukait_stock_balances%rowtype;
+          BEGIN
+          SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
+          SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m FOR UPDATE;
+          IF b.physical<>20 OR b.reserved<>0 OR b.stock_value<>40 THEN RAISE EXCEPTION 'Reopen did not restore fixture stock'; END IF;
+          sr:=public.zukait_stock_painting_actual_only(tok,rid||'-void-seed',j,m,m,5);
+          x:=jsonb_build_object('id',rid||'-b','jobCard',j,'department','Painting','locked',true,'actualAt',floor(extract(epoch FROM clock_timestamp())*1000)::bigint,'lines',jsonb_build_array(jsonb_build_object('materialId',m,'brandId',m,'unit','Liter','actualQuantity',5,'unitPriceSnapshot',2,'lineCost',10,'actualOnly',true)),'stockReceipts',jsonb_build_array(sr),'totalCost',10);
+          c:=jsonb_set(w.data->'consumables','{actuals}',coalesce(w.data->'consumables'->'actuals','[]')||jsonb_build_array(x));
+          v:=public.zukait_commit_painting_actual_section(w.revision,a,c,false);
+          IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Void fixture save failed'; END IF;
+          SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m;
+          IF b.physical<>15 OR b.reserved<>0 OR b.stock_value<>30 THEN RAISE EXCEPTION 'Void fixture balance mismatch'; END IF;
+          END $fixture$;
+          COMMIT;
+          SQL
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-package2-qa';
+          async function call(action,token,command,epoch){
+            const start=performance.now();
+            const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_PUBLIC_KEY,'content-type':'application/json','x-zukait-session':token},body:JSON.stringify({action,...(command?{command}:{}),...(Number.isSafeInteger(epoch)?{jobIdentityEpoch:epoch}:{})}),signal:AbortSignal.timeout(30000)});
+            const raw=await r.text();const data=JSON.parse(raw);
+            console.log(JSON.stringify({action,status:r.status,ms:Math.round(performance.now()-start),bytes:Buffer.byteLength(raw),code:data.code??null}));
+            return {status:r.status,data};
+          }
+          const token=process.env.MGR_TOKEN, ap=process.env.ACTUAL_PREFIX, action='painting_actual_mutation_command';
+          const load=await call('load',token);assert.equal(load.status,200);
+          const epoch=Number(load.data.jobIdentityEpoch??load.data.job_identity_epoch??load.data.data?.jobIdentityEpoch??load.data.job_identity?.epoch??0);
+          const read=await call('pending_materials_read',token);assert.equal(read.status,200);
+          const command={operation:'VOID',clientRequestId:ap+'-void',expectedRevision:read.data.revision,actualId:ap+'-b',reason:'QA cancellation'};
+          assert.equal((await call(action,process.env.EMP_TOKEN,command,epoch)).status,403);
+          const first=await call(action,token,command,epoch);assert.equal(first.status,200);assert.equal(first.data.receipt.voided,true);assert.equal(first.data.receipt.totalCost,10);
+          const replay=await call(action,token,command,epoch);assert.equal(replay.status,200);assert.equal(replay.data.replayed,true);assert.deepEqual(replay.data.receipt,first.data.receipt);assert.equal(replay.data.server_revision,first.data.server_revision);
+          const stale=await call(action,token,{...command,clientRequestId:ap+'-void-stale'},epoch);assert.equal(stale.status,409);assert.equal(stale.data.code,'ACTUAL_REVISION_CONFLICT');
+          const saved=await call('pending_materials_read',token);assert.equal(saved.status,200);const rows=saved.data.data.consumables.actuals.filter(x=>x.id===ap+'-b');assert.equal(rows.length,1);assert.equal(rows[0].voided,true);
+          console.log('PASS: authenticated Actual cancellation, replay, permissions, stale rejection and readback');
+          JS
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v prefix="$ACTUAL_PREFIX" <<'SQL'
+          BEGIN READ ONLY;
+          SELECT 1/CASE WHEN EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='qa25-f0a02d95-8312-4945-8318-dc38f086cd01' AND brand_id=material_id AND physical=20 AND reserved=0 AND stock_value=40) THEN 1 ELSE 0 END AS restored_balance_pass;
+          SELECT 1/CASE WHEN count(*)=3 THEN 1 ELSE 0 END AS mutation_receipt_count_pass FROM public.zukait_stock_request_receipts WHERE request_id IN (:'prefix'||'-correct',:'prefix'||'-reopen',:'prefix'||'-void');
+          SELECT 1/CASE WHEN count(*)=3 THEN 1 ELSE 0 END AS audit_count_pass FROM public.workshop_state w CROSS JOIN LATERAL jsonb_array_elements(w.data->'consumables'->'audit') a WHERE w.id='main' AND a->>'entityId' IN (:'prefix'||'-a',:'prefix'||'-b') AND a->>'type' IN ('ACTUAL_CORRECTED','ACTUAL_REOPENED','ACTUAL_VOIDED');
+          ROLLBACK;
+          SQL

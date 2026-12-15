@@ -25,16 +25,38 @@ vm.runInContext(fs.readFileSync('app/src/main/assets/consumables_ui.js','utf8'),
 const storage=new Map();
 ctx.localStorage={getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
 ctx.crypto={randomUUID};
+ctx.sessionStorage=ctx.localStorage;
+let serverRevision=10, confirmedRevision=10;
+const masterCalls=[];
 ctx.zukaitCloud={
+ ready:true,
+ get revision(){return confirmedRevision},
+ readMaterialRevision:async()=>serverRevision,
+ materialMasterCommand:async command=>{
+  assert.equal(command.expectedRevision,serverRevision,'Master command must use confirmed server revision');
+  const actor=vm.runInContext('me',ctx);
+  const draft=structuredClone(state), section=C.ensureState(draft), before=structuredClone(section), auditStart=section.audit.length;
+  let receipt;
+  switch(command.operation){
+   case 'CREATE': receipt=C.addMaterial(draft,command,actor);break;
+   case 'BRAND': receipt=C.addBrand(draft,{name:command.name},actor);break;
+   case 'PRICE_CREATE': receipt=C.setPrice(draft,command,actor);break;
+   case 'PRICE_CORRECT': receipt=C.managerCorrectPrice(draft,command.priceId,command.pricePerUnit,actor,command.reason);break;
+   default: throw Error('Unexpected master command '+command.operation);
+  }
+  masterCalls.push(command.operation);
+  serverRevision++;
+  return {ok:true,receipt,server_revision:serverRevision,changedActuals:section.actuals.filter(x=>JSON.stringify(x)!==JSON.stringify(before.actuals.find(y=>y.id===x.id))),audit:section.audit.slice(auditStart)};
+ },
  consumablesIssueCommand:async command=>({ok:true,receipt:C.issue(state,{...command,colourCode:state.jobs.find(job=>job.no===command.jobCard)?.colorCode},vm.runInContext('me',ctx),command.operation==='ADDITIONAL'?C.TYPES.ADDITIONAL:C.TYPES.ISSUED)}),
  paintingActualCommand:async command=>({ok:true,receipt:C.finishActual(state,command,vm.runInContext('me',ctx))}),
- readLatest:async()=>({data:state}),pull:async()=>{}
+ readLatest:async()=>({data:state,revision:serverRevision}),pull:async()=>{confirmedRevision=serverRevision;return true}
 };
 const fill=values=>Object.entries(values).forEach(([id,value])=>element(id).value=value);
 fill({cmNewMaterial:'Primer',cmNewUnit:'Liter',cmNewCategory:'Consumable',cmNewDepartment:'Painting'});
-ctx.consCreateMaterial();assert.equal(state.consumables.materials.length,1);
+await ctx.consCreateMaterial();assert.equal(state.consumables.materials.length,1);
 fill({cmMaterial:'Primer',cmBrand:'Brand',cmPrice:'3.5',cmDate:'2020-01-01'});
-ctx.consSaveMaster();assert.equal(state.consumables.brands.length,1);assert.match(element('cmList').innerHTML,/OMR 3.500/);assert.doesNotMatch(element('cmList').innerHTML,/NaN/);
+await ctx.zukaitCloud.pull();await ctx.consSaveMaster();assert.deepEqual(masterCalls,['CREATE','BRAND','PRICE_CREATE']);assert.equal(state.consumables.brands.length,1);assert.match(element('cmList').innerHTML,/OMR 3.500/);assert.doesNotMatch(element('cmList').innerHTML,/NaN/);
 const m=state.consumables.materials[0],b=state.consumables.brands[0];
 assert.equal(m.department,'Painting','New painting Master item must retain selected department');
 vm.runInContext("me={id:'S1',role:'Supervisor'}",ctx);ctx.render();assert.equal(tile.className,'cons-supervisor-tile');ctx.render();assert.ok(tile);
@@ -52,7 +74,7 @@ ctx.consSetSearchView('actual');ctx.consShowSearch();searchHtml=element('consSea
 assert.match(searchHtml,/ACTUAL MATERIALS/);assert.match(searchHtml,/Actual Quantity/);assert.match(searchHtml,/Actual Cost \(OMR\)/);assert.match(searchHtml,/2.25 Liter/);assert.match(searchHtml,/7\.875/,'Actual Materials must show finalized actual cost');assert.match(searchHtml,/Total Material Cost \(OMR\)/);assert.doesNotMatch(searchHtml,/Based on current material price/);assert.doesNotMatch(searchHtml,/Approx\./);assert.doesNotMatch(searchHtml,/\[object Object\]|undefined/);
 vm.runInContext("me={id:'M1',role:'Manager'}",ctx);ctx.consRunReports();assert.match(element('crResult').innerHTML,/2.25 Liter/);assert.match(element('crResult').innerHTML,/OMR 7.875/);
 fill({csmMaterial:m.id});ctx.consMaterialHistory();assert.match(element('csmResult').innerHTML,/OMR 3.500/);assert.doesNotMatch(element('csmResult').innerHTML,/NaN/);
-assert.match(element('cmList').innerHTML,/>EDIT<\/button>/);assert.doesNotMatch(element('cmList').innerHTML,/EDIT PRICE|EDIT NAME \/ BRAND/);const currentPrice=state.consumables.prices.find(x=>x.materialId===m.id&&x.brandId===b.id&&!x.voided);prompts.push('4.250','Correct current master price');ctx.consEditMasterPrice(currentPrice.id);assert.match(element('cmList').innerHTML,/OMR 4.250/);assert.equal(state.consumables.actuals[0].totalCost,9.563);assert.ok(state.consumables.audit.some(x=>x.type==='PRICE_CORRECTED'&&x.entityId===currentPrice.id));
+assert.match(element('cmList').innerHTML,/>EDIT<\/button>/);assert.doesNotMatch(element('cmList').innerHTML,/EDIT PRICE|EDIT NAME \/ BRAND/);const currentPrice=state.consumables.prices.find(x=>x.materialId===m.id&&x.brandId===b.id&&!x.voided);prompts.push('4.250','Correct current master price');await ctx.zukaitCloud.pull();await ctx.consEditMasterPrice(currentPrice.id);assert.match(element('cmList').innerHTML,/OMR 4.250/);assert.equal(state.consumables.actuals[0].totalCost,9.563);assert.ok(state.consumables.audit.some(x=>x.type==='PRICE_CORRECTED'&&x.entityId===currentPrice.id));
 const before=JSON.stringify(state);prompts.push(null);assert.doesNotThrow(()=>ctx.consHistoryCorrectActual(state.consumables.actuals[0].id));assert.equal(JSON.stringify(state),before);
 assert.throws(()=>C.managerCorrectActual(state,state.consumables.actuals[0].id,[{materialId:m.id,brandId:b.id,quantity:1}],vm.runInContext('me',ctx),''),/REASON_REQUIRED/);assert.equal(JSON.stringify(state),before);
 // Painting corrections must go through the atomic backend, never the local helper.
@@ -98,7 +120,7 @@ assert.doesNotMatch(uiSource,/<th>No\.<\/th><th>Material<\/th><th>Brand<\/th><th
 assert.match(uiSource,/Total Actual Material Cost/,'Actual Materials review must retain the final total at the bottom');
 assert.match(uiSource,/consStripSearchActions/,'print/share must operate on the selected list only');
 assert.match(uiSource,/\.cons-summary\{display:grid/,'print preview must preserve structured summary layout');
-assert.ok(ctx.saved);assert.ok(!alerts.includes('MANAGER_ONLY'));console.log('Consumables UI integration tests passed: Job Card picker/vehicle details, simplified Additional Materials inheritance, duplicate safeguards, final Actual review, actor audit, search, reports, manager price editing and supervisor tile');
+assert.ok(masterCalls.includes('PRICE_CORRECT'));assert.ok(!alerts.includes('MANAGER_ONLY'));console.log('Consumables UI integration tests passed: Job Card picker/vehicle details, simplified Additional Materials inheritance, duplicate safeguards, final Actual review, actor audit, search, reports, manager price editing and supervisor tile');
 
 
 assert.match(uiSource,/Total Consumables/,'Consumables must expose Total Consumables lookup');
@@ -324,7 +346,7 @@ console.log('Job Card department pickers exclude the other department');
    const oldActual=JSON.stringify(state.consumables.actuals);
    fill({cmBrand:'New Test Brand'});ctx.consMasterPairChanged();
    assert.equal(element('cmPrice').value,'','New brand must not silently inherit old brand price');
-   fill({cmPrice:'5.625',cmDate:'2020-01-02'});ctx.consSaveMaster();
+   fill({cmPrice:'5.625',cmDate:'2020-01-02'});await ctx.zukaitCloud.pull();await ctx.consSaveMaster();
    const newBrand=state.consumables.brands.find(x=>x.name==='New Test Brand');
    assert.ok(newBrand);assert.notEqual(newBrand.id,b.id);
    assert.equal(C.priceAt(state,m.id,newBrand.id,Date.now()).pricePerUnit,5.625);
@@ -333,7 +355,7 @@ console.log('Job Card department pickers exclude the other department');
    assert.match(element('cmList').innerHTML,/New Test Brand/);
    assert.match(element('cmList').innerHTML,/5.625/);
    const n=state.consumables.prices.length;
-   ctx.consSaveMaster();
+   await ctx.zukaitCloud.pull();await ctx.consSaveMaster();
    assert.equal(state.consumables.prices.length,n,'Duplicate Oman day must not add a second period');
  }finally{state.consumables=masterSnapshot}
  console.log('PASS Brand & Price exact search, current price prefill, new brand isolation, list and duplicate-date protection');

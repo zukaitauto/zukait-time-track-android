@@ -9,7 +9,7 @@ const last=src.indexOf("`;document.head.appendChild(css);",first);
 assert.ok(first>=0&&last>first,'Consumables stylesheet must be available');
 const css=src.slice(first+"css.textContent=`".length,last);
 const begin=src.indexOf("window.consOpenMaster=function(");
-const end=src.indexOf("window.consCreateMaterial=function()",begin);
+const end=src.indexOf("window.consCreateMaterial=async function()",begin);
 assert.ok(begin>=0&&end>begin,'Original Manager Material functions unavailable');
 let form='',title='';
 const elements={cmNewDepartment:{value:''},cmCreateHeading:{scrollIntoView(){}},

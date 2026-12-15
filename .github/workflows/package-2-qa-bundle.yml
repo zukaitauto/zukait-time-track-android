@@ -1,0 +1,39 @@
+name: Package 2 QA deployment bundle
+on:
+  push:
+    branches: [optimisation/package-2-actual-correction]
+    paths: ['.github/workflows/package-2-qa-bundle.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/optimisation/package-2-actual-correction'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Export tracked backend source for authorized QA connector
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess, pathlib, json, base64, hashlib
+          root='supabase/functions/workshop-api/'
+          paths=subprocess.check_output(['git','ls-files','-z',root]).decode().strip('\x00').split('\x00')
+          files=[]
+          for p in paths:
+              if not p.endswith(('.ts','.js','.mjs','.json','.jsonc')): continue
+              f=pathlib.Path(p)
+              if f.is_symlink(): raise RuntimeError('Unexpected symlink')
+              files.append({'name':p[len(root):],'content':f.read_text(encoding='utf-8')})
+          assert any(f['name']=='index.ts' for f in files)
+          assert any(f['name']=='deno.json' for f in files)
+          raw=json.dumps(files,ensure_ascii=True,separators=(',',':')).encode()
+          data=base64.b64encode(raw).decode()
+          print('P22_BUNDLE_SHA256 '+hashlib.sha256(raw).hexdigest())
+          print('P22_BUNDLE_COMMIT '+subprocess.check_output(['git','rev-parse','HEAD']).decode().strip())
+          print('P22_BUNDLE_FILES '+str(len(files)))
+          for i in range(0,len(data),12000):
+              print('P22_BUNDLE_CHUNK '+str(i//12000)+' '+data[i:i+12000])
+          print('P22_BUNDLE_END '+str((len(data)+11999)//12000))
+          PY

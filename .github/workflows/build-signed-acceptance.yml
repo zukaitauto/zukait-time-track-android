@@ -5,7 +5,7 @@ name: Build Signed Acceptance APK
 on:
   workflow_dispatch:
   push:
-    branches: [architecture-v2, release/stock-only-20261211, hotfix/v443-refresh-control, hotfix/delivered-material-finalisation-20261213, optimisation/final-integration-20261214]
+    branches: [architecture-v2, release/stock-only-20261211, hotfix/v443-refresh-control, hotfix/delivered-material-finalisation-20261213, optimisation/final-integration-20261214, optimisation/package-2-actual-correction]
     paths-ignore:
       - 'release-manifest.json'
       - 'release-request.json'
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   candidate:
-    if: github.ref_name == 'architecture-v2' || github.ref_name == 'release/stock-only-20261211' || github.ref_name == 'hotfix/v443-refresh-control' || github.ref_name == 'hotfix/delivered-material-finalisation-20261213' || github.ref_name == 'optimisation/final-integration-20261214'
+    if: github.ref_name == 'architecture-v2' || github.ref_name == 'release/stock-only-20261211' || github.ref_name == 'hotfix/v443-refresh-control' || github.ref_name == 'hotfix/delivered-material-finalisation-20261213' || github.ref_name == 'optimisation/final-integration-20261214' || github.ref_name == 'optimisation/package-2-actual-correction'
     runs-on: ubuntu-24.04
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -35,7 +35,7 @@ jobs:
         id: candidate
         shell: bash
         run: |
-          case "$GITHUB_REF_NAME" in architecture-v2|release/stock-only-20261211|hotfix/v443-refresh-control|hotfix/delivered-material-finalisation-20261213|optimisation/final-integration-20261214) ;; *) exit 1 ;; esac
+          case "$GITHUB_REF_NAME" in architecture-v2|release/stock-only-20261211|hotfix/v443-refresh-control|hotfix/delivered-material-finalisation-20261213|optimisation/final-integration-20261214|optimisation/package-2-actual-correction) ;; *) exit 1 ;; esac
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -45,6 +45,10 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"version_name={name}\nversion_code={code}\n")
           PY
+
+      - name: Verify V448 protected release policy
+        if: steps.candidate.outputs.version_name == 'V448'
+        run: node --test scripts/reusable-release-v448.test.cjs
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -205,4 +209,4 @@ jobs:
         run: rm -f /tmp/zukait-release.jks /tmp/aligned.apk
 
 
-# V445: revalidate exact candidate after aligning held release request metadata.
+# V448: revalidate exact candidate after aligning held release request metadata.

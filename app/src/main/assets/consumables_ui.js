@@ -107,8 +107,23 @@ function deptCard(title,icon,enabled,fn){
 let pendingMaterialsView='consumables';
 const pendingNilStorageKey=(owner,kind,no,operation)=>'zukait.pendingMaterialNil.v1:'+JSON.stringify([owner,kind,String(no).trim().toUpperCase(),operation]);
 let pendingNilBusy=false;
+let pendingMaterialsReadCache=null;
+function pendingMaterialsConfirmedState(){
+ const cloud=window.zukaitCloud,owner=consPurchaseStaffId(),identity=window.zukaitJobIdentity;
+ const cached=pendingMaterialsReadCache;
+ if(cached&&cached.owner===owner&&cached.role===role()&&cached.identity===identity?.epoch&&!identity?.stale&&cached.revision>=cloud.revision&&cached.revision>=Number(cloud.liveRevision||0))return cached.data;
+ return cloud?.confirmedState;
+}
+async function readPendingMaterialsConfirmed(){
+ const cloud=window.zukaitCloud,owner=consPurchaseStaffId(),r=role(),identity=window.zukaitJobIdentity?.epoch;
+ const result=await (typeof cloud.readPendingMaterials==='function'?cloud.readPendingMaterials():cloud.readLatest());
+ if(owner!==consPurchaseStaffId()||r!==role()||identity!==window.zukaitJobIdentity?.epoch||window.zukaitJobIdentity?.stale)throw Error('STALE_SESSION');
+ if(result.revision<cloud.revision||result.revision<Number(cloud.liveRevision||0))throw Error('PENDING_MATERIALS_READ_UNCONFIRMED');
+ pendingMaterialsReadCache={owner,role:r,identity,revision:result.revision,data:result.data};
+ return result;
+}
 async function refreshPendingMaterialsConfirmed(){
- try{await window.zukaitCloud.readLatest();pendingMaterialsRefresh()}catch(e){console.warn('Pending materials read unavailable',e)}
+ try{await readPendingMaterialsConfirmed();pendingMaterialsRefresh()}catch(e){console.warn('Pending materials read unavailable',e)}
 }
 window.pendingMaterialsNil=async function(no,kind,operation){
  if(!['Manager','Supervisor'].includes(role())||pendingNilBusy||!['paint','consumables'].includes(kind)||!['MARK','REVERSE'].includes(operation))return;
@@ -129,7 +144,7 @@ window.pendingMaterialsNil=async function(no,kind,operation){
    if(result?._status>=400&&result._status<500&&result._status!==429&&result.code!=='material_nil_retry_required')localStorage.removeItem(k);
    throw Error(result?.code||'material_nil_unconfirmed');
   }
-  const latest=await window.zukaitCloud.readLatest();
+  const latest=await readPendingMaterialsConfirmed();
   const receipt=latest?.data?.pendingMaterialNilAudit?.find(x=>x.requestId===command.requestId&&x.by===owner&&x.kind===kind&&x.operation===operation&&String(x.jobCard).trim().toUpperCase()===String(no).trim().toUpperCase());
   if(!receipt)throw Error('material_nil_refresh_unconfirmed');
   localStorage.removeItem(k);
@@ -139,7 +154,7 @@ window.pendingMaterialsNil=async function(no,kind,operation){
 };
 
 function pendingMaterialsProjection(){
- const snapshot=window.zukaitCloud?.confirmedState;
+ const snapshot=pendingMaterialsConfirmedState();
  if(!snapshot||!Array.isArray(snapshot.jobs)||!window.ZukaitPendingMaterials)return null;
  return window.ZukaitPendingMaterials.project(snapshot,snapshot.jobs);
 }
@@ -178,7 +193,7 @@ function renderPendingMaterials(){
  const out=document.getElementById('pendingMaterialsRows');if(!out)return;
  const p=pendingMaterialsProjection();
  if(!p){out.innerHTML='<div class="notice">Confirmed server records unavailable. Counts cannot be verified.</div>';return}
- const snapshot=window.zukaitCloud.confirmedState,api=window.ZukaitPendingMaterials,paint=pendingMaterialsView==='paint',delivered=pendingMaterialsView==='delivered';
+ const snapshot=pendingMaterialsConfirmedState(),api=window.ZukaitPendingMaterials,paint=pendingMaterialsView==='paint',delivered=pendingMaterialsView==='delivered';
  const backlog=api.deliveredPending(snapshot,snapshot.jobs);
  const labels={PENDING:'Pending',ASSIGNED:paint?'PO Issued':'Suggested',DONE:paint?'Paint Received':'Finalised',NIL:'NIL',ALL:'All'};
  const classify=j=>{const raw=paint?api.paintStatus(snapshot,j.no):api.materialStatus(snapshot,j.no);return raw==='NIL PURCHASE'?'NIL':raw==='FINALISED'||raw==='RECEIVED'?'DONE':raw==='SUGGESTED'||raw==='ASSIGNED'?'ASSIGNED':'PENDING'};
@@ -215,14 +230,14 @@ function renderPendingMaterials(){
 }
 window.pendingMaterialsReviewDelivered=function(no,kind){
  if(!['Manager','Supervisor'].includes(role())||!['paint','consumables'].includes(kind))return;
- const snapshot=window.zukaitCloud?.confirmedState;
+ const snapshot=pendingMaterialsConfirmedState();
  if(!snapshot||!window.ZukaitPendingMaterials.deliveredPending(snapshot,snapshot.jobs).some(x=>String(x.job.no)===String(no)))return;
  if(typeof window.zukaitOpenDeliveredMaterials==='function')return window.zukaitOpenDeliveredMaterials(no,kind);
  alert('Delivered material review is unavailable. Refresh the application.');
 };
 window.pendingMaterialsOpenRecord=function(no){
  if(!['Manager','Supervisor'].includes(role()))return;
- const snapshot=window.zukaitCloud?.confirmedState,api=window.ZukaitPendingMaterials,p=pendingMaterialsProjection();
+ const snapshot=pendingMaterialsConfirmedState(),api=window.ZukaitPendingMaterials,p=pendingMaterialsProjection();
  if(!p||!p.rows.some(j=>String(j.no)===String(no)))return;
  if(pendingMaterialsView==='paint'){
   const orders=(snapshot.paintPurchasing?.orders||[]).filter(o=>o&&!o.voided&&String(o.jobCard).trim().toUpperCase()===String(no).trim().toUpperCase());
@@ -714,15 +729,16 @@ window.consShowTotalConsumables=function(no){const d=jcData(no),out=document.get
 
 window.consManagerEditFinalActual=function(id){
  if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided&&x.locked);if(!a)return;
+ consActualFormRevision.set(id,window.zukaitCloud?.revision);
  const rows=(a.lines||[]).map((l,i)=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};return '<div class="cons-review-card cons-manager-correct-row"><div><b>'+esc(m.name||'—')+'</b><span>'+esc(b.name||'—')+'</span></div><div><small>ISSUED</small><b>'+Number(l.issuedQuantity||0)+' '+esc(l.unit||m.unit||'')+'</b></div><label><small>CORRECT ACTUAL QTY</small><input class="cons-correct-actual-qty" data-material="'+esc(l.materialId)+'" data-brand="'+esc(l.brandId)+'" type="number" min="0" step="0.001" value="'+esc(Number(l.actualQuantity||0))+'"></label><div><small>CURRENT COST</small><b>OMR '+Number(l.lineCost||0).toFixed(3)+'</b></div></div>'}).join('');
  modal('Manager Correction — Final Materials',consVehicleDetails(jcData(a.jobCard),'')+'<div class="notice"><b>Final confirmed material correction</b><br>Change only the incorrect quantities. The system will recalculate cost and reports automatically.</div><div class="cons-review-cards">'+rows+'</div><label>Correction Reason (required)<input id="consActualCorrectionReason" placeholder="Why is this correction required?"></label><div class="cons-export-actions"><button class="green" onclick="consManagerSaveFinalActual(\''+a.id+'\')">SAVE CORRECTION</button></div>','openTotalConsumables()');
 };
-window.consManagerSaveFinalActual=function(id){
+window.consManagerSaveFinalActual=async function(id){
  if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided&&x.locked);if(!a)return;const reason=(document.getElementById('consActualCorrectionReason')?.value||'').trim();if(!reason)return alert('Correction Reason is required.');
  const inputs=[...document.querySelectorAll('.cons-correct-actual-qty')],lines=inputs.map(x=>({materialId:x.dataset.material,brandId:x.dataset.brand,quantity:Number(x.value)}));
  if(lines.some(x=>!Number.isFinite(x.quantity)||x.quantity<0))return alert('Check corrected quantities.');
  if(!confirm('Save Manager correction to final confirmed materials? Old values will remain in audit history.'))return;
- try{C().managerCorrectActual(state,id,lines,me,reason);const row=c.actuals.find(x=>x.id===id);if(row)row.correctionReason=reason;save();alert('Final materials corrected. Consumables total and reports recalculated.');openTotalConsumables();setTimeout(()=>{const e=document.getElementById('consTotalJc');if(e){e.value=a.jobCard;consShowTotalConsumables(a.jobCard)}},0)}catch(e){alert(e.message)}
+ try{if(a.department==='Painting'){await consAtomicActualMutation(a,'CORRECT',reason,lines,consActualFormRevision.get(id))}else{C().managerCorrectActual(state,id,lines,me,reason);const row=c.actuals.find(x=>x.id===id);if(row)row.correctionReason=reason;save();}alert('Final materials corrected. Consumables total and reports recalculated.');openTotalConsumables();setTimeout(()=>{const e=document.getElementById('consTotalJc');if(e){e.value=a.jobCard;consShowTotalConsumables(a.jobCard)}},0)}catch(e){alert(e.message)}
 };
 let draft={type:null,jc:null,lines:[]};
 function jcData(no){
@@ -1036,7 +1052,18 @@ window.consConfirmFinishActual=async function(){
    throw Error(result?.code||'ACTUAL_COMMIT_UNCONFIRMED');
   }
   localStorage.removeItem(key);
-  try{if(!window.zukaitCloud.dirty)await window.zukaitCloud.pull(true);}catch(e){console.warn('Actual saved; refresh pending',e)}
+  // Publish the confirmed Actual record without forcing a workshop-wide pull.
+  // A newer local revision must not be overwritten by a replayed receipt.
+  const cloud=window.zukaitCloud;
+  if(Number(result.server_revision)>=cloud.revision){
+   const c=C().ensureState(state),row=result.receipt;
+   const index=c.actuals.findIndex(x=>x.id===row.id);
+   if(index<0)c.actuals.push(JSON.parse(JSON.stringify(row)));
+   else c.actuals[index]=JSON.parse(JSON.stringify(row));
+  }
+  // The normal synchronization cycle still reconciles the full baseline and audit.
+  // Refresh only the Pending Materials projection if this session remains active.
+  void refreshPendingMaterialsConfirmed();
   if(consPurchaseActor()!==actor||draft!==activeDraft)return;
   alert('Actual Materials finished and locked. Total material cost: OMR '+Number(result.receipt.totalCost||0).toFixed(3));
   openPaintingConsumables();
@@ -1149,6 +1176,60 @@ window.consShowSearch=function(exactJobCard){
  out.innerHTML=common+content+((role()==='Manager'||role()==='Supervisor')&&consSearchView==='issued'&&base?'<div class="cons-export-actions"><button class="amber" onclick="consManagerEditSuggested(\''+base.id+'\')">EDIT SUGGESTED MATERIALS</button></div>':'')+(role()==='Manager'&&consSearchView==='actual'&&actual?.locked?'<div class="cons-export-actions"><button class="amber" onclick="consManagerEditFinalActual(\''+actual.id+'\')">EDIT FINAL MATERIALS</button></div>':'')+(base?.correctedAt&&consSearchView==='issued'?'<div class="notice"><b>'+esc(base.correctedByRole||'Manager')+' corrected</b> · '+esc(new Date(base.correctedAt).toLocaleString())+(base.correctionReason?' · '+esc(base.correctionReason):'')+'</div>':'')+(actual?.correctedAt&&consSearchView==='actual'?'<div class="notice"><b>Manager corrected</b> · '+esc(new Date(actual.correctedAt).toLocaleString())+(actual.correctionReason?' · '+esc(actual.correctionReason):'')+'</div>':'')+'<div class="cons-print-price-box"><b>Price on Print / PDF</b><div class="cons-price-choice"><button type="button" data-price-mode="with" class="'+(consPrintPriceMode==='with'?'active':'')+'" onclick="consSetPrintPriceMode(\'with\')">WITH PRICE</button><button type="button" data-price-mode="without" class="'+(consPrintPriceMode==='without'?'active':'')+'" onclick="consSetPrintPriceMode(\'without\')">WITHOUT PRICE</button></div><small>Choose price visibility before printing this list.</small></div><div class="cons-export-actions"><button class="secondary" onclick="consPrintSearch()">PRINT / PDF</button><button class="green" onclick="consWhatsAppPdfSearch()">PDF → WHATSAPP</button><button class="blue" onclick="consShareSearch()">SHARE TEXT</button></div>';
 };
 
+const consActualFormRevision=new Map(),consActualBusy=new Set();
+async function consAtomicActualMutation(row,operation,reason,lines,formRevision){
+ const cloud=window.zukaitCloud;
+ if(!cloud?.ready||!Number.isSafeInteger(cloud.revision)||typeof cloud.paintingActualMutationCommand!=='function')throw Error('Materials server unavailable');
+ reason=String(reason||'').trim();
+ if(!reason||reason.length>240)throw Error('Correction reason required (maximum 240 characters).');
+ if(operation==='CORRECT'&&(!Array.isArray(lines)||!lines.length||lines.some(l=>!Number.isFinite(l.quantity)||l.quantity<0)))throw Error('INVALID_CORRECTION_LINES');
+ const key=String(me.id)+':'+row.id,storageKey='zukait.painting.actual.pending:'+key;
+ if(consActualBusy.has(key))throw Error('Save already in progress');
+ const payload={operation,actualId:row.id,reason,...(operation==='CORRECT'?{lines}:{})};
+ const fingerprint=JSON.stringify(payload);
+ let pending=JSON.parse(sessionStorage.getItem(storageKey)||'null');
+ if(pending&&pending.fingerprint!==fingerprint)throw Error('Previous save unconfirmed. Retry the identical operation.');
+ consActualBusy.add(key);
+ try{
+  if(!pending){
+   const revision=formRevision??cloud.revision;
+   if(!Number.isSafeInteger(revision)||revision!==cloud.revision||await cloud.readMaterialRevision()!==revision)throw Error('ACTUAL_REVISION_CONFLICT');
+   pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:revision}};
+   sessionStorage.setItem(storageKey,JSON.stringify(pending));
+  }
+  const result=await cloud.paintingActualMutationCommand(pending.command);
+  // New durable transaction receipts carry the exact affected rows. Older receipts
+  // retain the verified read fallback for compatibility during rollout.
+  let actual=result.receipt,issues=result.changedIssues,audit=result.audit,revision=Number(result.server_revision);
+  if(!Array.isArray(issues)||!Array.isArray(audit)){
+   const latest=await cloud.readLatest();
+   actual=latest?.data?.consumables?.actuals?.find(x=>x.id===row.id);
+   const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+   if(!actual||JSON.stringify(canonical(actual))!==JSON.stringify(canonical(result.receipt)))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+   const ids=new Set((actual.restoredReservations||[]).map(x=>x.issueId));
+   issues=(latest.data.consumables.issues||[]).filter(x=>ids.has(x.id));
+   audit=(latest.data.consumables.audit||[]).filter(x=>x.entityId===row.id||ids.has(x.entityId));
+   revision=latest.revision;
+  }
+  if(!actual||actual.id!==row.id||!Number.isSafeInteger(revision)||revision<Number(result.server_revision)||revision<cloud.revision)throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  const links=operation==='REOPEN'?(actual.restoredReservations||[]):[];
+  const issueIds=new Set(links.map(x=>x.issueId));
+  if(links.some(link=>!issues.some(i=>i.id===link.issueId&&i.stockReceipts?.some(r=>r.reservationId===link.newReservationId)))||issues.some(i=>!issueIds.has(i.id)))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  const affectedIds=new Set([row.id,...issueIds]);
+  if(!audit.some(x=>x.entityId===row.id)||audit.some(x=>!x.id||!affectedIds.has(x.entityId)))throw Error('ACTUAL_REFRESH_UNCONFIRMED');
+  if(String(me?.id)+':'+row.id!==key)throw Error('STALE_SESSION');
+  const section=C().ensureState(state);
+  const replaceConfirmed=(rows,confirmed)=>{const index=rows.findIndex(x=>x.id===confirmed.id);const copy=JSON.parse(JSON.stringify(confirmed));if(index<0)rows.push(copy);else rows[index]=copy;};
+  replaceConfirmed(section.actuals,actual);
+  for(const issue of issues)replaceConfirmed(section.issues,issue);
+  for(const entry of audit)if(!section.audit.some(x=>x.id===entry.id))section.audit.push(JSON.parse(JSON.stringify(entry)));
+  sessionStorage.removeItem(storageKey);consActualFormRevision.delete(row.id);
+  return result;
+ }catch(e){
+  if(['ACTUAL_REVISION_CONFLICT','INVALID_ACTUAL_MUTATION','INVALID_CORRECTION_LINES','NO_QUANTITY_CHANGE','ACTUAL_NOT_CORRECTABLE','MANAGER_ONLY','ACTUAL_MUTATION_DISABLED'].includes(String(e.message)))sessionStorage.removeItem(storageKey);
+  throw e;
+ }finally{consActualBusy.delete(key)}
+}
 const consIssueMutationPending=new Map(),consIssueMutationBusy=new Set(),consIssueFormBaseline=new Map();
 function consIssueBaseline(row){return {createdAt:row.createdAt??null,correctedAt:row.correctedAt??null,lines:(row.lines||[]).map(l=>({materialId:l.materialId,brandId:l.brandId,quantity:Number(l.quantity)}))}}
 async function consAtomicIssueMutation(row,operation,reason,lines,baseline=consIssueBaseline(row)){
@@ -1286,7 +1367,40 @@ window.consOpenMaster=function(preset='',section=''){
   if(window.matchMedia?.('(min-width:701px)')?.matches===true)input?.focus?.({preventScroll:true});
  }
 };
-window.consCreateMaterial=function(){
+const consMasterBusy=new Set();
+async function consAtomicMaterialMaster(payload){
+ const cloud=window.zukaitCloud,actor=String(me?.id||'');
+ if(!actor||role()!=='Manager'||!cloud?.ready||typeof cloud.materialMasterCommand!=='function')throw Error('Materials server unavailable');
+ const key='zukait.material.master.pending:'+actor;
+ if(consMasterBusy.has(key))throw Error('Save already in progress');
+ const fingerprint=JSON.stringify(payload);
+ let pending=JSON.parse(sessionStorage.getItem(key)||'null');
+ if(pending&&pending.fingerprint!==fingerprint)throw Error('Previous material save unconfirmed. Retry the identical operation.');
+ consMasterBusy.add(key);
+ try{
+  if(!pending){
+   const revision=cloud.revision;
+   if(!Number.isSafeInteger(revision)||await cloud.readMaterialRevision()!==revision)throw Error('MATERIAL_REVISION_CONFLICT');
+   pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:revision}};
+   sessionStorage.setItem(key,JSON.stringify(pending));
+  }
+  const result=await cloud.materialMasterCommand(pending.command);
+  if(String(me?.id||'')!==actor)throw Error('STALE_SESSION');
+  // Receipt is authoritative for this one material; no workshop-wide save.
+  const section=C().ensureState(state),receipt=JSON.parse(JSON.stringify(result.receipt));
+  const upsert=(rows,row)=>{const index=rows.findIndex(x=>x.id===row.id);const copy=JSON.parse(JSON.stringify(row));if(index<0)rows.push(copy);else rows[index]=copy;};
+  if(Number(result.server_revision)<cloud.revision)throw Error('MATERIAL_REFRESH_UNCONFIRMED');
+  upsert(payload.operation==='BRAND'?section.brands:payload.operation.startsWith('PRICE_')?section.prices:section.materials,receipt);
+  for(const row of result.changedActuals||[])upsert(section.actuals,row);
+  for(const entry of result.audit||[])if(!section.audit.some(x=>x.id===entry.id))section.audit.push(JSON.parse(JSON.stringify(entry)));
+  sessionStorage.removeItem(key);
+  return receipt;
+ }catch(e){
+  if(['MATERIAL_REVISION_CONFLICT','MATERIAL_DUPLICATE','INVALID_MATERIAL_COMMAND','INVALID_MATERIAL_CATEGORY','PAINT_ONLY_MATERIAL','NO_CATEGORY_CHANGE','MATERIAL_NOT_FOUND','MANAGER_ONLY','MATERIAL_MASTER_DISABLED','BRAND_DUPLICATE','INVALID_BRAND_NAME','PRICE_DATE_DUPLICATE','INVALID_PRICE','INVALID_EFFECTIVE_DATE','INVOICE_PRICE_OWNED','NO_PRICE_CHANGE'].includes(String(e.message)))sessionStorage.removeItem(key);
+  throw e;
+ }finally{consMasterBusy.delete(key)}
+}
+window.consCreateMaterial=async function(){
  if(role()!=='Manager')return;
  const name=String(document.getElementById('cmNewMaterial')?.value||'').trim(),
   unit=document.getElementById('cmNewUnit')?.value,
@@ -1299,8 +1413,7 @@ window.consCreateMaterial=function(){
  try{
   const c=C().ensureState(state),exists=c.materials.some(x=>x.active!==false&&String(x.name||'').trim().toLowerCase()===name.toLowerCase());
   if(exists)return alert('This material already exists. Add or update its price under Brand & Price.');
-  C().addMaterial(state,{name,unit,category,department},{id:me?.id||'',role:'Manager'});
-  if(typeof save==='function')save();
+  await consAtomicMaterialMaster({operation:'CREATE',name,unit,category,department});
   const input=document.getElementById('cmNewMaterial');if(input)input.value='';
   const status=document.getElementById('cmSaveMessage');if(status)status.textContent='Material created without a price. Add a brand and price separately when ready.';
   consMasterSuggest();
@@ -1382,7 +1495,7 @@ window.consMasterPairChanged=function(){
  if(price)price.value=p?Number(p.pricePerUnit).toFixed(3):'';
  if(last)last.textContent=ambiguous?'Select the exact material and brand from search results.':p?'Last effective price: OMR '+Number(p.pricePerUnit).toFixed(3)+' / '+m.unit+' · From '+consOmanPriceDate(p.effectiveFrom):'New material / brand price. Enter the price per unit.';
 };
-window.consSaveMaster=function(){
+window.consSaveMaster=async function(){
  if(role()!=='Manager')return;
  const mn=String(document.getElementById('cmMaterial')?.value||'').trim(),
   bn=String(document.getElementById('cmBrand')?.value||'').trim(),
@@ -1401,11 +1514,20 @@ window.consSaveMaster=function(){
   const effective=new Date(date+'T00:00:00+04:00').getTime();
   if(!Number.isFinite(effective))return alert('Choose a valid effective date.');
   if(b&&c.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&consOmanPriceDate(p.effectiveFrom)===date))return alert('A price period already exists on this Oman date. Review its price history before making a correction.');
-  if(!b)b=C().addBrand(state,{name:bn},{id:me?.id||'',role:'Manager'});
-  const hasLater=c.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&p.effectiveFrom>effective);
+  if(!b){
+   b=await consAtomicMaterialMaster({operation:'BRAND',name:bn});
+   const cloud=window.zukaitCloud,actor=String(me?.id||'');
+   if(await cloud.readMaterialRevision()!==cloud.revision){
+    if(cloud.dirty||cloud.syncHealth?.pushing||cloud.syncHealth?.pendingConflict||!await cloud.pull(false))throw Error('Brand saved. Refresh before saving its price.');
+   }
+   if(String(me?.id||'')!==actor||role()!=='Manager')throw Error('STALE_SESSION');
+   const fresh=C().ensureState(state);
+   if(!fresh.materials.some(x=>x.id===m.id&&x.active!==false&&x.name===m.name)||!fresh.brands.some(x=>x.id===b.id&&x.active!==false&&x.name===b.name))throw Error('Material or Brand changed. Reopen the price entry.');
+   if(fresh.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&consOmanPriceDate(p.effectiveFrom)===date))throw Error('A price period already exists on this Oman date.');
+  }
+  const hasLater=C().ensureState(state).prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&p.effectiveFrom>effective);
   if(hasLater&&!confirm('This is a backdated price before a newer price period. Affected Actual costs will update from this date up to the next price period. Continue?'))return;
-  C().setPrice(state,{materialId:m.id,brandId:b.id,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()},{id:me?.id||'',role:'Manager'});
-  if(typeof save==='function')save();
+  await consAtomicMaterialMaster({operation:'PRICE_CREATE',materialId:m.id,brandId:b.id,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()});
   consMasterPairChanged();consMasterSuggest();consRenderMaster();
   const status=document.getElementById('cmSaveMessage');if(status)status.textContent='Brand price saved. Previous periods remain in price history.';
   window.consMasterCloseEditor?.();
@@ -1431,7 +1553,7 @@ window.consOpenPriceChange=function(mid,bid){
  const current=C().priceAt(state,mid,bid,Date.now());
  modal('Change Material Price','<div class="cons-entry-shell"><div class="cons-summary"><b>'+esc(m.name)+' · '+esc(b.name)+'</b><span>Current price: '+(current?'OMR '+Number(current.pricePerUnit).toFixed(3):'Not configured')+' / '+esc(m.unit)+'</span></div><p class="notice">Set a new price from the selected date. Previous price periods are retained. Actual material costs from that date up to the next price period will be recalculated with an audit record.</p><label>New Price / '+esc(m.unit)+' (OMR)<input id="cmnPrice" type="number" min="0" step="0.001" inputmode="decimal" required></label><label>Effective From (Oman date)<input id="cmnDate" type="date" value="'+consOmanPriceDate()+'" required></label><label>Reason (required)<input id="cmnReason" maxlength="500" placeholder="Explain the new price"></label><div class="cons-entry-actions"><button class="green" type="button" onclick="consSaveNewPrice(\''+esc(mid)+'\',\''+esc(bid)+'\')">SAVE NEW PRICE</button><button class="secondary" type="button" onclick="consOpenMaster()">CANCEL</button></div></div>','consOpenMaster()');
 };
-window.consSaveNewPrice=function(mid,bid){
+window.consSaveNewPrice=async function(mid,bid){
  if(role()!=='Manager')return;
  const val=id=>String(document.getElementById(id)?.value||'').trim(),raw=val('cmnPrice'),price=Number(raw),date=val('cmnDate'),reason=val('cmnReason'),effective=Date.parse(date+'T00:00:00+04:00');
  if(!raw||!Number.isFinite(price)||price<0||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(effective)||consOmanPriceDate(effective)!==date)return alert('Enter a valid new price and Effective From date.');
@@ -1441,7 +1563,7 @@ window.consSaveNewPrice=function(mid,bid){
  if(c.prices.some(x=>!x.voided&&x.materialId===mid&&x.brandId===bid&&consOmanPriceDate(x.effectiveFrom)===date))return alert('A price period already exists on this Oman date. Review its price history before making a correction.');
  const affected=c.actuals.filter(x=>!x.voided&&x.locked&&Number(x.actualAt)>=effective&&(x.lines||[]).some(l=>l.materialId===mid&&l.brandId===bid)&&!c.prices.some(p=>!p.voided&&p.materialId===mid&&p.brandId===bid&&Number(p.effectiveFrom)>effective&&Number(p.effectiveFrom)<=Number(x.actualAt))).length;
  if(!confirm('Set '+m.name+' / '+b.name+' to OMR '+price.toFixed(3)+' per '+m.unit+' from '+date+' (Oman)? '+affected+' Actual Materials record(s) will be recalculated. Earlier price periods remain unchanged.'))return;
- try{C().setPrice(state,{materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason},me);if(typeof save==='function')save();consOpenMaster()}catch(e){alert(String(e?.message||e))}
+ try{await consAtomicMaterialMaster({operation:'PRICE_CREATE',materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason});consOpenMaster()}catch(e){alert(String(e?.message||e))}
 };
 
 window.consEditMasterRow=function(mid,bid,pid){
@@ -1452,7 +1574,7 @@ window.consEditMasterRow=function(mid,bid,pid){
  const date=consOmanPriceDate(p.effectiveFrom);
  modal('Edit Material Row','<div class="cons-entry-shell"><div class="notice">Changes to a material name, unit or category apply to all brands using that material. Changes to a brand name apply wherever that brand is used. Historical transactions must stay intact. To start a new price period, cancel and choose CHANGE PRICE in Brands &amp; Price.</div><label>Material<input id="cmeName" value="'+esc(m.name)+'"></label><label>Brand<input id="cmeBrand" value="'+esc(b.name)+'"></label><label>Category<select id="cmeCategory">'+options(['Paint','Consumable'],m.category||'Consumable')+'</select></label><label>Unit<select id="cmeUnit">'+options(['Liter','kg','Piece'],m.unit)+'</select></label><label>Price / Unit (OMR)<input id="cmePrice" type="number" step="0.001" min="0" value="'+esc(Number(p.pricePerUnit).toFixed(3))+'"></label><label>Effective From<input id="cmeDate" type="date" value="'+date+'"></label><label>Reason (required)<input id="cmeReason" placeholder="Explain the correction"></label><div class="cons-entry-actions"><button class="green" onclick="consSaveMasterRow(\''+esc(mid)+'\',\''+esc(bid)+'\',\''+esc(pid)+'\')">SAVE CHANGES</button><button class="secondary" onclick="consOpenMaster()">CANCEL</button></div></div>','consOpenMaster()');
 };
-window.consSaveMasterRow=function(mid,bid,pid){
+window.consSaveMasterRow=async function(mid,bid,pid){
  if(role()!=='Manager')return;
  const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false),b=c.brands.find(x=>x.id===bid&&x.active!==false),p=c.prices.find(x=>x.id===pid&&!x.voided&&x.materialId===mid&&x.brandId===bid);
  if(!m||!b||!p)return alert('Row was changed or removed. Reopen the Material Master.');
@@ -1473,6 +1595,8 @@ window.consSaveMasterRow=function(mid,bid,pid){
  const changed=name!==m.name||brand!==b.name||category!==(m.category||'Consumable')||unitChanged||dateChanged||priceChanged;
  if(!changed)return alert('No changes detected.');
  if(!confirm('Save all corrections to this master row?'))return;
+ if(priceChanged&&name===m.name&&brand===b.name&&category===(m.category||'Consumable')&&!unitChanged&&!dateChanged){try{await consAtomicMaterialMaster({operation:'PRICE_CORRECT',priceId:pid,pricePerUnit:price,reason});consOpenMaster()}catch(e){alert(String(e?.message||e))}return;}
+ if(priceChanged)return alert('Save price corrections separately from name, unit, category or date changes.');
  const before={name:m.name,brand:b.name,category:m.category,unit:m.unit,pricePerUnit:p.pricePerUnit,effectiveFrom:p.effectiveFrom};
  // Validate everything before mutation. Keep stable material/brand/price IDs and price history.
  m.name=name;b.name=brand;m.category=category;m.unit=unit;
@@ -1484,8 +1608,8 @@ window.consSaveMasterRow=function(mid,bid,pid){
  if(typeof save==='function')save();consOpenMaster();
 };
 window.consEditMasterNames=function(mid,bid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>String(x.id)===String(mid)&&x.active!==false),b=c.brands.find(x=>String(x.id)===String(bid)&&x.active!==false);if(!m||!b)return alert('Material / Brand record not found.');const mn=prompt('Correct Material Name / spelling',m.name||'');if(mn===null)return;const bn=prompt('Correct Brand Name / spelling',b.name||'');if(bn===null)return;const newM=mn.trim(),newB=bn.trim();if(!newM||!newB)return alert('Material and Brand names cannot be blank.');if(newM===m.name&&newB===b.name)return alert('No name change detected.');const duplicateM=c.materials.find(x=>x!==m&&x.active!==false&&String(x.name||'').trim().toLowerCase()===newM.toLowerCase());if(duplicateM)return alert('Another Material already uses this name. Use that existing Material instead of creating a duplicate.');const duplicateB=c.brands.find(x=>x!==b&&x.active!==false&&String(x.name||'').trim().toLowerCase()===newB.toLowerCase());if(duplicateB)return alert('Another Brand already uses this name. Use that existing Brand instead of creating a duplicate.');const reason=prompt('Reason for Material / Brand correction (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');const before={materialName:m.name,brandName:b.name};m.name=newM;b.name=newB;m.nameCorrectedAt=Date.now();m.nameCorrectedBy=me?.id||'';b.nameCorrectedAt=Date.now();b.nameCorrectedBy=me?.id||'';if(Array.isArray(c.audit))c.audit.push({id:'audit_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type:'MATERIAL_BRAND_NAME_CORRECTED',entityId:m.id,brandId:b.id,by:me?.id||'',at:Date.now(),reason:reason.trim(),before,after:{materialName:newM,brandName:newB}});if(typeof save==='function')save();consRenderMaster();alert('Material / Brand name corrected. Existing IDs, prices and finalized costing remain unchanged.');};
-window.consEditMasterPrice=function(priceId){if(role()!=='Manager')return;const c=C().ensureState(state),p=c.prices.find(x=>x.id===priceId&&!x.voided);if(!p)return alert('Price record not found.');if(C().activeInvoicePriceOwner(c,priceId))return alert('Invoice-owned price. Reconcile through Purchase Invoice History or create a new price period.');const m=c.materials.find(x=>x.id===p.materialId)||{},b=c.brands.find(x=>x.id===p.brandId)||{};const raw=prompt('Edit current price for '+(m.name||'Material')+' / '+(b.name||'Brand')+' ('+(m.unit||'unit')+')',Number(p.pricePerUnit).toFixed(3));if(raw===null)return;const price=Number(raw);if(!Number.isFinite(price)||price<0)return alert('Enter a valid Price / Unit.');if(price===Number(p.pricePerUnit))return alert('No price change detected.');const reason=prompt('Reason for correcting this price (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');try{C().managerCorrectPrice(state,p.id,price,me,reason.trim());if(typeof save==='function')save();consRenderMaster();alert('Price updated. Affected Actual costs recalculated from its effective date.')}catch(e){alert(String(e?.message||e))}};
-window.consChangeMaterialCategory=function(mid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false);if(!m)return;const next=String(m.category||'Consumable')==='Paint'?'Consumable':'Paint';if(!confirm('Change '+m.name+' category from '+(m.category||'Consumable')+' to '+next+'? This changes Paint Report classification but does not change historical quantities or prices.'))return;m.category=next;m.categoryChangedAt=Date.now();m.categoryChangedBy=me?.id||'';if(Array.isArray(c.audit))c.audit.push({id:'audit_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type:'MATERIAL_CATEGORY_CHANGED',entityId:m.id,by:me?.id||'',at:Date.now(),after:{category:next}});if(typeof save==='function')save();consRenderMaster()};
+window.consEditMasterPrice=async function(priceId){if(role()!=='Manager')return;const c=C().ensureState(state),p=c.prices.find(x=>x.id===priceId&&!x.voided);if(!p)return alert('Price record not found.');if(C().activeInvoicePriceOwner(c,priceId))return alert('Invoice-owned price. Reconcile through Purchase Invoice History or create a new price period.');const m=c.materials.find(x=>x.id===p.materialId)||{},b=c.brands.find(x=>x.id===p.brandId)||{};const raw=prompt('Edit current price for '+(m.name||'Material')+' / '+(b.name||'Brand')+' ('+(m.unit||'unit')+')',Number(p.pricePerUnit).toFixed(3));if(raw===null)return;const price=Number(raw);if(!Number.isFinite(price)||price<0)return alert('Enter a valid Price / Unit.');if(price===Number(p.pricePerUnit))return alert('No price change detected.');const reason=prompt('Reason for correcting this price (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');try{await consAtomicMaterialMaster({operation:'PRICE_CORRECT',priceId:p.id,pricePerUnit:price,reason:reason.trim()});consRenderMaster();alert('Price updated. Affected Actual costs recalculated from its effective date.')}catch(e){alert(String(e?.message||e))}};
+window.consChangeMaterialCategory=async function(mid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false);if(!m)return;const next=String(m.category||'Consumable')==='Paint'?'Consumable':'Paint';if(!confirm('Change '+m.name+' category from '+(m.category||'Consumable')+' to '+next+'? This changes Paint Report classification but does not change historical quantities or prices.'))return;try{await consAtomicMaterialMaster({operation:'CATEGORY',materialId:mid,category:next});consRenderMaster()}catch(e){alert(String(e?.message||e))}};
 window.consPrintMaster=function(){const x=document.getElementById('cmList'),q=document.getElementById('cmListSearch');if(!x)return;const previous=q?.value||'';let copy;try{if(q)q.value='';consRenderMaster();copy=x.cloneNode(true);copy.querySelectorAll('tr').forEach(row=>row.lastElementChild?.remove());}finally{if(q)q.value=previous;consRenderMaster()}const w=consPrintableWindow('Material Price List','<h2>ZUKAIT — Material &amp; Price List</h2><p>Current effective prices as of '+esc(consOmanPriceDate())+'</p>'+copy.innerHTML);if(!w)return alert('Allow pop-ups to print or save PDF.');w.focus();w.print()};
 window.consOpenMaterialSearch=function(){
  if(role()!=='Manager')return;const c=C().ensureState(state);
@@ -1497,9 +1621,9 @@ window.consMaterialHistory=function(){
  const brands=c.brands.filter(b=>c.prices.some(p=>p.materialId===mid&&p.brandId===b.id&&!p.voided));
  out.innerHTML='<div class="cons-summary"><b>'+esc(m.name)+'</b><span>Configured Unit: '+esc(m.unit)+'</span></div>'+brands.map(b=>{const ps=c.prices.filter(p=>p.materialId===mid&&p.brandId===b.id&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom));return '<div class="cons-price-history"><h3>'+esc(b.name)+'</h3><table><tr><th>Effective From</th><th>Price / Unit</th><th>Changed By</th><th>Changed On</th></tr>'+ps.map(p=>'<tr><td>'+esc(new Date(p.effectiveFrom).toLocaleDateString())+'</td><td>OMR '+Number(p.pricePerUnit).toFixed(3)+' / '+esc(m.unit)+'</td><td>'+esc((users||[]).find(u=>u.id===p.createdBy)?.name||p.createdBy||'Manager')+'</td><td>'+esc(p.createdAt?new Date(p.createdAt).toLocaleString():'—')+'</td></tr>').join('')+'</table><div class="cons-price-change"><input id="np_'+esc(b.id)+'" type="number" min="0" step="0.001" placeholder="New Price / Unit"><input id="nd_'+esc(b.id)+'" type="date" value="'+new Date().toISOString().slice(0,10)+'"><button class="blue" onclick="consChangePrice(\''+esc(mid)+'\',\''+esc(b.id)+'\')">SET NEW PRICE</button></div></div>'}).join('');
 };
-window.consChangePrice=function(mid,bid){
+window.consChangePrice=async function(mid,bid){
  if(role()!=='Manager')return;const price=Number(document.getElementById('np_'+bid)?.value),date=document.getElementById('nd_'+bid)?.value;if(!Number.isFinite(price)||price<0||!date)return alert('Enter new Price / Unit and Effective From date.');
- try{const c=C().ensureState(state),latest=c.prices.filter(p=>p.materialId===mid&&p.brandId===bid&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom))[0];if(latest&&new Date(date+'T00:00:00').getTime()<Number(latest.effectiveFrom)&&!confirm('This is a backdated price. Affected Actual costs will update from this date up to the next price period. Continue?'))return;const reason=prompt('Reason for price change (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');const effective=new Date(date+'T00:00:00').getTime();C().setPrice(state,{materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()},me);if(typeof save==='function')save();consMaterialHistory()}catch(e){alert(String(e?.message||e))}
+ try{const c=C().ensureState(state),latest=c.prices.filter(p=>p.materialId===mid&&p.brandId===bid&&!p.voided).sort((a,z)=>Number(z.effectiveFrom)-Number(a.effectiveFrom))[0];if(latest&&Date.parse(date+'T00:00:00+04:00')<Number(latest.effectiveFrom)&&!confirm('This is a backdated price. Affected Actual costs will update from this date up to the next price period. Continue?'))return;const reason=prompt('Reason for price change (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');const effective=Date.parse(date+'T00:00:00+04:00');await consAtomicMaterialMaster({operation:'PRICE_CREATE',materialId:mid,brandId:bid,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()});consMaterialHistory()}catch(e){alert(String(e?.message||e))}
 };
 
 let consHistoryTab='actual',consHistoryQuery='',consHistoryLimit=20;
@@ -1568,9 +1692,9 @@ window.consOpenHistory=function(options){
  consHistoryRender();
 };
 window.consHistoryCorrectIssue=async function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.issues.find(x=>x.id===id&&!x.voided);if(!a)return;const baseline=consIssueBaseline(a);try{const lines=(a.lines||[]).map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' issued quantity',String(l.quantity));if(q===null)throw new Error('CANCEL');const n=Number(q);if(!Number.isFinite(n)||n<0)throw new Error('INVALID_QUANTITY');return {materialId:l.materialId,brandId:l.brandId,quantity:n}});const colourCode=a.department==='Painting'?String(a.colourCode||''):prompt('Colour Code',String(a.colourCode||''));if(colourCode===null)return;const reason=prompt('Reason for correction (required)');if(reason===null)return;if(a.department==='Painting'){if(lines.some(l=>l.quantity<=0))throw Error('Use VOID to cancel the entire issue. Quantities must be positive.');await consAtomicIssueMutation(a,'CORRECT',reason.trim(),lines,baseline)}else{C().managerCorrectIssue(state,id,{colourCode,lines},me,reason);save()}consOpenHistory({reset:false});alert('Issued / Additional record corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
-window.consHistoryCorrectActual=function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided);if(!a)return;try{const lines=a.lines.map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' actual quantity',String(l.actualQuantity));if(q===null)throw new Error('CANCEL');return {materialId:l.materialId,brandId:l.brandId,quantity:Number(q)}});const reason=prompt('Reason for correction (required)');if(reason===null)return;C().managerCorrectActual(state,id,lines,me,reason);save();consOpenHistory({reset:false});alert('Actual Materials corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
-window.consHistoryReopen=function(id){if(role()!=='Manager')return;const reason=prompt('Reason for reopening this Actual record (required)');if(reason===null)return;try{C().managerReopenActual(state,id,me,reason);save();consOpenHistory({reset:false});alert('Actual record reopened and audited.')}catch(e){alert(e.message)}};
-window.consHistoryVoid=async function(kind,id){if(role()!=='Manager')return;const reason=prompt('Reason for voiding this record (required)');if(reason===null)return;if(!confirm('Void this record? The original remains in Edit History.'))return;try{const row=C().ensureState(state).issues.find(x=>x.id===id&&!x.voided);if(kind!=='actual'&&row?.department==='Painting'){await consAtomicIssueMutation(row,'CANCEL',reason.trim())}else{C().managerVoid(state,kind,id,me,reason);save()}consOpenHistory({reset:false});alert('Record voided. Original history retained.')}catch(e){alert(e.message)}};
+window.consHistoryCorrectActual=async function(id){if(role()!=='Manager')return;const c=C().ensureState(state),a=c.actuals.find(x=>x.id===id&&!x.voided);if(!a)return;try{const lines=a.lines.map(l=>{const m=c.materials.find(x=>x.id===l.materialId)||{},b=c.brands.find(x=>x.id===l.brandId)||{};const q=prompt((m.name||'Material')+' / '+(b.name||'Brand')+' actual quantity',String(l.actualQuantity));if(q===null)throw new Error('CANCEL');return {materialId:l.materialId,brandId:l.brandId,quantity:Number(q)}});const reason=prompt('Reason for correction (required)');if(reason===null)return;if(a.department==='Painting'){await consAtomicActualMutation(a,'CORRECT',reason,lines)}else{C().managerCorrectActual(state,id,lines,me,reason);save()}consOpenHistory({reset:false});alert('Actual Materials corrected and audit history updated.')}catch(e){if(e.message!=='CANCEL')alert(e.message)}};
+window.consHistoryReopen=async function(id){if(role()!=='Manager')return;const a=C().ensureState(state).actuals.find(x=>x.id===id&&!x.voided);if(!a)return;const reason=prompt('Reason for reopening this Actual record (required)');if(reason===null)return;try{if(a.department==='Painting'){await consAtomicActualMutation(a,'REOPEN',reason)}else{C().managerReopenActual(state,id,me,reason);save()}consOpenHistory({reset:false});alert('Actual record reopened and audited.')}catch(e){alert(e.message)}};
+window.consHistoryVoid=async function(kind,id){if(role()!=='Manager')return;const reason=prompt('Reason for voiding this record (required)');if(reason===null)return;if(!confirm('Void this record? The original remains in Edit History.'))return;try{const c=C().ensureState(state),row=(kind==='actual'?c.actuals:c.issues).find(x=>x.id===id&&!x.voided);if(!row)return;if(kind==='actual'&&row.department==='Painting'){await consAtomicActualMutation(row,'VOID',reason)}else if(kind!=='actual'&&row.department==='Painting'){await consAtomicIssueMutation(row,'CANCEL',reason.trim())}else{C().managerVoid(state,kind,id,me,reason);save()}consOpenHistory({reset:false});alert('Record voided. Original history retained.')}catch(e){alert(e.message)}};
 function consOmanReportDay(value){const n=Number(value)||(typeof value==='string'?Date.parse(value):0);return Number.isFinite(n)&&n>0?new Date(n+4*3600000).toISOString().slice(0,10):''}
 window.consOpenReports=function(){
  if(role()!=='Manager')return;const c=C().ensureState(state),opts=(arr,label)=>'<option value="">All '+label+'</option>'+arr.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');

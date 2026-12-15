@@ -1,6 +1,6 @@
 {
-  "versionName": "V447",
-  "versionCode": 410,
+  "versionName": "V448",
+  "versionCode": 411,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,13 +13,13 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Consolidated optimization; production activation separately controlled",
+  "reason": "Package 2 atomic materials optimization; production activation separately controlled",
   "previousPublishedRelease": {
-    "versionName": "V446",
-    "versionCode": 409,
-    "sourceCommit": "fa384a4a3ff8b87a303cc2cd6d7b217730ea1905",
-    "releaseTag": "release-V446-architecture-v2",
-    "apkSha256": "1148062ad5d1a952713d93b813ac2b4bac7e72861a801e92010c4d62cd698696"
+    "versionName": "V447",
+    "versionCode": 410,
+    "sourceCommit": "e1c8d798d853b8820d6c6c3f59e5cd8e6959579b",
+    "releaseTag": "release-V447-architecture-v2",
+    "apkSha256": "305993c9007f484bb2fcbd0217c92087e32ecb747ebfe26b31d366f277b10bcd"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,
