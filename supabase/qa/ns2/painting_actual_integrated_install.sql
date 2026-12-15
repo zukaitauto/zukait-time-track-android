@@ -470,11 +470,12 @@ BEGIN
   ELSE
    mid:=p_command->>'materialId';bid:=p_command->>'brandId';
    IF jsonb_typeof(p_command->'effectiveFrom') IS DISTINCT FROM 'number' OR (p_command->>'effectiveFrom')::numeric<>trunc((p_command->>'effectiveFrom')::numeric) THEN RAISE EXCEPTION 'INVALID_EFFECTIVE_DATE'; END IF;
+   IF (p_command->>'effectiveFrom')::numeric NOT BETWEEN 0 AND 253402214400000 THEN RAISE EXCEPTION 'INVALID_EFFECTIVE_DATE'; END IF;
    eff:=(p_command->>'effectiveFrom')::bigint;
-   IF eff<0 OR eff>253402214400000 THEN RAISE EXCEPTION 'INVALID_EFFECTIVE_DATE'; END IF;
+   IF mod(eff+14400000,86400000)<>0 THEN RAISE EXCEPTION 'INVALID_EFFECTIVE_DATE'; END IF;
    SELECT x INTO STRICT material FROM jsonb_array_elements(c->'materials') x WHERE x->>'id'=mid AND x->>'active' IS DISTINCT FROM 'false';
    SELECT x INTO STRICT brand FROM jsonb_array_elements(coalesce(c->'brands','[]')) x WHERE x->>'id'=bid AND x->>'active' IS DISTINCT FROM 'false';
-   IF EXISTS(SELECT 1 FROM jsonb_array_elements(c->'prices') x WHERE x->>'materialId'=mid AND x->>'brandId'=bid AND x->>'voided' IS DISTINCT FROM 'true' AND (x->>'effectiveFrom')::bigint=eff) THEN RAISE EXCEPTION 'PRICE_DATE_DUPLICATE'; END IF;
+   IF EXISTS(SELECT 1 FROM jsonb_array_elements(c->'prices') x WHERE x->>'materialId'=mid AND x->>'brandId'=bid AND x->>'voided' IS DISTINCT FROM 'true' AND (x->>'effectiveFrom')::bigint>=eff AND (x->>'effectiveFrom')::bigint<eff+86400000) THEN RAISE EXCEPTION 'PRICE_DATE_DUPLICATE'; END IF;
    SELECT x INTO old_row FROM jsonb_array_elements(c->'prices') x WHERE x->>'materialId'=mid AND x->>'brandId'=bid AND x->>'voided' IS DISTINCT FROM 'true' AND (x->>'effectiveFrom')::bigint<eff ORDER BY (x->>'effectiveFrom')::bigint DESC,(x->>'createdAt')::bigint DESC LIMIT 1;
    pid:='price-'||gen_random_uuid()::text;
    new_row:=jsonb_build_object('id',pid,'materialId',mid,'brandId',bid,'unit',material->>'unit','pricePerUnit',rate,'effectiveFrom',eff,'createdAt',at_ms,'createdBy',a,'reason',why);
@@ -525,11 +526,10 @@ BEGIN
   c:=jsonb_set(c,ARRAY['materials',idx::text],new_row,false);
  END IF;
  END IF;
- IF op IN ('PRICE_CREATE','PRICE_CORRECT') THEN
- c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]')||audit_rows);
- ELSE
- c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]')||jsonb_build_array(jsonb_build_object('id','material-master-'||p_request_id,'type',CASE WHEN op='CREATE' THEN 'MATERIAL_CREATED' WHEN op='BRAND' THEN 'BRAND_CREATED' ELSE 'MATERIAL_CATEGORY_CHANGED' END,'entityId',mid,'by',a,'at',at_ms,'before',old_row,'after',new_row)));
+ IF op NOT IN ('PRICE_CREATE','PRICE_CORRECT') THEN
+ audit_rows:=jsonb_build_array(jsonb_build_object('id','material-master-'||p_request_id,'type',CASE WHEN op='CREATE' THEN 'MATERIAL_CREATED' WHEN op='BRAND' THEN 'BRAND_CREATED' ELSE 'MATERIAL_CATEGORY_CHANGED' END,'entityId',mid,'by',a,'at',at_ms,'before',old_row,'after',new_row));
  END IF;
+ c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]')||audit_rows);
  committed:=public.zukait_commit_workshop_state_sections(w.revision,jsonb_build_object('consumables',c),ARRAY[]::text[],a,'[]'::jsonb);
  IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.workshop_state s CROSS JOIN LATERAL jsonb_array_elements(s.data->'consumables'->(CASE WHEN op='BRAND' THEN 'brands' WHEN op IN ('PRICE_CREATE','PRICE_CORRECT') THEN 'prices' ELSE 'materials' END)) x WHERE s.id='main' AND x=new_row) THEN RAISE EXCEPTION 'MATERIAL_COMMIT_UNCONFIRMED'; END IF;
  result:=jsonb_build_object('ok',true,'receipt',new_row,'revision',committed->'revision','changedActuals',changed_actuals,'audit',audit_rows);
