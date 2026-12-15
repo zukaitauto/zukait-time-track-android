@@ -1,0 +1,31 @@
+name: Purchaser direct home QA
+on:
+  push:
+    branches: [feature/purchaser-direct-home-20261215]
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate shared client syntax
+        run: |
+          node --check app/src/main/assets/secure_auth.js
+          node --check app/src/main/assets/v2/features/spare-parts/main_module.js
+          python - <<'PY'
+          import re, pathlib, subprocess
+          html = pathlib.Path('app/src/main/assets/offline_test.html').read_text()
+          for i, code in enumerate(re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S|re.I)):
+              p = pathlib.Path('/tmp') / f'purchaser-inline-{i}.js'
+              p.write_text(code)
+              subprocess.run(['node','--check',str(p)],check=True)
+          PY
+      - name: Direct landing regression
+        run: node tests/purchaser-direct-home.mjs
