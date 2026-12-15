@@ -3,7 +3,7 @@
 CREATE OR REPLACE FUNCTION public.zukait_stock_painting_actual_correct_atomic(
  p_session_hash text,p_request_id text,p_actual_id text,p_expected_revision bigint,
  p_lines jsonb,p_reason text
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
  a text; w public.workshop_state%rowtype; c jsonb; old_row jsonb; next_row jsonb;
  prior public.zukait_stock_request_receipts%rowtype; fp text; idx bigint;
@@ -113,7 +113,7 @@ BEGIN
  c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]'::jsonb)||jsonb_build_array(jsonb_build_object(
  'id','actual-correct-'||p_request_id,'type','ACTUAL_CORRECTED','entityId',p_actual_id,
  'by',a,'role','Manager','at',at_ms,'reason',btrim(p_reason),'before',old_row,'after',next_row)));
- committed:=public.zukait_commit_workshop_state_sections(w.revision,jsonb_build_object('consumables',c),ARRAY[]::text[],a,'[]'::jsonb);
+ committed:=public.zukait_commit_painting_actual_section(w.revision,a,c,false);
  IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.workshop_state saved,
  jsonb_array_elements(saved.data->'consumables'->'actuals') x WHERE saved.id='main' AND x=next_row)
  THEN RAISE EXCEPTION 'ACTUAL_COMMIT_UNCONFIRMED'; END IF;
