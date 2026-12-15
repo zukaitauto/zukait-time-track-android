@@ -117,7 +117,7 @@ BEGIN
  IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.workshop_state saved,
  jsonb_array_elements(saved.data->'consumables'->'actuals') x WHERE saved.id='main' AND x=next_row)
  THEN RAISE EXCEPTION 'ACTUAL_COMMIT_UNCONFIRMED'; END IF;
- result:=jsonb_build_object('ok',true,'receipt',next_row,'revision',committed->'revision');
+ result:=jsonb_build_object('ok',true,'receipt',next_row,'revision',committed->'revision','changedIssues','[]'::jsonb,'audit',jsonb_build_array(c->'audit'->-1));
  INSERT INTO public.zukait_stock_request_receipts(request_id,actor_id,action,fingerprint,result)
  VALUES(p_request_id,a,'PAINTING_ACTUAL_CORRECT',fp,result);
  RETURN result;
