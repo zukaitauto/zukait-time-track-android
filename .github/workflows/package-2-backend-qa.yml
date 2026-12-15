@@ -1,0 +1,91 @@
+name: Package 2 isolated backend QA
+on:
+  push:
+    branches: [optimisation/package-2-actual-correction]
+    paths:
+      - '.github/workflows/package-2-backend-qa.yml'
+      - 'supabase/functions/workshop-api/**'
+      - 'supabase/qa/ns2/painting_actual_integrated_install.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: package-2-isolated-backend-qa
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/optimisation/package-2-actual-correction'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      QA_REF: omqgkqknbdcnotabffek
+      QA_DATABASE_URL: ${{ secrets.ZUKAIT_QA_DATABASE_URL }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      QA_PUBLIC_KEY: sb_publishable_DBp6FI8Z4ThAq_4LXrZXSg_Xw2uPPgO
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate isolated QA target
+        run: |
+          set -euo pipefail
+          node -e 'const u=new URL(process.env.QA_DATABASE_URL),r=process.env.QA_REF;if(!["postgres:","postgresql:"].includes(u.protocol)||!((u.hostname==="db."+r+".supabase.co"&&u.username==="postgres")||(u.hostname.endsWith(".pooler.supabase.com")&&u.username==="postgres."+r))||u.pathname!=="/postgres"||u.searchParams.get("sslmode")!=="require")throw Error("QA database target required")'
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::SUPABASE_ACCESS_TOKEN is unavailable"; exit 1; }
+      - name: Deploy complete backend to dedicated QA preview
+        run: |
+          set -euo pipefail
+          cp -a supabase/functions/workshop-api supabase/functions/workshop-api-package2-qa
+          npx --yes supabase@2.67.1 functions deploy workshop-api-package2-qa --project-ref "$QA_REF" --no-verify-jwt --use-api
+      - name: Authenticated read and permission smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          export MGR_TOKEN="$(openssl rand -hex 32)"
+          export EMP_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$MGR_TOKEN"
+          echo "::add-mask::$EMP_TOKEN"
+          mgr="qa-p22-manager-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          emp="qa-p22-employee-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          h1="$(printf %s "$MGR_TOKEN" | sha256sum | cut -d' ' -f1)"
+          h2="$(printf %s "$EMP_TOKEN" | sha256sum | cut -d' ' -f1)"
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if ! psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v emp="$emp" -v h1="$h1" -v h2="$h2" <<'SQL'
+          BEGIN;
+          UPDATE public.staff_sessions SET revoked_at=now() WHERE token_hash IN (:'h1',:'h2') AND user_id IN (:'mgr',:'emp');
+          UPDATE public.staff_credentials SET active=false WHERE user_id IN (:'mgr',:'emp') AND EXISTS (SELECT 1 FROM public.staff_sessions s WHERE s.user_id=staff_credentials.user_id AND s.token_hash IN (:'h1',:'h2'));
+          COMMIT;
+          SQL
+            then rc=1; fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v emp="$emp" -v h1="$h1" -v h2="$h2" <<'SQL'
+          BEGIN;
+          INSERT INTO public.staff_credentials(user_id,display_name,role,department,password_hash,password_salt,active,must_change) VALUES
+          (:'mgr','Package 2 QA Manager','Manager','Bodyshop',gen_random_uuid()::text,gen_random_uuid()::text,true,false),
+          (:'emp','Package 2 QA Employee','Employee','Bodyshop',gen_random_uuid()::text,gen_random_uuid()::text,true,false);
+          INSERT INTO public.staff_sessions(user_id,token_hash) VALUES (:'mgr',:'h1'),(:'emp',:'h2');
+          COMMIT;
+          SQL
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-package2-qa';
+          async function call(action, token) {
+            const start=performance.now();
+            const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_PUBLIC_KEY,'content-type':'application/json','x-zukait-session':token},body:JSON.stringify({action}),signal:AbortSignal.timeout(30000)});
+            const raw=await r.text();
+            const data=JSON.parse(raw);
+            console.log(JSON.stringify({action,status:r.status,ms:Math.round(performance.now()-start),bytes:Buffer.byteLength(raw),code:data.code??null}));
+            return {status:r.status,data};
+          }
+          const read=await call('pending_materials_read',process.env.MGR_TOKEN);
+          assert.equal(read.status,200);
+          assert.equal(read.data.ok,true);
+          assert.ok(Number.isSafeInteger(read.data.revision));
+          assert.ok(read.data.data && typeof read.data.data==='object');
+          for(const k of Object.keys(read.data.data)) assert.ok(['jobs','consumables','paintPurchasing','pendingMaterialNil','pendingMaterialNilAudit'].includes(k),'Unexpected field: '+k);
+          assert.equal((await call('pending_materials_read',process.env.EMP_TOKEN)).status,403);
+          assert.equal((await call('pending_materials_read','invalid-qa-session')).status,401);
+          console.log('PASS: authenticated selective read, forbidden employee, invalid session');
+          JS
