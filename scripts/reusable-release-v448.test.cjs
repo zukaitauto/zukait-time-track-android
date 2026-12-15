@@ -179,3 +179,15 @@ test('reject unauthorized atomic grant',()=>{const row=structuredClone(fixture);
 test('reject missing, disabled, duplicate or unknown gate',()=>{for(const bad of [[],flags.slice(0,1),[flags[0],flags[0]],[flags[0],{...flags[1],digest:crypto.createHash('sha256').update('false').digest('hex')}],[flags[0],{...flags[1],digest:'0'.repeat(64)}]])assert.throws(()=>v.verifyActivation(bad));});
 test('both explicitly enabled gates required',()=>v.verifyActivation(flags));
 test('release evidence remains architecture-v2 only and NS2 required',()=>{assert.ok(workflowsFor('V448').includes('ns2-consolidated-regression.yml'));assert.ok(workflowsFor('V447').includes('ns2-consolidated-regression.yml'));assert.ok(!workflowsFor('V446').includes('ns2-consolidated-regression.yml'));});
+
+test('V448 secret activation preserves exact verified deployed source root',()=>{
+ const digest='8fc601d388dd432b3a946dda6b26abb0b9890126d0d9b0ab8c93609f11755e46';
+ const pin={version:184,digest};
+ const root=version=>'/tmp/user_fn_pjknotnjkufadqavcmii_a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4_'+version+'/source/';
+ const metadata=(a,b)=>({entrypoint_path:root(a)+'index.ts',import_map_path:'file://'+root(b)+'deno.json'});
+ for(const version of [182,184])v.verifyDeploymentPaths(metadata(version,version),pin);
+ for(const pair of [[181,181],[183,183],[185,185],[182,184]])assert.throws(()=>v.verifyDeploymentPaths(metadata(...pair),pin));
+ assert.throws(()=>v.verifyDeploymentPaths(metadata(182,182),{...pin,digest:'0'.repeat(64)}));
+ assert.throws(()=>v.verifyDeploymentPaths(metadata(182,182),{...pin,version:185}));
+ assert.throws(()=>v.verifyDeploymentPaths({...metadata(182,182),entrypoint_path:root(182)+'../index.ts'},pin));
+});

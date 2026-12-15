@@ -255,6 +255,17 @@ function verifyActivation(flags){
  {name:'ZUKAIT_PAINTING_ACTUAL_MUTATION_ENABLED',digest}
  ],'V448 clients require both active server routes; separate owner-authorized activation required');
 }
+// The observed V448 secret-only activation advanced metadata 182 -> 184
+// without rebuilding the bundle. Permit that exact verified deployment identity,
+// not arbitrary older paths. Digest, full source inventory and schema remain mandatory.
+function verifyDeploymentPaths(after,pin){
+ const activatedBundle=pin.version===184&&pin.digest==='8fc601d388dd432b3a946dda6b26abb0b9890126d0d9b0ab8c93609f11755e46';
+ const allowed=activatedBundle?[184,182]:[pin.version];
+ const rootFor=version=>'/tmp/user_fn_'+project+'_'+functionId+'_'+version+'/source/';
+ const normalize=value=>typeof value==='string'?value.replace(/^file:\/\//,''):'';
+ const entry=normalize(after.entrypoint_path),imports=normalize(after.import_map_path);
+ assert.ok(allowed.some(version=>entry===rootFor(version)+'index.ts'&&imports===rootFor(version)+'deno.json'),'Unexpected deployment source paths');
+}
 function verifyDownloadedProduction(candidate,previous,before,after,directory,schema,pin,flags,run=git){
  verifyPublisherSource(candidate,run);
  assert.deepEqual(previous,baseline.previous,'Previous published release mismatch');
@@ -268,11 +279,10 @@ function verifyDownloadedProduction(candidate,previous,before,after,directory,sc
  assert.equal(after.status,'ACTIVE');assert.equal(after.verify_jwt,false);assert.equal(after.import_map,true);
  assert.equal(after.version,pin.version);assert.equal(after.ezbr_sha256,pin.digest);
  assert.ok(positive(after.created_at)&&positive(after.updated_at)&&after.updated_at>=after.created_at);
- const root='/tmp/user_fn_'+project+'_'+functionId+'_'+pin.version+'/source/';
- for(const [key,file] of [['entrypoint_path','index.ts'],['import_map_path','deno.json']])assert.ok([root+file,'file://'+root+file].includes(after[key]),'Unexpected '+key);
+ verifyDeploymentPaths(after,pin);
  verifyActivation(flags);
  verifyInventory(candidate.sourceCommit,directory,run);
  verifySchemaEvidence(schema,pin);
  return {backendChanged:true,productionVersion:after.version};
 }
-module.exports={verifyPublisherSource,verifySchemaEvidence,verifyActivation,verifyDownloadedProduction};
+module.exports={verifyPublisherSource,verifySchemaEvidence,verifyActivation,verifyDeploymentPaths,verifyDownloadedProduction};
