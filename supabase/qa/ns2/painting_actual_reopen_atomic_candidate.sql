@@ -136,7 +136,7 @@ BEGIN
  c:=jsonb_set(c,'{audit}',coalesce(c->'audit','[]'::jsonb)||issue_audit||jsonb_build_array(jsonb_build_object(
  'id','actual-reopen-'||p_request_id,'type','ACTUAL_REOPENED','entityId',p_actual_id,
  'by',a,'role','Manager','at',at_ms,'reason',btrim(p_reason),'before',old_row,'after',next_row)));
- committed:=public.zukait_commit_painting_issue_section(w.revision,a,c);
+ committed:=public.zukait_commit_painting_actual_section(w.revision,a,c,true);
  IF committed->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.workshop_state saved,
  jsonb_array_elements(saved.data->'consumables'->'actuals') x WHERE saved.id='main' AND x=next_row)
  THEN RAISE EXCEPTION 'ACTUAL_COMMIT_UNCONFIRMED'; END IF;
