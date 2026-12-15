@@ -1514,8 +1514,18 @@ window.consSaveMaster=async function(){
   const effective=new Date(date+'T00:00:00+04:00').getTime();
   if(!Number.isFinite(effective))return alert('Choose a valid effective date.');
   if(b&&c.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&consOmanPriceDate(p.effectiveFrom)===date))return alert('A price period already exists on this Oman date. Review its price history before making a correction.');
-  if(!b)b=await consAtomicMaterialMaster({operation:'BRAND',name:bn});
-  const hasLater=c.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&p.effectiveFrom>effective);
+  if(!b){
+   b=await consAtomicMaterialMaster({operation:'BRAND',name:bn});
+   const cloud=window.zukaitCloud,actor=String(me?.id||'');
+   if(await cloud.readMaterialRevision()!==cloud.revision){
+    if(cloud.dirty||cloud.syncHealth?.pushing||cloud.syncHealth?.pendingConflict||!await cloud.pull(false))throw Error('Brand saved. Refresh before saving its price.');
+   }
+   if(String(me?.id||'')!==actor||role()!=='Manager')throw Error('STALE_SESSION');
+   const fresh=C().ensureState(state);
+   if(!fresh.materials.some(x=>x.id===m.id&&x.active!==false&&x.name===m.name)||!fresh.brands.some(x=>x.id===b.id&&x.active!==false&&x.name===b.name))throw Error('Material or Brand changed. Reopen the price entry.');
+   if(fresh.prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&consOmanPriceDate(p.effectiveFrom)===date))throw Error('A price period already exists on this Oman date.');
+  }
+  const hasLater=C().ensureState(state).prices.some(p=>!p.voided&&p.materialId===m.id&&p.brandId===b.id&&p.effectiveFrom>effective);
   if(hasLater&&!confirm('This is a backdated price before a newer price period. Affected Actual costs will update from this date up to the next price period. Continue?'))return;
   await consAtomicMaterialMaster({operation:'PRICE_CREATE',materialId:m.id,brandId:b.id,pricePerUnit:price,effectiveFrom:effective,reason:reason.trim()});
   consMasterPairChanged();consMasterSuggest();consRenderMaster();
