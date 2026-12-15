@@ -48,3 +48,22 @@ test('targeted receipt older than local state fails closed',async()=>{
  await assert.rejects(f.run(),/ACTUAL_REFRESH_UNCONFIRMED/);
  assert.equal(f.state.consumables.actuals[0].locked,true);
 });
+
+function masterFixture(){
+ const state={consumables:{materials:[],brands:[],prices:[],actuals:[{id:'A1',totalCost:2},{id:'A2',totalCost:9}],audit:[]}};
+ const map=new Map(),calls=[];
+ const cloud={ready:true,revision:10,readMaterialRevision:async()=>10,materialMasterCommand:async command=>{calls.push(command);return {ok:true,server_revision:11,receipt:{id:'P1',pricePerUnit:3},changedActuals:[{id:'A1',totalCost:3}],audit:[{id:'E1',entityId:'A1'}]}}};
+ const ctx=vm.createContext({window:{zukaitCloud:cloud},state,me:{id:'manager'},role:()=> 'Manager',C:()=>({ensureState:s=>s.consumables}),crypto,sessionStorage:{getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}});
+ const a=source.indexOf('const consMasterBusy='),b=source.indexOf('window.consCreateMaterial=',a);assert(a>=0&&b>a);vm.runInContext(source.slice(a,b),ctx);
+ return {state,map,calls,cloud,run:p=>ctx.consAtomicMaterialMaster(p)};
+}
+test('price receipt updates only affected price, Actual and audit',async()=>{const f=masterFixture();await f.run({operation:'PRICE_CORRECT',priceId:'P1',pricePerUnit:3,reason:'QA'});assert.equal(f.state.consumables.prices[0].pricePerUnit,3);assert.equal(f.state.consumables.actuals[0].totalCost,3);assert.equal(f.state.consumables.actuals[1].totalCost,9);assert.equal(f.state.consumables.audit.length,1);assert.equal(f.map.size,0)});
+test('brand receipt goes to brands not materials',async()=>{const f=masterFixture();f.cloud.materialMasterCommand=async()=>({ok:true,server_revision:11,receipt:{id:'B1',name:'QA'},changedActuals:[],audit:[]});await f.run({operation:'BRAND',name:'QA'});assert.equal(f.state.consumables.brands[0].id,'B1');assert.equal(f.state.consumables.materials.length,0)});
+test('master stale revision rejects before sending',async()=>{const f=masterFixture();f.cloud.readMaterialRevision=async()=>12;await assert.rejects(f.run({operation:'BRAND',name:'QA'}),/MATERIAL_REVISION_CONFLICT/);assert.equal(f.calls.length,0)});
+test('master retry retains original request ID after ambiguous transport failure',async()=>{const f=masterFixture(),original=f.cloud.materialMasterCommand;let first;f.cloud.materialMasterCommand=async c=>{first=c.clientRequestId;throw Error('OFFLINE')};const p={operation:'PRICE_CORRECT',priceId:'P1',pricePerUnit:3,reason:'QA'};await assert.rejects(f.run(p),/OFFLINE/);assert.equal(f.map.size,1);f.cloud.materialMasterCommand=original;await f.run(p);assert.equal(f.calls[0].clientRequestId,first);assert.equal(f.map.size,0)});
+test('Pending Materials selective cache rejects stale revision and other staff',async()=>{
+ const a=source.indexOf('let pendingMaterialsReadCache='),b=source.indexOf('window.pendingMaterialsNil=',a);assert(a>=0&&b>a);
+ let owner='manager';const data={jobs:[],pendingMaterialNilAudit:[]};const cloud={revision:10,liveRevision:10,confirmedState:null,readPendingMaterials:async()=>({revision:11,data}),readLatest:async()=>{throw Error('unexpected wide read')}};
+ const ctx=vm.createContext({window:{zukaitCloud:cloud,zukaitJobIdentity:{epoch:1}},consPurchaseStaffId:()=>owner,role:()=> 'Manager'});vm.runInContext(source.slice(a,b),ctx);
+ await ctx.readPendingMaterialsConfirmed();assert.equal(ctx.pendingMaterialsConfirmedState(),data);owner='other';assert.equal(ctx.pendingMaterialsConfirmedState(),null);owner='manager';cloud.liveRevision=12;assert.equal(ctx.pendingMaterialsConfirmedState(),null);await assert.rejects(ctx.readPendingMaterialsConfirmed(),/PENDING_MATERIALS_READ_UNCONFIRMED/);
+});
