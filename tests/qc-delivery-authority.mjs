@@ -25,14 +25,14 @@ const block=api.slice(api.indexOf('    if (action === "qc_delivery") {'),api.ind
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 const endpoint=new AsyncFunction('admin','qcTransition','computeLiveStatus','reply','user','body','action',block);
 let reads=0,commits=0,saved;
-const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert.equal(name,'zukait_commit_workshop_state_v2');commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
+const admin={from(){return {select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(initial)}}}}},async rpc(name,args){assert.equal(name,'zukait_commit_workshop_state_sections');assert.deepEqual(Object.keys(args.p_sections),['jobs']);assert.deepEqual(args.p_removed,[]);assert.equal('p_data' in args,false);commits++;saved=args;return {data:commits===1?{ok:false,code:'conflict'}:{ok:true,revision:3}}}};
 // Other operations must continue through the existing full-workflow route.
 const ready=transition(transition(initial,vinayan,{jobCard:'JC1',operation:'PAINTING_QC',result:'PASS',expectedQcRevision:0},100).data,
  shine,{jobCard:'JC1',operation:'FINAL_QC',result:'PASS',expectedQcRevision:1},101).data;
 const request={jobCard:'JC1',operation:'DELIVER',expectedQcRevision:2};
 admin.from=()=>({select(){return this},eq(){return this},async single(){reads++;return {data:{revision:reads,data:copy(ready)}}}});
 const response=await endpoint(admin,transition,()=>[],(body,status=200)=>({body,status}),shine,request,'qc_delivery');
-assert.equal(response.body.job.delivered,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP001');
+assert.equal(response.body.job.delivered,true);assert.equal(commits,2);assert.equal(saved.p_expected_revision,2);assert.equal(saved.p_changed_by,'SUP001');assert.equal(saved.p_sections.jobs[0].delivered,true);assert.match(api,/action === "receptionist_delivery_list"[\s\S]*?zukait_commit_workshop_state_sections[\s\S]*?p_sections:\{jobs:result\.data\.jobs\}/,'Reception delivery must preserve non-job sections');
 reads=0;commits=0;
 admin.from=()=>({select(){return this},eq(){return this},async single(){reads++;const d=copy(ready);if(reads>1)d.assign[0].completed=false;return {data:{revision:reads,data:d}}}});
 admin.rpc=async()=>{commits++;return {data:{ok:false,code:'conflict'}}};
