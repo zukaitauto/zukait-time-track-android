@@ -38,6 +38,9 @@ assert.equal(requests[1].nil,true);
 assert.equal(pending.size,0);
 assert.match(alerts.at(-1),/finished and locked/);
 assert.equal(refreshReads,1,'Confirmed Actual triggers one scoped refresh');
+// The production handler deliberately does not await the secondary refresh.
+// Drain the cross-realm promise continuations before checking its outcome.
+await new Promise(resolve=>setImmediate(resolve));
 assert.equal(refreshRenders,1);
 refreshFails=true;
 context.draft.pendingActual={jobCard:'QA-JC-2',actualAt:124,lines:[{materialId:'primer',brandId:'brand',quantity:0}]};
@@ -45,6 +48,7 @@ await context.window.consConfirmFinishActual();
 assert.equal(pending.size,0,'Confirmed command remains cleared if refresh fails');
 assert.equal(requests.length,3);
 assert.equal(refreshReads,2);
+await new Promise(resolve=>setImmediate(resolve));
 assert.equal(refreshRenders,1);
 assert.equal(warnings.length,1);
 assert.match(alerts.at(-1),/finished and locked/);
