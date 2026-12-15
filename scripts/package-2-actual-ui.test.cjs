@@ -23,3 +23,28 @@ test('reopen publishes linked issue and audit without unrelated changes',async()
 test('confirmed correction and void publish local receipt',async()=>{for(const op of ['CORRECT','VOID']){const f=fixture(op);await f.run();assert.equal(f.state.consumables.actuals[0].voided,op==='VOID');assert.equal(f.map.size,0)}});
 test('unconfirmed refresh retries same immutable request',async()=>{const f=fixture();const original=f.cloud.readLatest;f.cloud.readLatest=async()=>{throw Error('OFFLINE')};await assert.rejects(f.run(),/OFFLINE/);assert.equal(f.map.size,1);assert.equal(f.state.consumables.actuals[0].locked,true);f.cloud.readLatest=original;await f.run();assert.equal(f.calls[0].clientRequestId,f.calls[1].clientRequestId);assert.equal(f.map.size,0)});
 test('stale revision rejects before mutation',async()=>{const f=fixture();f.cloud.readMaterialRevision=async()=>12;await assert.rejects(f.run(),/ACTUAL_REVISION_CONFLICT/);assert.equal(f.calls.length,0)});
+
+test('new atomic response avoids wide download for every operation',async()=>{
+ for(const op of ['CORRECT','VOID','REOPEN']){
+  const f=fixture(op);
+  f.cloud.paintingActualMutationCommand=async()=>({ok:true,receipt:f.receipt,server_revision:11,changedIssues:op==='REOPEN'?f.published.issues:[],audit:f.published.audit.filter(x=>op==='REOPEN'||x.entityId==='A1')});
+  f.cloud.readLatest=async()=>{throw Error('unexpected full workshop read')};
+  await f.run();
+  assert.equal(f.state.consumables.actuals[0].voided,op!=='CORRECT');
+  assert.equal(f.state.consumables.issues[0].stockReceipts[0].reservationId,op==='REOPEN'?'R2':'R1');
+  assert.equal(f.map.size,0);
+ }
+});
+test('targeted receipt with missing reservation link fails closed',async()=>{
+ const f=fixture();
+ f.cloud.paintingActualMutationCommand=async()=>({ok:true,receipt:f.receipt,server_revision:11,changedIssues:[],audit:f.published.audit});
+ await assert.rejects(f.run(),/ACTUAL_REFRESH_UNCONFIRMED/);
+ assert.equal(f.state.consumables.actuals[0].locked,true);
+ assert.equal(f.map.size,1);
+});
+test('targeted receipt older than local state fails closed',async()=>{
+ const f=fixture();
+ f.cloud.paintingActualMutationCommand=async()=>{f.cloud.revision=12;return {ok:true,receipt:f.receipt,server_revision:11,changedIssues:f.published.issues,audit:f.published.audit}};
+ await assert.rejects(f.run(),/ACTUAL_REFRESH_UNCONFIRMED/);
+ assert.equal(f.state.consumables.actuals[0].locked,true);
+});
