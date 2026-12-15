@@ -1332,7 +1332,37 @@ window.consOpenMaster=function(preset='',section=''){
   if(window.matchMedia?.('(min-width:701px)')?.matches===true)input?.focus?.({preventScroll:true});
  }
 };
-window.consCreateMaterial=function(){
+const consMasterBusy=new Set();
+async function consAtomicMaterialMaster(payload){
+ const cloud=window.zukaitCloud,actor=String(me?.id||'');
+ if(!actor||role()!=='Manager'||!cloud?.ready||typeof cloud.materialMasterCommand!=='function')throw Error('Materials server unavailable');
+ const key='zukait.material.master.pending:'+actor;
+ if(consMasterBusy.has(key))throw Error('Save already in progress');
+ const fingerprint=JSON.stringify(payload);
+ let pending=JSON.parse(sessionStorage.getItem(key)||'null');
+ if(pending&&pending.fingerprint!==fingerprint)throw Error('Previous material save unconfirmed. Retry the identical operation.');
+ consMasterBusy.add(key);
+ try{
+  if(!pending){
+   const revision=cloud.revision;
+   if(!Number.isSafeInteger(revision)||await cloud.readMaterialRevision()!==revision)throw Error('MATERIAL_REVISION_CONFLICT');
+   pending={fingerprint,command:{...payload,clientRequestId:crypto.randomUUID(),expectedRevision:revision}};
+   sessionStorage.setItem(key,JSON.stringify(pending));
+  }
+  const result=await cloud.materialMasterCommand(pending.command);
+  if(String(me?.id||'')!==actor)throw Error('STALE_SESSION');
+  // Receipt is authoritative for this one material; no workshop-wide save.
+  const section=C().ensureState(state),receipt=JSON.parse(JSON.stringify(result.receipt));
+  const index=section.materials.findIndex(x=>x.id===receipt.id);
+  if(index<0)section.materials.push(receipt);else section.materials[index]=receipt;
+  sessionStorage.removeItem(key);
+  return receipt;
+ }catch(e){
+  if(['MATERIAL_REVISION_CONFLICT','MATERIAL_DUPLICATE','INVALID_MATERIAL_COMMAND','INVALID_MATERIAL_CATEGORY','PAINT_ONLY_MATERIAL','NO_CATEGORY_CHANGE','MATERIAL_NOT_FOUND','MANAGER_ONLY','MATERIAL_MASTER_DISABLED'].includes(String(e.message)))sessionStorage.removeItem(key);
+  throw e;
+ }finally{consMasterBusy.delete(key)}
+}
+window.consCreateMaterial=async function(){
  if(role()!=='Manager')return;
  const name=String(document.getElementById('cmNewMaterial')?.value||'').trim(),
   unit=document.getElementById('cmNewUnit')?.value,
@@ -1345,8 +1375,7 @@ window.consCreateMaterial=function(){
  try{
   const c=C().ensureState(state),exists=c.materials.some(x=>x.active!==false&&String(x.name||'').trim().toLowerCase()===name.toLowerCase());
   if(exists)return alert('This material already exists. Add or update its price under Brand & Price.');
-  C().addMaterial(state,{name,unit,category,department},{id:me?.id||'',role:'Manager'});
-  if(typeof save==='function')save();
+  await consAtomicMaterialMaster({operation:'CREATE',name,unit,category,department});
   const input=document.getElementById('cmNewMaterial');if(input)input.value='';
   const status=document.getElementById('cmSaveMessage');if(status)status.textContent='Material created without a price. Add a brand and price separately when ready.';
   consMasterSuggest();
@@ -1531,7 +1560,7 @@ window.consSaveMasterRow=function(mid,bid,pid){
 };
 window.consEditMasterNames=function(mid,bid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>String(x.id)===String(mid)&&x.active!==false),b=c.brands.find(x=>String(x.id)===String(bid)&&x.active!==false);if(!m||!b)return alert('Material / Brand record not found.');const mn=prompt('Correct Material Name / spelling',m.name||'');if(mn===null)return;const bn=prompt('Correct Brand Name / spelling',b.name||'');if(bn===null)return;const newM=mn.trim(),newB=bn.trim();if(!newM||!newB)return alert('Material and Brand names cannot be blank.');if(newM===m.name&&newB===b.name)return alert('No name change detected.');const duplicateM=c.materials.find(x=>x!==m&&x.active!==false&&String(x.name||'').trim().toLowerCase()===newM.toLowerCase());if(duplicateM)return alert('Another Material already uses this name. Use that existing Material instead of creating a duplicate.');const duplicateB=c.brands.find(x=>x!==b&&x.active!==false&&String(x.name||'').trim().toLowerCase()===newB.toLowerCase());if(duplicateB)return alert('Another Brand already uses this name. Use that existing Brand instead of creating a duplicate.');const reason=prompt('Reason for Material / Brand correction (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');const before={materialName:m.name,brandName:b.name};m.name=newM;b.name=newB;m.nameCorrectedAt=Date.now();m.nameCorrectedBy=me?.id||'';b.nameCorrectedAt=Date.now();b.nameCorrectedBy=me?.id||'';if(Array.isArray(c.audit))c.audit.push({id:'audit_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type:'MATERIAL_BRAND_NAME_CORRECTED',entityId:m.id,brandId:b.id,by:me?.id||'',at:Date.now(),reason:reason.trim(),before,after:{materialName:newM,brandName:newB}});if(typeof save==='function')save();consRenderMaster();alert('Material / Brand name corrected. Existing IDs, prices and finalized costing remain unchanged.');};
 window.consEditMasterPrice=function(priceId){if(role()!=='Manager')return;const c=C().ensureState(state),p=c.prices.find(x=>x.id===priceId&&!x.voided);if(!p)return alert('Price record not found.');if(C().activeInvoicePriceOwner(c,priceId))return alert('Invoice-owned price. Reconcile through Purchase Invoice History or create a new price period.');const m=c.materials.find(x=>x.id===p.materialId)||{},b=c.brands.find(x=>x.id===p.brandId)||{};const raw=prompt('Edit current price for '+(m.name||'Material')+' / '+(b.name||'Brand')+' ('+(m.unit||'unit')+')',Number(p.pricePerUnit).toFixed(3));if(raw===null)return;const price=Number(raw);if(!Number.isFinite(price)||price<0)return alert('Enter a valid Price / Unit.');if(price===Number(p.pricePerUnit))return alert('No price change detected.');const reason=prompt('Reason for correcting this price (required)');if(reason===null)return;if(!reason.trim())return alert('Reason is required.');try{C().managerCorrectPrice(state,p.id,price,me,reason.trim());if(typeof save==='function')save();consRenderMaster();alert('Price updated. Affected Actual costs recalculated from its effective date.')}catch(e){alert(String(e?.message||e))}};
-window.consChangeMaterialCategory=function(mid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false);if(!m)return;const next=String(m.category||'Consumable')==='Paint'?'Consumable':'Paint';if(!confirm('Change '+m.name+' category from '+(m.category||'Consumable')+' to '+next+'? This changes Paint Report classification but does not change historical quantities or prices.'))return;m.category=next;m.categoryChangedAt=Date.now();m.categoryChangedBy=me?.id||'';if(Array.isArray(c.audit))c.audit.push({id:'audit_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type:'MATERIAL_CATEGORY_CHANGED',entityId:m.id,by:me?.id||'',at:Date.now(),after:{category:next}});if(typeof save==='function')save();consRenderMaster()};
+window.consChangeMaterialCategory=async function(mid){if(role()!=='Manager')return;const c=C().ensureState(state),m=c.materials.find(x=>x.id===mid&&x.active!==false);if(!m)return;const next=String(m.category||'Consumable')==='Paint'?'Consumable':'Paint';if(!confirm('Change '+m.name+' category from '+(m.category||'Consumable')+' to '+next+'? This changes Paint Report classification but does not change historical quantities or prices.'))return;try{await consAtomicMaterialMaster({operation:'CATEGORY',materialId:mid,category:next});consRenderMaster()}catch(e){alert(String(e?.message||e))}};
 window.consPrintMaster=function(){const x=document.getElementById('cmList'),q=document.getElementById('cmListSearch');if(!x)return;const previous=q?.value||'';let copy;try{if(q)q.value='';consRenderMaster();copy=x.cloneNode(true);copy.querySelectorAll('tr').forEach(row=>row.lastElementChild?.remove());}finally{if(q)q.value=previous;consRenderMaster()}const w=consPrintableWindow('Material Price List','<h2>ZUKAIT — Material &amp; Price List</h2><p>Current effective prices as of '+esc(consOmanPriceDate())+'</p>'+copy.innerHTML);if(!w)return alert('Allow pop-ups to print or save PDF.');w.focus();w.print()};
 window.consOpenMaterialSearch=function(){
  if(role()!=='Manager')return;const c=C().ensureState(state);
