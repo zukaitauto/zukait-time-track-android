@@ -18,7 +18,7 @@ BEGIN
   IF prior.actor_id<>a OR prior.action<>'MATERIAL_MASTER' OR prior.fingerprint<>fp THEN RAISE EXCEPTION 'REQUEST_ID_CONFLICT' USING ERRCODE='23505'; END IF;
   RETURN prior.result||jsonb_build_object('replayed',true);
  END IF;
- IF w.revision<>p_expected_revision THEN RAISE EXCEPTION 'MATERIAL_REVISION_CONFLICT' USING ERRCODE='40001'; END IF;
+ IF w.revision<>p_expected_revision THEN RETURN jsonb_build_object('ok',false,'code','MATERIAL_REVISION_CONFLICT','revision',w.revision); END IF;
  c:=coalesce(w.data->'consumables','{}'::jsonb);
  IF jsonb_typeof(c) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'INVALID_MATERIAL_MASTER'; END IF;
  IF NOT c ? 'materials' THEN c:=jsonb_set(c,'{materials}','[]'); END IF;
