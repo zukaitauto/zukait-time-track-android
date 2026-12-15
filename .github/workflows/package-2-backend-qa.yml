@@ -64,7 +64,7 @@ jobs:
           export ACTUAL_PREFIX="qa-p22-actual-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v h1="$h1" -v prefix="$ACTUAL_PREFIX" <<'SQL'
           BEGIN;
-          SELECT set_config('qa.actor', :'mgr', true),set_config('qa.token', :'h1', true),set_config('qa.prefix', :'prefix', true);
+          SELECT set_config('qa.actor', :'mgr', true) IS NOT NULL,set_config('qa.token', :'h1', true) IS NOT NULL,set_config('qa.prefix', :'prefix', true) IS NOT NULL;
           DO $fixture$
           DECLARE m text:='qa25-f0a02d95-8312-4945-8318-dc38f086cd01'; j text:='ZQA-JC-UNRELATED'; a text:=current_setting('qa.actor'); tok text:=current_setting('qa.token'); rid text:=current_setting('qa.prefix'); w public.workshop_state%rowtype; c jsonb; sr jsonb; x jsonb; v jsonb; b public.zukait_stock_balances%rowtype;
           BEGIN
@@ -154,4 +154,57 @@ jobs:
           assert.equal(replayReopen.status,200);
           assert.equal(replayReopen.data.replayed,true);
           console.log('PASS: actual correction, replay, stale rejection, permissions and reopening');
+          const afterReopen=await call('pending_materials_read',token);
+          assert.equal(afterReopen.status,200);
+          const old=afterReopen.data.data.consumables.actuals.find(x=>x.id===ap+'-a');
+          assert.ok(old);
+
           JS
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v mgr="$mgr" -v h1="$h1" -v prefix="$ACTUAL_PREFIX" <<'SQL'
+          BEGIN;
+          SELECT set_config('qa.actor', :'mgr', true) IS NOT NULL,set_config('qa.token', :'h1', true) IS NOT NULL,set_config('qa.prefix', :'prefix', true) IS NOT NULL;
+          DO $fixture$
+          DECLARE m text:='qa25-f0a02d95-8312-4945-8318-dc38f086cd01'; j text:='ZQA-JC-UNRELATED'; a text:=current_setting('qa.actor'); tok text:=current_setting('qa.token'); rid text:=current_setting('qa.prefix'); w public.workshop_state%rowtype; c jsonb; sr jsonb; x jsonb; v jsonb; b public.zukait_stock_balances%rowtype;
+          BEGIN
+          SELECT * INTO STRICT w FROM public.workshop_state WHERE id='main' FOR UPDATE;
+          SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m FOR UPDATE;
+          IF b.physical<>20 OR b.reserved<>0 OR b.stock_value<>40 THEN RAISE EXCEPTION 'Reopen did not restore fixture stock'; END IF;
+          sr:=public.zukait_stock_painting_actual_only(tok,rid||'-void-seed',j,m,m,5);
+          x:=jsonb_build_object('id',rid||'-b','jobCard',j,'department','Painting','locked',true,'actualAt',floor(extract(epoch FROM clock_timestamp())*1000)::bigint,'lines',jsonb_build_array(jsonb_build_object('materialId',m,'brandId',m,'unit','Liter','actualQuantity',5,'unitPriceSnapshot',2,'lineCost',10,'actualOnly',true)),'stockReceipts',jsonb_build_array(sr),'totalCost',10);
+          c:=jsonb_set(w.data->'consumables','{actuals}',coalesce(w.data->'consumables'->'actuals','[]')||jsonb_build_array(x));
+          v:=public.zukait_commit_painting_actual_section(w.revision,a,c,false);
+          IF v->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Void fixture save failed'; END IF;
+          SELECT * INTO STRICT b FROM public.zukait_stock_balances WHERE material_id=m AND brand_id=m;
+          IF b.physical<>15 OR b.reserved<>0 OR b.stock_value<>30 THEN RAISE EXCEPTION 'Void fixture balance mismatch'; END IF;
+          END $fixture$;
+          COMMIT;
+          SQL
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const url='https://omqgkqknbdcnotabffek.supabase.co/functions/v1/workshop-api-package2-qa';
+          async function call(action,token,command,epoch){
+            const start=performance.now();
+            const r=await fetch(url,{method:'POST',headers:{apikey:process.env.QA_PUBLIC_KEY,'content-type':'application/json','x-zukait-session':token},body:JSON.stringify({action,...(command?{command}:{}),...(Number.isSafeInteger(epoch)?{jobIdentityEpoch:epoch}:{})}),signal:AbortSignal.timeout(30000)});
+            const raw=await r.text();const data=JSON.parse(raw);
+            console.log(JSON.stringify({action,status:r.status,ms:Math.round(performance.now()-start),bytes:Buffer.byteLength(raw),code:data.code??null}));
+            return {status:r.status,data};
+          }
+          const token=process.env.MGR_TOKEN, ap=process.env.ACTUAL_PREFIX, action='painting_actual_mutation_command';
+          const load=await call('load',token);assert.equal(load.status,200);
+          const epoch=Number(load.data.jobIdentityEpoch??load.data.job_identity_epoch??load.data.data?.jobIdentityEpoch??load.data.job_identity?.epoch??0);
+          const read=await call('pending_materials_read',token);assert.equal(read.status,200);
+          const command={operation:'VOID',clientRequestId:ap+'-void',expectedRevision:read.data.revision,actualId:ap+'-b',reason:'QA cancellation'};
+          assert.equal((await call(action,process.env.EMP_TOKEN,command,epoch)).status,403);
+          const first=await call(action,token,command,epoch);assert.equal(first.status,200);assert.equal(first.data.receipt.voided,true);assert.equal(first.data.receipt.totalCost,10);
+          const replay=await call(action,token,command,epoch);assert.equal(replay.status,200);assert.equal(replay.data.replayed,true);assert.deepEqual(replay.data.receipt,first.data.receipt);assert.equal(replay.data.server_revision,first.data.server_revision);
+          const stale=await call(action,token,{...command,clientRequestId:ap+'-void-stale'},epoch);assert.equal(stale.status,409);assert.equal(stale.data.code,'ACTUAL_REVISION_CONFLICT');
+          const saved=await call('pending_materials_read',token);assert.equal(saved.status,200);const rows=saved.data.data.consumables.actuals.filter(x=>x.id===ap+'-b');assert.equal(rows.length,1);assert.equal(rows[0].voided,true);
+          console.log('PASS: authenticated Actual cancellation, replay, permissions, stale rejection and readback');
+          JS
+          psql "$QA_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v prefix="$ACTUAL_PREFIX" <<'SQL'
+          BEGIN READ ONLY;
+          SELECT 1/CASE WHEN EXISTS(SELECT 1 FROM public.zukait_stock_balances WHERE material_id='qa25-f0a02d95-8312-4945-8318-dc38f086cd01' AND brand_id=material_id AND physical=20 AND reserved=0 AND stock_value=40) THEN 1 ELSE 0 END AS restored_balance_pass;
+          SELECT 1/CASE WHEN count(*)=3 THEN 1 ELSE 0 END AS mutation_receipt_count_pass FROM public.zukait_stock_request_receipts WHERE request_id IN (:'prefix'||'-correct',:'prefix'||'-reopen',:'prefix'||'-void');
+          SELECT 1/CASE WHEN count(*)=3 THEN 1 ELSE 0 END AS audit_count_pass FROM public.workshop_state w CROSS JOIN LATERAL jsonb_array_elements(w.data->'consumables'->'audit') a WHERE w.id='main' AND a->>'entityId' IN (:'prefix'||'-a',:'prefix'||'-b') AND a->>'type' IN ('ACTUAL_CORRECTED','ACTUAL_REOPENED','ACTUAL_VOIDED');
+          ROLLBACK;
+          SQL
