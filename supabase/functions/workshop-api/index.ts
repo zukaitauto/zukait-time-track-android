@@ -1467,6 +1467,13 @@ Deno.serve(async (req: Request) => {
     if(body.newJobNumber !== undefined && action !== "manager_job_full_edit") return reply({ok:false,code:"job_edit_invalid_fields"},400);
 
     // Default-off until the database writer inventory and QA concurrency tests pass.
+    if(action==='pending_materials_read'){
+      if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'material_nil_forbidden'},403);
+      const {data:current,error}=await readMaterialWorkshop(admin,materialWorkshopFields.nil);
+      if(error)throw error;
+      return reply({ok:true,revision:Number(current.revision),data:current.data});
+    }
+
     if(action==='material_nil_command'){
       if(Deno.env.get('ZUKAIT_MATERIAL_NIL_ENABLED')!=='true')return reply({ok:false,code:'material_nil_disabled'},403);
       if(!['Manager','Supervisor'].includes(String(user.role)))return reply({ok:false,code:'material_nil_forbidden'},403);
