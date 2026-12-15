@@ -23,7 +23,7 @@ export function createDatabaseFetch(fetchImpl=globalThis.fetch,timeoutMs=10000){
      if(!readOnly&&response.headers.get('content-type')?.includes('application/json')){
       try{
        const error=JSON.parse(new TextDecoder().decode(body));
-       if(error.code==='55000'&&error.message==='NS2_STOCK_WRITES_FROZEN')
+       if((error.code==='55000'&&error.message==='NS2_STOCK_WRITES_FROZEN') || (error.code==='40001'&&['MATERIAL_REVISION_CONFLICT','ACTUAL_REVISION_CONFLICT'].includes(error.message)))
         return new Response(body,{status:response.status,headers:response.headers});
       }catch(_){ /* Invalid upstream body follows the existing fallback. */ }
      }
