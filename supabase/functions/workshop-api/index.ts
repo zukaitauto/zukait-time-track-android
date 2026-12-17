@@ -2443,7 +2443,8 @@ Deno.serve(async (req: Request) => {
         if(!result.ok)return reply({ok:false,code:result.code},400);
         if(result.duplicate)return reply({ok:true,entry:result.entry,server_revision:current.revision});
         const next=Number(current.revision||0)+1;
-        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_v2",{p_expected_revision:Number(current.revision||0),p_data:result.data,p_changed_by:user.id,p_live:computeLiveStatus(result.data,next,user.id)});
+        const sections=action==="sublet_edit"?{sublets:result.data.sublets,subletAudit:result.data.subletAudit}:{sublets:result.data.sublets};
+        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_sections",{p_expected_revision:Number(current.revision||0),p_sections:sections,p_removed:[],p_changed_by:user.id,p_live:[]});
         if(commitError)throw commitError;
         if(committed?.ok)return reply({ok:true,entry:result.entry,server_revision:committed.revision||next});
         if(committed?.code!=="conflict")return reply({ok:false,code:"sublet_unavailable"},503);
