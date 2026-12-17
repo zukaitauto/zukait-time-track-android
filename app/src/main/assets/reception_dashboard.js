@@ -174,6 +174,27 @@
     #rc-root #rdb-history-summary{display:grid;gap:5px;padding:12px;border-radius:10px;background:#e8f0fa;overflow-wrap:anywhere}
     #rc-root .rdb-history-note{font-size:12px;color:#4c6477}
     `;
+    s.textContent+=`#rc-root .rdb-ready-whatsapp{grid-template-columns:23px minmax(0,1fr) minmax(155px,auto) minmax(0,1fr);align-items:center}
+#rc-root .rdb-ready-whatsapp .rdb-row-content{align-self:start}
+#rc-root .rdb-ready-whatsapp .rdb-row-actions{justify-self:end}
+#rc-root .rdb-wa-centre{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;min-width:0}
+#rc-root .rdb-wa-centre small{font-size:11px;color:#356753}
+#rc-root .rdb-wa-centre button,.rdb-wa-dialog [data-wa="open"]{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;background:#128455!important;color:white!important;border:0;border-radius:8px;padding:10px 13px!important;font-weight:800;font-size:13px;width:auto!important;min-height:40px;white-space:nowrap}
+#rc-root .rdb-wa-sent{color:#126840;font-size:13px}#rc-root .rdb-wa-pending{color:#9a5a09;font-size:12px;font-weight:700}
+.rdb-wa-overlay{position:fixed;inset:0;z-index:9999;background:#15273b99;display:grid;place-items:center;padding:12px}
+.rdb-wa-dialog{width:min(100%,650px);max-height:94vh;overflow:auto;border-radius:14px;background:white;color:#18354a;box-shadow:0 15px 60px #0004}
+.rdb-wa-dialog header,.rdb-wa-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 18px;background:#f7fafc}
+.rdb-wa-dialog header h3{font-size:19px;margin:0;display:flex;align-items:center;gap:8px}
+.rdb-wa-dialog header h3 svg{color:#128455}
+.rdb-wa-dialog header button,.rdb-wa-dialog footer button{width:auto!important;margin:0!important;min-height:40px;border-radius:8px}
+.rdb-wa-dialog footer{flex-wrap:wrap;position:sticky;bottom:0;justify-content:flex-end;border-top:1px solid #dae6ea}
+.rdb-wa-form{display:grid;gap:9px;padding:16px 18px}
+.rdb-wa-form label{display:grid;gap:6px;font-weight:800;font-size:14px}
+.rdb-wa-form input,.rdb-wa-form textarea{width:100%;box-sizing:border-box;border:1px solid #b5cbd0;border-radius:8px;padding:10px;color:#173548;background:#f3fbf5;font-size:14px;line-height:1.5}
+.rdb-wa-form small,.rdb-wa-form p{font-size:12px;color:#405b6c;line-height:1.5;margin:0}
+.rdb-wa-dialog button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:850px){#rc-root .rdb-ready-whatsapp{grid-template-columns:23px minmax(0,1fr) auto}#rc-root .rdb-wa-centre{grid-column:2;align-items:center}#rc-root .rdb-ready-whatsapp .rdb-row-actions{grid-column:3;grid-row:1/3}}
+@media(max-width:550px){#rc-root .rdb-ready-whatsapp{grid-template-columns:21px minmax(0,1fr)}#rc-root .rdb-ready-whatsapp .rdb-row-actions{grid-column:2;grid-row:auto;justify-self:start}.rdb-wa-dialog header h3{font-size:16px}.rdb-wa-dialog footer button{flex:1}}`;
     document.head.appendChild(s);
   }
   const countFor=key=>(["new","create-job","estimate","vehicle-delivery"].includes(key)||masterKeys.includes(key))?"":key==="vwc"?counts.vwc??"":counts[key]??"";
@@ -197,6 +218,80 @@
   }
   function locationBadge(location){const code=String(location||'').toUpperCase();return code==='DELIVERED'?'<span class="rdb-location" style="background:#dcfce7;color:#166534;font-weight:800">Delivered</span>':code==='VIW'||code==='VIG'?'<span class="rdb-location rdb-vig" title="Vehicle in Garage">VIG</span>':code==='VWC'?'<span class="rdb-location rdb-vwc" title="Vehicle With Customer">VWC</span>':'';}
   function ctlReleased(row){return (String(row.repair_status||'').toUpperCase()==='CTL'||String(row.outcome||'').toUpperCase()==='CTL')&&!!(row.released_date||row.delivered);}
+
+  // Ready notification is deliberately separate from delivery and job edits.
+  const whatsappIcon='<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M12.04 2a9.84 9.84 0 0 0-8.51 14.78L2 22l5.38-1.41A9.95 9.95 0 1 0 12.04 2zm0 17.92a8 8 0 0 1-4.06-1.11l-.29-.17-3.19.84.85-3.11-.19-.32a7.94 7.94 0 1 1 6.88 3.87zm4.36-5.97c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.93-1.19-.71-.64-1.19-1.43-1.33-1.67-.14-.24-.01-.37.1-.49.11-.1.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.19-.47-.39-.41-.54-.42h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.59 4.1 3.63.57.25 1.01.39 1.36.5.57.18 1.1.16 1.51.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>';
+  const canNotify=row=>section==='ready'&&['Manager','Receptionist'].includes(role())&&row.whatsapp_available===true&&!row.delivered;
+  const notificationDate=value=>new Date(value).toLocaleString('en-GB',{timeZone:'Asia/Muscat',dateStyle:'short',timeStyle:'short'});
+  function readyWhatsappHtml(row){
+    const receipt=row.whatsapp_receipt;
+    return '<div class="rdb-wa-centre">'+(receipt?'<strong class="rdb-wa-sent">✓ WhatsApp Sent</strong><small>'+safe(notificationDate(receipt.confirmed_at))+' · '+safe(receipt.actor_name)+'</small>':'<span class="rdb-wa-pending">Not Notified</span>')+
+      '<button type="button" data-rdb="ready-whatsapp" data-job="'+safe(row.job_card)+'">'+whatsappIcon+(receipt?'Resend WhatsApp':'Send WhatsApp')+'</button></div>';
+  }
+  // Local Oman numbers are expanded to +968; international numbers must be
+  // explicitly entered with + or 00 to avoid accidentally addressing another country.
+  function whatsappNumber(value){
+    let v=String(value||'').trim().replace(/[\s()-]/g,'');
+    if(/^\d{8}$/.test(v))v='968'+v;
+    else if(/^968\d{8}$/.test(v)){} 
+    else if(v.startsWith('+'))v=v.slice(1);
+    else if(v.startsWith('00'))v=v.slice(2);
+    else return '';
+    return /^[1-9]\d{7,14}$/.test(v)&&(!v.startsWith('968')||/^968\d{8}$/.test(v))?v:'';
+  }
+  function whatsappMessage(row){
+    const vehicle=String(row.vehicle),reg=String(row.registration);
+    // Preserve unknown model names verbatim rather than guessing a translation.
+    const arabic=vehicle.replace(/Toyota Camry/ig,'تويوتا كامري').replace(/Lexus/ig,'لكزس').replace(/Nissan/ig,'نيسان').replace(/Toyota/ig,'تويوتا').replace(/Hyundai/ig,'هيونداي').replace(/Honda/ig,'هوندا').replace(/Kia/ig,'كيا');
+    return 'Dear Customer,\n\nYour '+vehicle+' (Reg. No. '+reg+') is ready for delivery.\n\nFor collection, please contact ZUKAIT INTERNATIONAL, Barka, on 72440918.\n\nThank you for your support.\n\nBest regards,\nZUKAIT INTERNATIONAL L.L.C.\n\nــــــــــــــــــــــــــــــــــــــــ\n\nعميلنا العزيز،\n\nسيارتكم '+arabic+' (رقم اللوحة: '+reg+') جاهزة للاستلام.\n\nيرجى التواصل مع شركة زكيت العالمية، بركاء، على الرقم 72440918 لاستلام السيارة.\n\nشكراً لدعمكم وثقتكم بنا.\n\nمع أطيب التحيات،\nشركة زكيت العالمية ش.م.م';
+  }
+  async function readyWhatsappDialog(row){
+    if(!canNotify(row))return;
+    const actor=String(window.me?.id||''), actorRole=role(), generation=window.zukaitSessionPrivacy?.generation, root=document.getElementById('rc-root');
+    const current=()=>actor===String(window.me?.id||'')&&actorRole===role()&&generation===window.zukaitSessionPrivacy?.generation&&!window.zukaitSessionPrivacy?.locked&&root?.isConnected&&section==='ready';
+    const target={job_card:String(row.job_card),job_id:String(row.whatsapp_job_key),qc_revision:row.qc_revision,registration:String(row.registration),vehicle:String(row.vehicle)};
+    const check=await window.zukaitReception.action({action:'reception_ready_whatsapp_read',...target});
+    if(!current())return;
+    if(check.receipt&&!confirm('This customer was already notified on '+notificationDate(check.receipt.confirmed_at)+'. Prepare another message?')){await load();return;}
+    if(root.querySelector('.rdb-wa-overlay'))return;
+    const overlay=document.createElement('div');overlay.className='rdb-wa-overlay';
+    overlay.innerHTML='<section class="rdb-wa-dialog" role="dialog" aria-modal="true" aria-labelledby="rdb-wa-title"><header><h3 id="rdb-wa-title">'+whatsappIcon+' Vehicle Ready – WhatsApp Notification</h3><button type="button" data-wa="close" aria-label="Close">×</button></header><div class="rdb-wa-form"><b>JC '+safe(row.job_card)+' · '+safe(row.vehicle)+' · '+safe(row.registration)+'</b><label>Customer WhatsApp number (editable)<input data-wa="phone" type="tel" autocomplete="off" maxlength="30" placeholder="+968 9XXXXXXX"></label><small>Changes apply only to this message, not the Job Card. For other countries use +country code.</small><label>Message (English &amp; Arabic)<textarea data-wa="message" dir="auto" maxlength="4000" rows="15"></textarea></label><p role="status" data-wa="status">Not confirmed. After sending the message in WhatsApp, return here and select Confirm Sent.</p></div><footer><button type="button" data-wa="cancel">Cancel</button><button type="button" data-wa="open">'+whatsappIcon+' Open WhatsApp</button><button type="button" data-wa="confirm" disabled>✓ Confirm Sent</button></footer></section>';
+    root.appendChild(overlay);
+    const el=k=>overlay.querySelector('[data-wa="'+k+'"]'),phone=el('phone'),message=el('message'),status=el('status'),open=el('open'),save=el('confirm');
+    phone.value=check.mobile||row.mobile||'';message.value=whatsappMessage(row);
+    let pending=null,saving=false;
+    const valid=()=>current()&&overlay.isConnected;
+    const close=()=>{if(saving)return;if(pending&&!confirm('The message may have been sent but is not confirmed in ERP. Close without confirmation?'))return;overlay.remove();};
+    el('close').onclick=close;el('cancel').onclick=close;
+    open.onclick=()=>{
+      if(!valid()||pending)return;
+      const recipient=whatsappNumber(phone.value),text=message.value.trim();
+      if(!recipient){status.textContent='Enter an 8-digit Oman number or a valid international number with country code.';phone.focus();return;}
+      if(!text){status.textContent='Enter the message.';message.focus();return;}
+      const url='https://wa.me/'+recipient+'?text='+encodeURIComponent(text);
+      try{
+        if(typeof window.AndroidBridge?.openExternalUrl==='function')window.AndroidBridge.openExternalUrl(url);
+        else window.open(url,'_blank','noopener,noreferrer');
+      }catch(_){status.textContent='Could not open WhatsApp. Please retry.';return;}
+      pending={action:'reception_ready_whatsapp_confirm',...target,recipient,message:text,request_id:crypto.randomUUID(),confirmed:true};
+      phone.readOnly=true;message.readOnly=true;open.disabled=true;save.disabled=false;
+      status.textContent='Send the prepared message in WhatsApp. Return and click Confirm Sent only after you have sent it.';
+    };
+    save.onclick=async()=>{
+      if(!valid()||!pending||saving)return;
+      if(!confirm('Confirm that you manually sent this WhatsApp message to +'+pending.recipient+'?'))return;
+      saving=true;save.disabled=true;status.textContent='Recording your confirmation…';
+      try{
+        const result=await window.zukaitReception.action(pending);
+        if(!valid())return;
+        if(!result.ok||result.receipt?.request_id!==pending.request_id)throw Error('confirmation_unverified');
+        pending=null;overlay.remove();await load();
+      }catch(error){if(valid()){status.textContent='Confirmation not saved or not verified. Do not send again. Retry Confirm Sent. ('+String(error.code||error.message||'connection')+')';save.disabled=false;}}
+      finally{saving=false;}
+    };
+    phone.focus();
+  }
+
   function rowHtml(row,index){
     const isJob=!!row.job_card,live=!row.delivered&&isJob,canEdit=live&&writable();
     const title=section==="checklists"?safe(row.rc_no):isJob?"JC "+safe(row.job_card):safe(row.rc_no);
@@ -214,11 +309,11 @@
     const deliver=section==="ready"?
       '<button type="button" data-rdb="delivery" data-job="'+safe(row.job_card)+'">'+
       (role()==="Manager"?"Open Ready List":"Vehicle Delivery")+'</button>':"";
-    return '<div class="rdb-row'+(!isJob?' rdb-checklist-click':'')+'"'+(!isJob?' role="button" tabindex="0" data-rdb="open" data-rc="'+safe(row.rc_no)+'" data-job=""':'')+'><span class="rdb-no">'+(index+1+page*50)+'.</span>'+
+    return '<div class="rdb-row'+(canNotify(row)?' rdb-ready-whatsapp':'')+(!isJob?' rdb-checklist-click':'')+'"'+(!isJob?' role="button" tabindex="0" data-rdb="open" data-rc="'+safe(row.rc_no)+'" data-job=""':'')+'><span class="rdb-no">'+(index+1+page*50)+'.</span>'+
       '<div class="rdb-row-content"><b>'+title+' · '+safe(row.vehicle||"Vehicle not recorded")+
       '</b>'+(ctlReleased(row)?'':locationBadge(row.location))+'<small>'+safe(row.registration||"Registration not recorded")+' · '+(row.insurance_company?'<span class="rdb-insurer">'+safe(row.insurance_company)+'</span>':safe(row.job_type||''))+
       (row.rc_no&&isJob?' · '+safe(row.rc_no):'')+'</small><small>'+safe(date.replace(/(\d{4})-(\d{2})-(\d{2})/g,'$3-$2-$1'))+'</small><span class="rdb-state '+(String(row.status).toUpperCase()==='WAITING'?'waiting':String(row.status).toUpperCase()==='APPROVED'?'approved':'neutral')+'">'+safe(ctlReleased(row)?'CTL · Delivered':row.delivered?'Delivered':row.status==='WAITING'?'Approval Waiting':row.status||'Status not recorded')+'</span>'+(section==='checklists'&&isJob?'<button type="button" data-rdb="open-job" data-job="'+safe(row.job_card)+'">'+(row.delivered?'Delivered · JC ':'JC Opened · ')+safe(row.job_card)+'</button>':'')+age+promise+'</div>'+
-      '<div class="rdb-row-actions">'+open+(section==='checklists'&&!isJob?'<button type="button" data-rdb="link-existing" data-rc="'+safe(row.rc_no)+'">Link Existing Job Card</button>':'')+(section==='checklists'&&row.manually_linked&&role()==='Manager'?'<button type="button" data-rdb="correct-existing" data-rc="'+safe(row.rc_no)+'" data-job="'+safe(row.job_card)+'">Correct Link</button>':'')+deliver+(isJob&&canEditRow(row)?'<button type="button" data-rdb="edit-job" data-job="'+safe(row.job_card)+'">Full Edit</button>':'')+'</div></div>';
+      (canNotify(row)?readyWhatsappHtml(row):'')+'<div class="rdb-row-actions">'+open+(section==='checklists'&&!isJob?'<button type="button" data-rdb="link-existing" data-rc="'+safe(row.rc_no)+'">Link Existing Job Card</button>':'')+(section==='checklists'&&row.manually_linked&&role()==='Manager'?'<button type="button" data-rdb="correct-existing" data-rc="'+safe(row.rc_no)+'" data-job="'+safe(row.job_card)+'">Correct Link</button>':'')+deliver+(isJob&&canEditRow(row)?'<button type="button" data-rdb="edit-job" data-job="'+safe(row.job_card)+'">Full Edit</button>':'')+'</div></div>';
   }
   // Each Delivery Follow-up vehicle occupies one compact row; no changes to saved records.
   function followupTableHtml(){
@@ -574,6 +669,7 @@
     event.preventDefault();
     try{
       const what=button.dataset.rdb;
+      if(what==="ready-whatsapp"){const row=latest.find(x=>String(x.job_card)===button.dataset.job);if(!row||!canNotify(row))return;button.disabled=true;try{await readyWhatsappDialog(row);}finally{button.disabled=false;}return;}
       if(what==='open-job'){
         return window.zukaitJobEdit.view(button.dataset.job,{onBack:resume});
       }
