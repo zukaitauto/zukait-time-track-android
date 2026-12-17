@@ -3,21 +3,21 @@
   "candidate": {
     "versionName": "V449",
     "versionCode": 412,
-    "sourceCommit": "d90dceb8197c13cd25f08ba3ea9e97f653946c15",
-    "signedAcceptanceRun": 50048044121,
-    "signedArtifactId": 17114490238,
-    "signedArtifactDigest": "sha256:96e4a5ffd8c739118fe673babb6d4554d6a769363a789e7e852736c9f461d1b8",
+    "sourceCommit": "ffa50cf821fe33bf6e818f2c8e8bb3cf5c3706a4",
+    "signedAcceptanceRun": 50051397059,
+    "signedArtifactId": 17115482046,
+    "signedArtifactDigest": "sha256:00d27338586c88b024b9dc61558da40b7bf7071c209fb413503487e5e3794ec3",
     "workflowRuns": {
-      "build-apk.yml": 50048044126,
-      "accountant-qa.yml": 50048044001,
-      "architecture-v2-android.yml": 50048044228,
-      "stock-live-data-safety.yml": 50048044088,
-      "connection-outage-safety.yml": 50048044176,
-      "mechanical-accounting-contracts.yml": 50048044266,
-      "build-signed-acceptance.yml": 50048044121,
-      "reception-check.yml": 50048044045,
-      "ns2-consolidated-regression.yml": 50048044201,
-      "reusable-release-tests.yml": 50048044299
+      "build-apk.yml": 50051397072,
+      "accountant-qa.yml": 50051396983,
+      "architecture-v2-android.yml": 50051396980,
+      "stock-live-data-safety.yml": 50051397057,
+      "connection-outage-safety.yml": 50051396969,
+      "mechanical-accounting-contracts.yml": 50051397081,
+      "build-signed-acceptance.yml": 50051397059,
+      "reception-check.yml": 50051396972,
+      "ns2-consolidated-regression.yml": 50051396971,
+      "reusable-release-tests.yml": 50051397049
     }
   },
   "previous": {
@@ -33,19 +33,19 @@
     "releaseHeldByOwner": false,
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-17T12:10:23.345Z",
-    "publishNonce": "V449-20261217-17114490238",
+    "approvedAt": "2026-12-17T12:25:05.164Z",
+    "publishNonce": "V449-20261217-17115482046",
     "productionBackendChanges": true,
     "backendDeploymentRequired": true,
     "phase2ActivationApproved": false,
     "manualDeferral": {
       "versionName": "V449",
       "versionCode": 412,
-      "sourceCommit": "d90dceb8197c13cd25f08ba3ea9e97f653946c15",
-      "signedAcceptanceRun": 50048044121,
+      "sourceCommit": "ffa50cf821fe33bf6e818f2c8e8bb3cf5c3706a4",
+      "signedAcceptanceRun": 50051397059,
       "authorizedBy": "zukaitauto",
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "reason": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "checks": [
         "client_https_restart",
         "physical_android",
@@ -62,56 +62,56 @@
     "client_https_restart": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed.",
+      "evidence": "Owner explicitly authorized V449 production publication with manual acceptance tests and backup restore test deferred, as with V448. Manual checks were not performed; signed automated regression and QA migration verification passed. Release-only validator correction; ERP application and backend unchanged.",
       "verifiedBy": null,
       "verifiedAt": null
     }
