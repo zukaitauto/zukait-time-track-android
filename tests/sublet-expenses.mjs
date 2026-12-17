@@ -21,12 +21,13 @@ assert.equal(read('app/src/main/assets/sublet_rules.js'),read('supabase/function
 const server=read('supabase/functions/workshop-api/index.ts');
 const start=server.indexOf('    if (action === "sublet_add"'),end=server.indexOf('    if (action === "qc_delivery")',start);
 let db=structuredClone(state),revision=1,commits=0,race=true;
-const admin={from:()=>({select(){return this},eq(){return this},single:async()=>({data:{revision,data:structuredClone(db)}})}),rpc:async(_name,args)=>{commits++;if(race){race=false;db=subletTransition(db,user,{...cmd,id:'other-device-001',amount:'1'},now).data;revision++;return {data:{ok:false,code:'conflict'}};}assert.equal(args.p_expected_revision,revision);db=args.p_data;revision++;return {data:{ok:true,revision}};}};
+const admin={from:()=>({select(){return this},eq(){return this},single:async()=>({data:{revision,data:structuredClone(db)}})}),rpc:async(name,args)=>{commits++;assert.equal(name,'zukait_commit_workshop_state_sections');assert.equal(args.p_data,undefined,'no full-state overwrite');assert.equal(args.p_removed.length,0);assert.ok(Array.isArray(args.p_sections.sublets));assert.ok(Object.keys(args.p_sections).every(k=>['sublets','subletAudit'].includes(k)),'only Sublet sections may change');if(race){race=false;db=subletTransition(db,user,{...cmd,id:'other-device-001',amount:'1'},now).data;revision++;return {data:{ok:false,code:'conflict'}};}assert.equal(args.p_expected_revision,revision);db={...db,...structuredClone(args.p_sections)};revision++;return {data:{ok:true,revision}};}};
 const env={subletTransition,Date:{now:()=>now},admin,reply:(body,status=200)=>({body,status}),computeLiveStatus:()=>[]};
 vm.runInNewContext('async function run(action,body,user){'+server.slice(start,end)+'}',env);
 const saved=await env.run('sublet_add',cmd,user);
 assert.equal(saved.body.ok,true);assert.equal(db.sublets.length,2,'CAS retry keeps concurrent entry');
 assert.equal(commits,2);
+assert.deepEqual(db.jobs,state.jobs,'unrelated jobs remain unchanged');
 const retry=await env.run('sublet_add',cmd,user);
 assert.equal(retry.body.ok,true);assert.equal(commits,2,'repeated command does not commit again');
 assert.equal((await env.run('sublet_add',cmd,{...user,role:'Employee'})).status,403);
@@ -79,7 +80,7 @@ for(const role of ['Manager','Supervisor']){
 for(const role of ['Purchaser','Employee','Receptionist','Accountant'])assert.equal(subletTransition(first.data,{id:'X',role},edit,now).code,'sublet_forbidden');
 db=structuredClone(first.data);revision=1;race=false;
 const edited=await env.run('sublet_edit',edit,{id:'SUP001',role:'Supervisor'});
-assert.equal(edited.body.ok,true);assert.equal(db.sublets[0].amountMills,20500);
+assert.equal(edited.body.ok,true);assert.equal(db.sublets[0].amountMills,20500);assert.equal(db.subletAudit[0].after.amountMills,20500);
 assert.equal((await env.run('sublet_edit',edit,user)).status,403);
 assert.ok(server.includes('candidate.subletAudit = cloneValue(current.data?.subletAudit || [])'),'old saves preserve correction audit');
 uiContext.window.me={id:'SUP001',role:'Supervisor'};
