@@ -1,5 +1,7 @@
 import {createDatabaseFetch} from '../supabase/functions/workshop-api/database_fetch.js';
 import fs from "node:fs";
+import * as readyWhatsappApi from "../supabase/functions/workshop-api/extensions/ready_whatsapp_api.js";
+import { isStockWriteFrozen } from "../supabase/functions/workshop-api/extensions/consumables_stock_api.js";
 import * as jobEditRules from "../supabase/functions/workshop-api/job_edit_rules.js";
 import vm from "node:vm";
 import assert from "node:assert/strict";
@@ -54,6 +56,8 @@ const source = fs
 const code = stripTypeScriptTypes(source);
 vm.runInNewContext(code, {
   ...jobEditRules,
+  ...readyWhatsappApi,
+  isStockWriteFrozen,
   Deno: {
     env: { get: (k) => (k === "SUPABASE_PUBLISHABLE_KEY" ? allowedSingleKey : k === "SUPABASE_PUBLISHABLE_KEYS" ? allowedKeyMap : "") },
     serve: (f) => (serve = f),
