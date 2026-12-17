@@ -15,6 +15,7 @@ on:
           - accountant-stock-web-repair
           - paint-web-hotfix
           - whatsapp-desktop-web-hotfix
+          - delivered-pending-web-hotfix
 
 permissions:
   contents: write
@@ -754,6 +755,64 @@ jobs:
           name: whatsapp-desktop-web-hotfix-evidence
           path: |
             whatsapp-before-integrity.json
+            _site/release-integrity.json
+            coordinated-release.json
+          retention-days: 90
+
+  delivered-pending-web-hotfix:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/architecture-v2' && github.actor == 'zukaitauto' && inputs.publication_mode == 'delivered-pending-web-hotfix'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: https://zukaitauto.github.io/zukait-time-track-android/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage V449 and test Delivered Pending-only patch
+        run: python3 scripts/delivered-pending-web-hotfix.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: delivered-pending-web-hotfix-${{ github.run_attempt }}
+      - name: Wait for current Pages artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NAME="delivered-pending-web-hotfix-$GITHUB_RUN_ATTEMPT"
+          for attempt in {1..24}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" |
+                jq -e --arg name "$NAME" '[.artifacts[] | select(.name == $name and .expired == false)] | length == 1' >/dev/null; then
+              sleep 20
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Publish protected PC-only Delivered Pending patch
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: delivered-pending-web-hotfix-${{ github.run_attempt }}
+          timeout: 600000
+      - name: Verify every public Pages asset and unchanged signed APK and updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-coordinated-release.cjs release _site
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delivered-pending-web-hotfix-evidence
+          path: |
+            delivered-pending-before-integrity.json
             _site/release-integrity.json
             coordinated-release.json
           retention-days: 90
