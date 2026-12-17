@@ -50,6 +50,25 @@
   const paint=rows.filter(j=>paintStatus(snapshot,j.no)==='PENDING');
   return {rows,consumables,paint,counts:{consumables:consumables.length,paint:paint.length}};
  }
+ // Sort by recorded delivery, not Job Card creation or promise date.
+ function deliveryTimestamp(job){
+  function parse(value){
+   if(typeof value==='number')return Number.isFinite(value)&&value>0&&value<=8640000000000000?value:0;
+   if(typeof value!=='string')return 0;
+   const v=value.trim();
+   if(!v)return 0;
+   if(/^\d{13}$/.test(v))return parse(Number(v));
+   const local=v.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+   if(local){
+    const [,day,month,year]=local.map(Number),t=Date.UTC(year,month-1,day),d=new Date(t);
+    return d.getUTCFullYear()===year&&d.getUTCMonth()===month-1&&d.getUTCDate()===day&&t>0?t:0;
+   }
+   if(!/^\d{4}-\d{2}-\d{2}(?:$|T| )/.test(v))return 0;
+   const t=Date.parse(v);
+   return Number.isFinite(t)&&t>0?t:0;
+  }
+  return parse(job?.deliveredAt)||parse(job?.deliveryDate);
+ }
  // Delivered backlog is derived from confirmed records only; no new persisted state.
  function deliveredPending(snapshot,jobs){
   if(!snapshot||!Array.isArray(jobs))throw new Error('CONFIRMED_STATE_AND_ELIGIBLE_JOBS_REQUIRED');
@@ -60,7 +79,7 @@
    if(j.delivered!==true&&status!=='DELIVERED')continue;
    if(!unique.has(no))unique.set(no,j);
   }
-  return [...unique.values()].sort((a,b)=>key(b.no).localeCompare(key(a.no),'en',{numeric:true})).map(job=>{
+  return [...unique.values()].sort((a,b)=>deliveryTimestamp(b)-deliveryTimestamp(a)||key(b.no).localeCompare(key(a.no),'en',{numeric:true})).map(job=>{
    const consumables=materialStatus(snapshot,job.no),paint=paintStatus(snapshot,job.no);
    return {job,consumables,paint,consumablesPending:!['FINALISED','NIL PURCHASE'].includes(consumables),paintPending:!['RECEIVED','NIL PURCHASE'].includes(paint)};
   }).filter(x=>x.consumablesPending||x.paintPending);
@@ -70,5 +89,5 @@
   FINALISED:Object.freeze({background:'#E8F6EC',border:'#29965B',text:'#18733C'}),
   'NIL PURCHASE':Object.freeze({background:'#E8F1FF',border:'#3979D5',text:'#1957AD'})
  });
- return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,deliveredPending,colours});
+ return Object.freeze({materialStatus,paintStatus,nilStatus,canMarkNil,project,deliveredPending,deliveryTimestamp,colours});
 });
