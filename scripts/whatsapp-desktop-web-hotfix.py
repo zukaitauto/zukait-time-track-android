@@ -1,14 +1,14 @@
-"""V449 PC web-only Supervisor Reception patch. Preserve all existing live assets including the materials hotfix."""
+"""V449 PC web-only Job Card status contrast patch. Preserve all prior live hotfixes."""
 import concurrent.futures, hashlib, json, pathlib, subprocess, runpy, sys
 from urllib.parse import quote
 
 helpers = runpy.run_path('scripts/accountant-stock-web-repair.py')
 fetch, safe = helpers['fetch'], helpers['safe']
 BASE='ffa50cf821fe33bf6e818f2c8e8bb3cf5c3706a4'
-PREVIOUS='0697bdf1391c00e9763d0ac425f407edf5b5d2a9'
-PATCH='d78738929b205325dc1ed01b8b9ba6c562a9e8d1'
+PREVIOUS='d78738929b205325dc1ed01b8b9ba6c562a9e8d1'
+PATCH='b0aa797ac870dfde43953a18878224ba8e9b296a'
 APK='a7cf94412821b5aed0ef3ca72a60a2fbe502dad581265f7404eb779e95ada8f1'
-NAME='reception_dashboard.js'
+NAME='workshop_overview.js'
 ASSET='app/src/main/assets/'+NAME
 SITE=pathlib.Path('_site')
 EXPECTED={'sourceCommit':BASE,'versionName':'V449','versionCode':412,'apkSha256':APK,'releaseTag':'release-V449-architecture-v2'}
@@ -23,21 +23,23 @@ def prepare():
     check_updater()
     require(not SITE.exists(),'Staging already exists')
     old, previous, new=read_git(BASE),read_git(PREVIOUS),read_git(PATCH)
-    require(old!=new and pathlib.Path(ASSET).read_bytes()==new,'Wrong WhatsApp patch bytes')
+    require(old==previous and previous!=new and pathlib.Path(ASSET).read_bytes()==new,'Wrong Job Card contrast patch bytes')
     subprocess.run(['node','--check',ASSET],check=True)
     subprocess.run(['node'],input=TEST.encode(),check=True)
     subprocess.run(['node','scripts/test-supervisor-reception.cjs'],check=True)
+    subprocess.run(['node','scripts/test-job-card-location-contrast.cjs'],check=True)
     raw=fetch('release-integrity.json')
     record=json.loads(raw)
     require(all(record.get(k)==v for k,v in EXPECTED.items()),'Live Pages not exactly V449')
     files=record['files']
     require(all(n in files for n in (NAME,'index.html','receptionist.html','accountant.html')),'Missing mandatory assets')
-    names=[NAME,'consumables_ui.js']+(['pending_materials_status.js'] if 'pending_materials_status.js' in files else [])
-    for name in names[1:]:
+    prior_names=['reception_dashboard.js','consumables_ui.js']+(['pending_materials_status.js'] if 'pending_materials_status.js' in files else [])
+    names=prior_names+[NAME]
+    for name in prior_names:
         asset='app/src/main/assets/'+name
         require(files.get(name)==digest(read_git(PREVIOUS,asset)) and read_git(PATCH,asset)==read_git(PREVIOUS,asset),'Previous materials hotfix drift: '+name)
     hotfix={'baseSourceCommit':BASE,'sourceCommit':PATCH,'changedAssets':names}
-    prior_hotfix={'baseSourceCommit':BASE,'sourceCommit':PREVIOUS,'changedAssets':names}
+    prior_hotfix={'baseSourceCommit':BASE,'sourceCommit':PREVIOUS,'changedAssets':prior_names}
     require((record.get('webHotfix')==prior_hotfix and files[NAME]==digest(previous)) or (record.get('webHotfix')==hotfix and files[NAME]==digest(new)),'Unexpected live patch or dashboard drift')
     SITE.mkdir()
     def preserve(item):
