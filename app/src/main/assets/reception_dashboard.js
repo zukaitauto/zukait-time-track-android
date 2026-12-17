@@ -192,6 +192,7 @@
 .rdb-wa-form label{display:grid;gap:6px;font-weight:800;font-size:14px}
 .rdb-wa-form input,.rdb-wa-form textarea{width:100%;box-sizing:border-box;border:1px solid #b5cbd0;border-radius:8px;padding:10px;color:#173548;background:#f3fbf5;font-size:14px;line-height:1.5}
 .rdb-wa-form small,.rdb-wa-form p{font-size:12px;color:#405b6c;line-height:1.5;margin:0}
+ .rdb-wa-dialog [data-wa="web"][hidden]{display:none!important}
 .rdb-wa-dialog button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:850px){#rc-root .rdb-ready-whatsapp{grid-template-columns:23px minmax(0,1fr) auto}#rc-root .rdb-wa-centre{grid-column:2;align-items:center}#rc-root .rdb-ready-whatsapp .rdb-row-actions{grid-column:3;grid-row:1/3}}
 @media(max-width:550px){#rc-root .rdb-ready-whatsapp{grid-template-columns:21px minmax(0,1fr)}#rc-root .rdb-ready-whatsapp .rdb-row-actions{grid-column:2;grid-row:auto;justify-self:start}.rdb-wa-dialog header h3{font-size:16px}.rdb-wa-dialog footer button{flex:1}}`;
@@ -243,7 +244,7 @@
     const vehicle=String(row.vehicle),reg=String(row.registration);
     // Preserve unknown model names verbatim rather than guessing a translation.
     const arabic=vehicle.replace(/Toyota Camry/ig,'تويوتا كامري').replace(/Lexus/ig,'لكزس').replace(/Nissan/ig,'نيسان').replace(/Toyota/ig,'تويوتا').replace(/Hyundai/ig,'هيونداي').replace(/Honda/ig,'هوندا').replace(/Kia/ig,'كيا');
-    return 'Dear Customer,\n\nYour '+vehicle+' (Reg. No. '+reg+') is ready for delivery.\n\nFor collection, please contact ZUKAIT INTERNATIONAL, Barka, on 72440918.\n\nThank you for your support.\n\nBest regards,\nZUKAIT INTERNATIONAL L.L.C.\n\nــــــــــــــــــــــــــــــــــــــــ\n\nعميلنا العزيز،\n\nسيارتكم '+arabic+' (رقم اللوحة: '+reg+') جاهزة للاستلام.\n\nيرجى التواصل مع شركة زكيت العالمية، بركاء، على الرقم 72440918 لاستلام السيارة.\n\nشكراً لدعمكم وثقتكم بنا.\n\nمع أطيب التحيات،\nشركة زكيت العالمية ش.م.م';
+    return 'Dear Customer,\n\nYour '+vehicle+' (Reg. No. '+reg+') is ready for delivery.\n\nFor collection, please contact Zukait International L.L.C., Barka, on 72440918.\n\nThank you for your support.\n\nBest regards,\nZukait International L.L.C.\n\nــــــــــــــــــــــــــــــــــــــــ\n\nعميلنا العزيز،\n\nسيارتكم '+arabic+' (رقم اللوحة: '+reg+') جاهزة للاستلام.\n\nيرجى التواصل مع شركة زكيت العالمية، بركاء، على الرقم 72440918 لاستلام السيارة.\n\nشكراً لدعمكم وثقتكم بنا.\n\nمع أطيب التحيات،\nشركة زكيت العالمية ش.م.م';
   }
   async function readyWhatsappDialog(row){
     if(!canNotify(row))return;
@@ -255,9 +256,9 @@
     if(check.receipt&&!confirm('This customer was already notified on '+notificationDate(check.receipt.confirmed_at)+'. Prepare another message?')){await load();return;}
     if(root.querySelector('.rdb-wa-overlay'))return;
     const overlay=document.createElement('div');overlay.className='rdb-wa-overlay';
-    overlay.innerHTML='<section class="rdb-wa-dialog" role="dialog" aria-modal="true" aria-labelledby="rdb-wa-title"><header><h3 id="rdb-wa-title">'+whatsappIcon+' Vehicle Ready – WhatsApp Notification</h3><button type="button" data-wa="close" aria-label="Close">×</button></header><div class="rdb-wa-form"><b>JC '+safe(row.job_card)+' · '+safe(row.vehicle)+' · '+safe(row.registration)+'</b><label>Customer WhatsApp number (editable)<input data-wa="phone" type="tel" autocomplete="off" maxlength="30" placeholder="+968 9XXXXXXX"></label><small>Changes apply only to this message, not the Job Card. For other countries use +country code.</small><label>Message (English &amp; Arabic)<textarea data-wa="message" dir="auto" maxlength="4000" rows="15"></textarea></label><p role="status" data-wa="status">Not confirmed. After sending the message in WhatsApp, return here and select Confirm Sent.</p></div><footer><button type="button" data-wa="cancel">Cancel</button><button type="button" data-wa="open">'+whatsappIcon+' Open WhatsApp</button><button type="button" data-wa="confirm" disabled>✓ Confirm Sent</button></footer></section>';
+    overlay.innerHTML='<section class="rdb-wa-dialog" role="dialog" aria-modal="true" aria-labelledby="rdb-wa-title"><header><h3 id="rdb-wa-title">'+whatsappIcon+' Vehicle Ready – WhatsApp Notification</h3><button type="button" data-wa="close" aria-label="Close">×</button></header><div class="rdb-wa-form"><b>JC '+safe(row.job_card)+' · '+safe(row.vehicle)+' · '+safe(row.registration)+'</b><label>Customer WhatsApp number (editable)<input data-wa="phone" type="tel" autocomplete="off" maxlength="30" placeholder="+968 9XXXXXXX"></label><small>Changes apply only to this message, not the Job Card. For other countries use +country code.</small><label>Message (English &amp; Arabic)<textarea data-wa="message" dir="auto" maxlength="4000" rows="15"></textarea></label><p role="status" data-wa="status">Not confirmed. After sending the message in WhatsApp, return here and select Confirm Sent.</p></div><footer><button type="button" data-wa="cancel">Cancel</button><button type="button" data-wa="open">'+whatsappIcon+' Open WhatsApp</button><button type="button" data-wa="web" hidden>Open WhatsApp Web</button><button type="button" data-wa="confirm" disabled>✓ Confirm Sent</button></footer></section>';
     root.appendChild(overlay);
-    const el=k=>overlay.querySelector('[data-wa="'+k+'"]'),phone=el('phone'),message=el('message'),status=el('status'),open=el('open'),save=el('confirm');
+    const el=k=>overlay.querySelector('[data-wa="'+k+'"]'),phone=el('phone'),message=el('message'),status=el('status'),open=el('open'),web=el('web'),save=el('confirm');
     phone.value=check.mobile||row.mobile||'';message.value=whatsappMessage(row);
     let pending=null,saving=false;
     const valid=()=>current()&&overlay.isConnected;
@@ -268,14 +269,23 @@
       const recipient=whatsappNumber(phone.value),text=message.value.trim();
       if(!recipient){status.textContent='Enter an 8-digit Oman number or a valid international number with country code.';phone.focus();return;}
       if(!text){status.textContent='Enter the message.';message.focus();return;}
-      const url='https://wa.me/'+recipient+'?text='+encodeURIComponent(text);
+      const encoded=encodeURIComponent(text),url='https://wa.me/'+recipient+'?text='+encoded;
+      const nativeAndroid=typeof window.AndroidBridge?.openExternalUrl==='function';
+      let desktopError=false;
       try{
-        if(typeof window.AndroidBridge?.openExternalUrl==='function')window.AndroidBridge.openExternalUrl(url);
-        else window.open(url,'_blank','noopener,noreferrer');
-      }catch(_){status.textContent='Could not open WhatsApp. Please retry.';return;}
+        if(nativeAndroid)window.AndroidBridge.openExternalUrl(url);
+        else window.location.href='whatsapp://send?phone='+recipient+'&text='+encoded;
+      }catch(_){if(nativeAndroid){status.textContent='Could not open WhatsApp. Please retry.';return;}desktopError=true;}
       pending={action:'reception_ready_whatsapp_confirm',...target,recipient,message:text,request_id:crypto.randomUUID(),confirmed:true};
       phone.readOnly=true;message.readOnly=true;open.disabled=true;save.disabled=false;
-      status.textContent='Send the prepared message in WhatsApp. Return and click Confirm Sent only after you have sent it.';
+      web.hidden=nativeAndroid;
+      status.textContent=nativeAndroid?'Send the prepared message in WhatsApp. Return and click Confirm Sent only after you have sent it.':desktopError?'Could not open WhatsApp Desktop. Use Open WhatsApp Web if needed. Confirm Sent only after actually sending.':'If prompted, allow WhatsApp Desktop to open. If it does not open, use Open WhatsApp Web. Confirm Sent only after actually sending.';
+    };
+    web.onclick=()=>{
+      if(!valid()||!pending||saving)return;
+      if(!confirm('Use WhatsApp Web instead? Only continue if the message was not already sent.'))return;
+      try{window.open('https://wa.me/'+pending.recipient+'?text='+encodeURIComponent(pending.message),'_blank','noopener,noreferrer');status.textContent='Send the prepared message in WhatsApp Web, then return and click Confirm Sent.';}
+      catch(_){status.textContent='Could not open WhatsApp Web. Please retry.';}
     };
     save.onclick=async()=>{
       if(!valid()||!pending||saving)return;
