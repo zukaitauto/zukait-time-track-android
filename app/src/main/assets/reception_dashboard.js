@@ -244,7 +244,7 @@
     const vehicle=String(row.vehicle),reg=String(row.registration);
     // Preserve unknown model names verbatim rather than guessing a translation.
     const arabic=vehicle.replace(/Toyota Camry/ig,'تويوتا كامري').replace(/Lexus/ig,'لكزس').replace(/Nissan/ig,'نيسان').replace(/Toyota/ig,'تويوتا').replace(/Hyundai/ig,'هيونداي').replace(/Honda/ig,'هوندا').replace(/Kia/ig,'كيا');
-    return 'Dear Customer,\n\nYour '+vehicle+' (Reg. No. '+reg+') is ready for delivery.\n\nFor collection, please contact Zukait International L.L.C., Barka, on 72440918.\n\nThank you for your support.\n\nBest regards,\nZukait International L.L.C.\n\nــــــــــــــــــــــــــــــــــــــــ\n\nعميلنا العزيز،\n\nسيارتكم '+arabic+' (رقم اللوحة: '+reg+') جاهزة للاستلام.\n\nيرجى التواصل مع شركة زكيت العالمية، بركاء، على الرقم 72440918 لاستلام السيارة.\n\nشكراً لدعمكم وثقتكم بنا.\n\nمع أطيب التحيات،\nشركة زكيت العالمية ش.م.م';
+    return 'عميلنا العزيز،\n\nسيارتكم '+arabic+' (رقم اللوحة: '+reg+') جاهزة للاستلام.\n\nيرجى التواصل مع شركة زكيت الدولية، بركاء، على الرقم 72440918 لاستلام السيارة.\n\nشكراً لدعمكم وثقتكم بنا.\n\nمع أطيب التحيات،\nشركة زكيت الدولية\n\nــــــــــــــــــــــــــــــــــــــــ\n\nDear Customer,\n\nYour '+vehicle+' (Reg. No. '+reg+') is ready for delivery.\n\nFor collection, please contact Zukait International, Barka, on 72440918.\n\nThank you for your support.\n\nBest regards,\nZukait International L.L.C.';
   }
   async function readyWhatsappDialog(row){
     if(!canNotify(row))return;
