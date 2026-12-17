@@ -1,12 +1,12 @@
-"""V449 PC web-only WhatsApp patch. Preserve all live assets except the reviewed dashboard script."""
+"""V449 PC web-only Supervisor Reception patch. Preserve all existing live assets including the materials hotfix."""
 import concurrent.futures, hashlib, json, pathlib, subprocess, runpy, sys
 from urllib.parse import quote
 
 helpers = runpy.run_path('scripts/accountant-stock-web-repair.py')
 fetch, safe = helpers['fetch'], helpers['safe']
 BASE='ffa50cf821fe33bf6e818f2c8e8bb3cf5c3706a4'
-PREVIOUS='c00eb3d23984e0b8e8400a61b7f08c5fe81f7e9f'
-PATCH='eef4841dd52bb71d1a54335174a5fdb6ad8839d8'
+PREVIOUS='0697bdf1391c00e9763d0ac425f407edf5b5d2a9'
+PATCH='d78738929b205325dc1ed01b8b9ba6c562a9e8d1'
 APK='a7cf94412821b5aed0ef3ca72a60a2fbe502dad581265f7404eb779e95ada8f1'
 NAME='reception_dashboard.js'
 ASSET='app/src/main/assets/'+NAME
@@ -15,7 +15,7 @@ EXPECTED={'sourceCommit':BASE,'versionName':'V449','versionCode':412,'apkSha256'
 def require(ok,msg):
     if not ok: raise RuntimeError(msg)
 def digest(data): return hashlib.sha256(data).hexdigest()
-def read_git(commit): return subprocess.check_output(['git','show',commit+':'+ASSET])
+def read_git(commit, asset=ASSET): return subprocess.check_output(['git','show',commit+':'+asset])
 def check_updater():
     u=json.loads(pathlib.Path('latest-version.json').read_text())
     require(all(u.get(k)==v for k,v in EXPECTED.items()) and u.get('status')=='current','Updater not exactly live V449')
@@ -26,13 +26,18 @@ def prepare():
     require(old!=new and pathlib.Path(ASSET).read_bytes()==new,'Wrong WhatsApp patch bytes')
     subprocess.run(['node','--check',ASSET],check=True)
     subprocess.run(['node'],input=TEST.encode(),check=True)
+    subprocess.run(['node','scripts/test-supervisor-reception.cjs'],check=True)
     raw=fetch('release-integrity.json')
     record=json.loads(raw)
     require(all(record.get(k)==v for k,v in EXPECTED.items()),'Live Pages not exactly V449')
     files=record['files']
     require(all(n in files for n in (NAME,'index.html','receptionist.html','accountant.html')),'Missing mandatory assets')
-    hotfix={'baseSourceCommit':BASE,'sourceCommit':PATCH,'changedAssets':[NAME]}
-    prior_hotfix={'baseSourceCommit':BASE,'sourceCommit':PREVIOUS,'changedAssets':[NAME]}
+    names=[NAME,'consumables_ui.js']+(['pending_materials_status.js'] if 'pending_materials_status.js' in files else [])
+    for name in names[1:]:
+        asset='app/src/main/assets/'+name
+        require(files.get(name)==digest(read_git(PREVIOUS,asset)) and read_git(PATCH,asset)==read_git(PREVIOUS,asset),'Previous materials hotfix drift: '+name)
+    hotfix={'baseSourceCommit':BASE,'sourceCommit':PATCH,'changedAssets':names}
+    prior_hotfix={'baseSourceCommit':BASE,'sourceCommit':PREVIOUS,'changedAssets':names}
     require((record.get('webHotfix')==prior_hotfix and files[NAME]==digest(previous)) or (record.get('webHotfix')==hotfix and files[NAME]==digest(new)),'Unexpected live patch or dashboard drift')
     SITE.mkdir()
     def preserve(item):
