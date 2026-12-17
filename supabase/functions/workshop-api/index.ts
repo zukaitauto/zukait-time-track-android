@@ -1,3 +1,4 @@
+import {readyWhatsappApi,attachWhatsappStatus,validWhatsappRequest} from "./extensions/ready_whatsapp_api.js";
 import { jobEditAuditPage, withServerJobEditAudit } from "./extensions/job_edit_archive.js";
 import { materialWorkshopFields, readMaterialWorkshop } from "./extensions/material_workshop_read.js";
 import { allocationSections, timerSections, workshopTimeRows } from "./extensions/workshop_time_rows.js";
@@ -64,6 +65,7 @@ function baseReply(body: unknown, status = 200) {
 // Receptionist is a separate, restricted role. Never route it through shared
 // state, financial, time, parts or Supervisor APIs, including direct requests.
 function receptionistRequestAllowed(action: string, body: any) {
+  if(action==="reception_ready_whatsapp_read"||action==="reception_ready_whatsapp_confirm")return validWhatsappRequest(body);
   if(action==='job_number_available')return Object.keys(body).every(k=>['action','number'].includes(k));
   if(action==='reception_vehicle_movement')return Object.keys(body).every(k=>['action','request_id','job_card','location','expected_location','movement_date','reason'].includes(k));
   if (action === "vehicle_lookup") return Object.keys(body).every(k => ["action","registration"].includes(k));
@@ -2005,6 +2007,12 @@ Deno.serve(async (req: Request) => {
       return reply({ok:true,available:true,...data});
     }
 
+    if (action === "reception_ready_whatsapp_read" || action === "reception_ready_whatsapp_confirm") {
+      // Receipts use immutable job IDs and the verified state revision. They do not mutate workshop_state or numbering.
+      const result=await readyWhatsappApi(databaseAdmin,user,body);
+      return reply(result.body,result.status);
+    }
+
     if (action === "reception_dashboard") {
       if (!["Manager","Supervisor","Receptionist"].includes(String(user.role))) return reply({ok:false,code:"reception_forbidden"},403);
       if (Object.keys(body).some(k => !["action","section","search","month","from","to","page","missing_only","dated_only","checklist_status","company_filter"].includes(k))
@@ -2040,7 +2048,8 @@ Deno.serve(async (req: Request) => {
         section:body.section,search:body.search,month:body.month,from:body.from,to:body.to,
         page:body.page,missing_only:body.missing_only,dated_only:body.dated_only,checklist_status:body.checklist_status,company_filter:body.company_filter
       },Date.now(),numberCodec?numberCodec.publicNumber:(value:any)=>value);
-      return reply(projected,projected.ok?200:400);
+      const withWhatsapp=await attachWhatsappStatus(databaseAdmin,user,projected);
+      return reply(withWhatsapp,projected.ok?200:400);
     }
 
     if(action==='insurance_dashboard'){
