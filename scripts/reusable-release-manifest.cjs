@@ -35,6 +35,10 @@ function validateManifest(m){
  exactKeys(a,['approvedForStaff','ownerPublicationRequested','releaseHeldByOwner','releaseScope','authorizedBy','approvedAt','publishNonce','productionBackendChanges','backendDeploymentRequired','phase2ActivationApproved','manualDeferral'],'Approval');
  assert.equal(a.releaseScope,'standard');
  // V447 changes production database authority; never permit the client-only path.
+ if(c.versionName==='V449'){
+  assert.equal(a.productionBackendChanges,true,'V449 requires protected WhatsApp backend evidence');
+  assert.equal(a.backendDeploymentRequired,true,'V449 requires backend deployment');
+ }
  if(c.versionName==='V448'){
   assert.equal(a.productionBackendChanges,true,'V448 requires protected backend evidence');
   assert.equal(a.backendDeploymentRequired,true,'V448 requires backend deployment');
@@ -48,7 +52,7 @@ function validateManifest(m){
  if(c.versionName==='V443')assert.equal(a.productionBackendChanges,true,'V443 requires protected backend evidence');
  assert.equal(a.phase2ActivationApproved,false);
  if(a.productionBackendChanges===true){
-  require(c.versionName==='V448'?'./reusable-release-v448-backend.cjs':c.versionName==='V447'?'./reusable-release-v447-backend.cjs':c.versionName==='V445'?'./reusable-release-v445-backend.cjs':c.versionName==='V444'?'./reusable-release-v444-backend.cjs':c.versionName==='V443'?'./reusable-release-v443-backend.cjs':c.versionName==='V441'?'./reusable-release-v441-backend.cjs':c.versionName==='V440'?'./reusable-release-v440-backend.cjs':c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
+  require(c.versionName==='V449'?'./reusable-release-v449-backend.cjs':c.versionName==='V448'?'./reusable-release-v448-backend.cjs':c.versionName==='V447'?'./reusable-release-v447-backend.cjs':c.versionName==='V445'?'./reusable-release-v445-backend.cjs':c.versionName==='V444'?'./reusable-release-v444-backend.cjs':c.versionName==='V443'?'./reusable-release-v443-backend.cjs':c.versionName==='V441'?'./reusable-release-v441-backend.cjs':c.versionName==='V440'?'./reusable-release-v440-backend.cjs':c.versionName==='V439'?'./reusable-release-v439-backend.cjs':c.versionName==='V438'?'./reusable-release-v438-backend.cjs':'./verify-v435-reception-backend.cjs').verifyPublisherSource(c);
   assert.equal(a.backendDeploymentRequired,true);
  }else{
   assert.equal(a.productionBackendChanges,false);

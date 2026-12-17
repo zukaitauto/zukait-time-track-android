@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test scripts/reusable-release-v449.test.cjs
       - run: node --test tests/reusable-release-v445-backend.cjs
       - run: node --test tests/reusable-release-v447-backend.cjs
       - run: node --test tests/reusable-release-v444-backend.cjs tests/reusable-release-v444-publication.cjs
