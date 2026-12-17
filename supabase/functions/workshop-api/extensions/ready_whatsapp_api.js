@@ -2,7 +2,7 @@ import {qcStatus} from "../qc_delivery_rules.js";
 const str=v=>String(v??"").trim();
 const norm=v=>str(v).toUpperCase();
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const whatsappRoles=["Manager","Receptionist"];
+export const whatsappRoles=["Manager","Supervisor","Receptionist"];
 const baseFields=["action","job_card","job_id","qc_revision","registration","vehicle"];
 export function validWhatsappRequest(body){
  const write=body?.action==="reception_ready_whatsapp_confirm";

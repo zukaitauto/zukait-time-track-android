@@ -40,7 +40,7 @@
     if(document.getElementById("rdb-css"))return;
     const s=document.createElement("style");s.id="rdb-css";
     s.textContent=`
-    
+     #rc-root .rc-topbar h3{color:#fff!important}
      #rc-root .rdb-followup-scroll{overflow-x:auto;max-width:100%;margin-top:10px;border:1px solid #d3e4ee;border-radius:12px;background:#fff}
      #rc-root .rdb-followup-table{width:100%;min-width:1060px;border-collapse:collapse;text-align:left;font-size:13px;color:#1b3850}
      #rc-root .rdb-followup-table th{background:#e8f3fc;color:#153d61;font-size:12px;font-weight:850;white-space:nowrap}
@@ -200,7 +200,7 @@
   }
   const countFor=key=>(["new","create-job","estimate","vehicle-delivery"].includes(key)||masterKeys.includes(key))?"":key==="vwc"?counts.vwc??"":counts[key]??"";
   function tiles(){
-    return definitions.filter(d=>(d[0]!=="insurance"||role()==="Manager")&&(d[0]!=="vehicle-delivery"||role()==="Receptionist")&&(!masterKeys.includes(d[0])||masterRole())).map(([key,title,sub,icon])=>
+    return definitions.filter(d=>(d[0]!=="insurance"||role()==="Manager")&&(d[0]!=="vehicle-delivery"||["Receptionist","Supervisor"].includes(role()))&&(!masterKeys.includes(d[0])||masterRole())).map(([key,title,sub,icon])=>
       '<button type="button" class="rdb-card" data-rdb="tile" data-section="'+key+'" data-active="false" aria-label="Open '+safe(title)+'">'+
       '<span class="rdb-emoji" aria-hidden="true">'+icon+'</span><span class="rdb-content"><b>'+safe(title)+
       '</b><small>'+safe(!backendAvailable&&!['new','checklists','estimate','vehicle-delivery'].includes(key)?'Server update required':sub)+'</small></span><span class="rdb-count">'+safe(backendAvailable?countFor(key):'')+'</span></button>').join("");
@@ -222,7 +222,7 @@
 
   // Ready notification is deliberately separate from delivery and job edits.
   const whatsappIcon='<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M12.04 2a9.84 9.84 0 0 0-8.51 14.78L2 22l5.38-1.41A9.95 9.95 0 1 0 12.04 2zm0 17.92a8 8 0 0 1-4.06-1.11l-.29-.17-3.19.84.85-3.11-.19-.32a7.94 7.94 0 1 1 6.88 3.87zm4.36-5.97c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.93-1.19-.71-.64-1.19-1.43-1.33-1.67-.14-.24-.01-.37.1-.49.11-.1.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.19-.47-.39-.41-.54-.42h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.59 4.1 3.63.57.25 1.01.39 1.36.5.57.18 1.1.16 1.51.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>';
-  const canNotify=row=>section==='ready'&&['Manager','Receptionist'].includes(role())&&row.whatsapp_available===true&&!row.delivered;
+  const canNotify=row=>section==='ready'&&['Manager','Supervisor','Receptionist'].includes(role())&&row.whatsapp_available===true&&!row.delivered;
   const notificationDate=value=>new Date(value).toLocaleString('en-GB',{timeZone:'Asia/Muscat',dateStyle:'short',timeStyle:'short'});
   function readyWhatsappHtml(row){
     const receipt=row.whatsapp_receipt;
@@ -517,7 +517,10 @@
     latest=[];total=0;render();await load();
   }
   async function choose(next){
-    if(next==="vehicle-delivery"&&role()==="Receptionist")return window.zukaitReceptionist?.deliveries?.();
+    if(next==="vehicle-delivery"){
+      if(role()==="Receptionist")return window.zukaitReceptionist?.deliveries?.();
+      if(role()==="Supervisor")return typeof window.v143OpenReadyForDelivery==="function"?window.v143OpenReadyForDelivery():window.v74Ready?.();
+    }
     if(!backendAvailable){
       if(next==='estimate'){
         if(typeof window.zukaitEstimate?.openHome!=='function')throw Error('Estimate module is unavailable. Reload and try again.');

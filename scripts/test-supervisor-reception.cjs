@@ -1,0 +1,56 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),{pathToFileURL}=require('node:url');
+globalThis.crypto ||= require('node:crypto').webcrypto;
+const root=process.argv[2]||path.resolve(__dirname,'..');
+const ui=fs.readFileSync(path.join(root,'app/src/main/assets/reception_dashboard.js'),'utf8');
+function uiContext(role){
+ const ctx={window:{me:{role},zukaitReceptionist:{deliveries:()=>{ctx.receives++}},v143OpenReadyForDelivery:()=>{ctx.delivers++}},receives:0,delivers:0};
+ vm.createContext(ctx);
+ const a=ui.indexOf('  const definitions='),b=ui.indexOf('  function css(){',a);
+ const c=ui.indexOf('  const countFor='),d=ui.indexOf('  const label=',c);
+ const e=ui.indexOf('  const canNotify='),f=ui.indexOf(';',e)+1;
+ const g=ui.indexOf('  async function choose(next){'),h=ui.indexOf('    if(!backendAvailable)',g);
+ assert.ok(a>=0&&b>a&&c>=0&&d>c&&e>=0&&f>e&&g>=0&&h>g);
+ vm.runInContext(ui.slice(a,b)+ui.slice(c,d)+ui.slice(e,f)+ui.slice(g,h)+'\n}\nthis.tiles=tiles;this.choose=choose;this.notify=canNotify;this.ready=()=>section="ready";',ctx);
+ return ctx;
+}
+(async()=>{
+ const sup=uiContext('Supervisor'),rec=uiContext('Receptionist'),mgr=uiContext('Manager'),employee=uiContext('Employee');
+ assert.equal(sup.tiles(),rec.tiles(),'Supervisor Reception tiles equal receptionist tiles');
+ assert.ok(sup.tiles().includes('Vehicle Delivery'));
+ assert.ok(!sup.tiles().includes('aria-label="Open Insurance"'));
+ assert.ok(mgr.tiles().includes('aria-label="Open Insurance"'));
+ await sup.choose('vehicle-delivery');assert.equal(sup.delivers,1);assert.equal(sup.receives,0);
+ await rec.choose('vehicle-delivery');assert.equal(rec.receives,1);
+ for(const c of [sup,rec,mgr,employee])c.ready();
+ const row={whatsapp_available:true,delivered:false};
+ for(const c of [sup,rec,mgr]){assert.equal(c.notify(row),true);assert.equal(c.notify({...row,delivered:true}),false);assert.equal(c.notify({...row,whatsapp_available:false}),false)}
+ assert.equal(employee.notify(row),false);
+ const folder=path.join(root,'supabase/functions/workshop-api');
+ const {whatsappRoles,readyWhatsappApi,attachWhatsappStatus,whatsappJobKey}=await import(pathToFileURL(path.join(folder,'extensions/ready_whatsapp_api.js')));
+ const {qcWork}=await import(pathToFileURL(path.join(folder,'qc_delivery_rules.js')));
+ assert.deepEqual(whatsappRoles,['Manager','Supervisor','Receptionist']);
+ const job={no:'TEST001',id:'synthetic',createdAt:1,vehicle:'Toyota Camry',reg:'TEST-01',mobile:'90000000',status:'Completed'};
+ const current={revision:6,jobs:[job],assign:[{id:'A',job:job.no,emp:'E',completed:true}],sessions:[]};
+ job.qcWorkflow={revision:3,fingerprint:qcWork(current,job.no).fingerprint,painting:{result:'PASS'},final:{result:'PASS'}};
+ const body={action:'reception_ready_whatsapp_read',job_card:job.no,job_id:await whatsappJobKey(job.no,job.id,job.createdAt),qc_revision:3,registration:job.reg,vehicle:job.vehicle};
+ const receipt={request_id:'11111111-1111-4111-8111-111111111111',confirmed_at:'2026-12-17T12:00:00Z',actor_name:'Test Supervisor',qc_revision:3};
+ let rpcCount=0,prior=null;
+ const admin={from(table){const chain={select(){return chain},eq(){return chain},async single(){assert.equal(table,'workshop_state');return {data:current}},async maybeSingle(){return {data:table==='workshop_ready_whatsapp_receipts'?prior:null}},async in(){return {data:[]}}};return chain},async rpc(name,params){assert.equal(name,'zukait_confirm_ready_whatsapp');assert.equal(params.p_actor_id,'SUP-TEST');assert.equal(params.p_expected_revision,6);rpcCount++;prior={...receipt,actor_id:params.p_actor_id,job_id:params.p_job_id,job_card:params.p_job_card,registration:params.p_registration,vehicle:params.p_vehicle,recipient:params.p_recipient,message:params.p_message};return {data:{ok:true,receipt}}}};
+ const actor={role:'Supervisor',id:'SUP-TEST',name:'Test Supervisor'};
+ const ready=await attachWhatsappStatus(admin,actor,{ok:true,section:'ready',rows:[{job_card:job.no,job_id:job.id,created_at:job.createdAt,qc_revision:3,vehicle:job.vehicle,registration:job.reg}]});
+ assert.equal(ready.rows[0].whatsapp_available,true);assert.equal(ready.rows[0].whatsapp_job_key,body.job_id);
+ const read=await readyWhatsappApi(admin,actor,body);assert.equal(read.status,200);assert.equal(read.body.mobile,job.mobile);
+ assert.equal((await readyWhatsappApi(admin,{role:'Employee'},body)).status,403);
+ assert.equal((await readyWhatsappApi(admin,actor,{...body,qc_revision:2})).status,409);
+ assert.equal((await readyWhatsappApi(admin,actor,{...body,vehicle:'Changed'})).status,409);
+ const before=JSON.stringify(current);
+ const command={...body,action:'reception_ready_whatsapp_confirm',request_id:receipt.request_id,recipient:'96890000000',message:'TEST',confirmed:true};
+ assert.equal((await readyWhatsappApi(admin,actor,command)).status,200);
+ assert.equal((await readyWhatsappApi(admin,actor,command)).body.duplicate,true);
+ assert.equal(rpcCount,1);assert.equal(JSON.stringify(current),before);
+ assert.equal((await readyWhatsappApi(admin,actor,{...command,message:'changed'})).status,409);
+ job.delivered=true;
+ assert.equal((await readyWhatsappApi(admin,actor,body)).status,409);
+ console.log('PASS: Supervisor/Receptionist tile parity, existing delivery routing, ready-only role gates, audited read & confirmation, retry dedupe, stale QC and delivered rejection, zero workshop state mutation');
+})().catch(e=>{console.error(e);process.exit(1)});
