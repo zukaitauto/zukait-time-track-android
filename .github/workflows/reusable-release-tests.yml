@@ -1,63 +1,50 @@
-name: Reusable protected release preflight
-# Read-only shadow mode: no release creation, Pages deployment or DB access.
+name: Reusable release validator tests
 on:
-  workflow_dispatch:
   push:
-    branches: [refactor/reusable-release-approval]
-    paths: [release-manifest.json]
-concurrency:
-  group: reusable-release-shadow-preflight
-  cancel-in-progress: false
+    branches: [refactor/reusable-release-approval, refactor/protected-publisher-validator, architecture-v2, release/stock-only-20261211, hotfix/v443-refresh-control, hotfix/delivered-material-finalisation-20261213, optimisation/final-integration-20261214]
+  pull_request:
+    branches: [architecture-v2]
+    paths:
+      - 'scripts/reusable-release-*.cjs'
+      - 'scripts/reusable-release-v443-*'
+      - 'scripts/reusable-release-v444-*'
+      - 'tests/reusable-release-*.cjs'
+      - '.github/workflows/reusable-release-tests.yml'
+      - '.github/workflows/publish-approved-release.yml'
 permissions:
   contents: read
-  actions: read
 jobs:
-  preflight:
-    if: github.ref == 'refs/heads/refactor/reusable-release-approval'
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Determine whether candidate is ready for preflight
-        id: candidate
-        run: |
-          set -euo pipefail
-          test -f release-manifest.json
-          node -e 'const m=require("./release-manifest.json"); require("./scripts/reusable-release-manifest.cjs").validateManifest(m); console.log("approved="+m.approval.approvedForStaff)' >> "$GITHUB_OUTPUT"
-      - name: Verify manifest and trusted live evidence
-        if: steps.candidate.outputs.approved == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ZUKAIT_RELEASE_POLICY_COMMIT: ${{ vars.ZUKAIT_RELEASE_POLICY_COMMIT }}
-          ZUKAIT_AUTHORIZED_RELEASE_OWNER: ${{ vars.ZUKAIT_AUTHORIZED_RELEASE_OWNER }}
-        run: |
-          set -euo pipefail
-          test -n "$ZUKAIT_AUTHORIZED_RELEASE_OWNER"
-          node scripts/reusable-release-preflight.cjs release-manifest.json
-      - name: Download and verify exact signed artifact
-        if: steps.candidate.outputs.approved == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          ID=$(jq -er '.candidate.signedArtifactId' release-manifest.json)
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > "$RUNNER_TEMP/approved-artifact.zip"
-          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
-          test -x "$BT/apksigner"
-          test -x "$BT/aapt"
-          node scripts/reusable-release-apk.cjs release-manifest.json "$RUNNER_TEMP/approved-artifact.zip" "$RUNNER_TEMP/verified.apk" "$BT"
-      - name: Record shadow result
-        env:
-          APPROVED: ${{ steps.candidate.outputs.approved }}
-        run: |
-          if [ "$APPROVED" = true ]; then
-            echo 'Read-only preflight completed; no publication performed.' >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'Held manifest validated; no approval, APK retrieval or publication performed.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+      - run: node --test scripts/reusable-release-v449.test.cjs
+      - run: node --test scripts/reusable-release-v450.test.cjs
+      - run: node --test tests/reusable-release-v445-backend.cjs
+      - run: node --test tests/reusable-release-v447-backend.cjs
+      - run: node --test tests/reusable-release-v444-backend.cjs tests/reusable-release-v444-publication.cjs
+      - run: node tests/reusable-release-v443-backend.cjs
+      - run: node tests/reusable-release-approval.cjs
+      - run: node tests/reusable-release-manifest.cjs
+      - run: node tests/v435-held-release.cjs
+      - run: node tests/reusable-release-apk.cjs
+      - run: node tests/reusable-release-stock-policy.cjs
+      - run: node --check scripts/reusable-release-preflight.cjs
+      - run: node tests/reusable-release-trigger.cjs
+      - run: node tests/reusable-release-preflight.cjs
+      - run: node tests/reusable-release-apk-tampering.cjs
+      - run: node tests/reusable-release-deferral.cjs
+      - run: node tests/reusable-release-parity.cjs
+      - run: node scripts/reusable-release-recovery.cjs
+      - run: node tests/reusable-release-publisher.cjs
+      - run: node tests/reusable-release-v435-reception.cjs
+      - run: node tests/reusable-release-v438-backend.cjs
+      - run: node tests/reusable-release-v439-schema.cjs
+      - run: node tests/reusable-release-v440.cjs
