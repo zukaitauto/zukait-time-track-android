@@ -1,6 +1,6 @@
 {
-  "versionName": "V449",
-  "versionCode": 412,
+  "versionName": "V450",
+  "versionCode": 413,
   "releaseScope": "standard",
   "approvedForStaff": false,
   "ownerPublicationRequested": false,
@@ -13,13 +13,13 @@
   "physicalAcceptanceStatus": "PENDING",
   "freshProductionBackupRestoreStatus": "PENDING",
   "productionAuthenticatedAcceptance": "PENDING",
-  "reason": "Reception ready-to-deliver WhatsApp notification; production backend activation separately controlled. Manual Android and desktop acceptance deferred by owner; not performed.",
+  "reason": "Vehicle Master numeric registration, selected profile, model/year and completed parts index; read-only zero snapshot growth; held pending signed release acceptance.",
   "previousPublishedRelease": {
-    "versionName": "V448",
-    "versionCode": 411,
-    "sourceCommit": "cf4cb074454bbf7071d46595a67d5ce74a585fd0",
-    "releaseTag": "release-V448-architecture-v2",
-    "apkSha256": "0923c35d6cfb24fbec4862c0b1bba3b95b15de2b1ff4edbb265bbd41e3c1e4f2"
+    "versionName": "V449",
+    "versionCode": 412,
+    "sourceCommit": "ffa50cf821fe33bf6e818f2c8e8bb3cf5c3706a4",
+    "releaseTag": "release-V449-architecture-v2",
+    "apkSha256": "a7cf94412821b5aed0ef3ca72a60a2fbe502dad581265f7404eb779e95ada8f1"
   },
   "sourceCommit": null,
   "signedAcceptanceRun": null,

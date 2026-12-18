@@ -11,6 +11,12 @@ const gradle = fs.readFileSync("app/build.gradle", "utf8");
 assert.ok(gradle.includes('versionName "' + candidate.versionName + '"'));
 assert.ok(gradle.includes("versionCode " + candidate.versionCode));
 assert.equal(typeof candidate.approvedForStaff,"boolean");
+if (candidate.versionName === "V450") {
+  assert.equal(candidate.versionCode,413);
+  assert.equal(candidate.previousPublishedRelease.versionName,"V449");
+  assert.equal(candidate.productionBackendChanges,true);
+  assert.equal(candidate.backendDeploymentRequired,true);
+}
 if (candidate.versionName === "V380" && candidate.approvedForStaff === false) {
   assert.equal(candidate.versionCode, 343, "V380 must increment Android version code");
   assert.equal(candidate.ownerPublicationRequested, false, "V380 QA draft must not authorize publication");
