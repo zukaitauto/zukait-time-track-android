@@ -15,17 +15,26 @@ w.fetch=async(_url,args)=>{
  if(body.action==="reception"&&body.command.operation==="CAPABILITIES")res={ok:true,allowed:true,manager:true};
  if(body.action==="reception"&&body.command.operation==="MASTER")res={ok:true,companies:[]};
  if(body.action==="reception"&&body.command.operation==="LIST")res={ok:true,rows:[]};
- if(body.action==="vehicle_master_candidates"){
-  assert.equal(body.registration,"QA 123");
-  res={ok:true,available:true,registration_display:"QA 123",candidates:[
-   {vehicle_id:"qa-vehicle-one",make:"Toyota",model:"Camry",year:2024,identity_status:"VIN_VERIFIED",vin_last4:"1234",visits:2},
-   {vehicle_id:"qa-vehicle-two",make:"Nissan",model:"Patrol",identity_status:"PROVISIONAL",visits:1}
+ if(body.action==="vehicle_model_index"){
+  const rows=body.kind==="makes"?[{key:"TOYOTA",label:"TOYOTA"}]:body.kind==="models"?[{key:"CAMRY",label:"CAMRY"}]:body.kind==="vehicles"?[{vehicle_id:"qa-vehicle-one",registration_key:"32621M",registration_display:"32621-M",make:"Toyota",model:"Camry",year:2012}]:body.kind==="parts"?[{list_no:"PL0082",registration_display:"32621-M",year:2012}]:[{name:"Bumper",price:85}];
+  if(["vehicles","parts","detail"].includes(body.kind)){assert.equal(body.make,"TOYOTA");assert.equal(body.model,"CAMRY");}
+  res={ok:true,available:true,has_more:false,rows};
+ }
+ if(body.action==="vehicle_master_search"){
+  assert.equal(body.registration,"32621");assert.equal(body.page,0);
+  res={ok:true,available:true,candidates:[
+   {vehicle_id:"qa-vehicle-one",registration_key:"32621M",registration_display:"32621-M",make:"Toyota",model:"Camry",year:2024,identity_status:"VIN_VERIFIED",vin_last4:"1234",visits:2},
+   {vehicle_id:"qa-vehicle-two",registration_key:"32621AA",registration_display:"32621-AA",make:"Nissan",model:"Patrol",identity_status:"PROVISIONAL",visits:1}
   ]};
+ }
+ if(body.action==="vehicle_master_profile"){
+  assert.equal(body.vehicle_id,"qa-vehicle-one");assert.equal(body.registration,"32621M");
+  res={ok:true,available:true,vehicle:{vehicle_id:"qa-vehicle-one",registration_key:"32621M",registration_display:"32621-M",make:"Toyota",model:"Camry",year:2012,vin:"QA123456789000000",identity_status:"VIN_VERIFIED",customer:"QA Customer",contact:"90000000"}};
  }
  if(body.action==="vehicle_master_history"){
   assert.equal(body.vehicle_id,"qa-vehicle-one");
   const rows=body.section==="ownership"?[{customer_id:"qa-customer",customer_name:"QA Owner",valid_from:"2026-10-01",valid_until:null}]:
-   [{source_kind:body.section==="checklists"?"RECEPTION":"JOB_CARD",source_id:body.section==="checklists"?"RC0012":"JC120",job_type:"CASH",registration_display:"QA 123",recorded_at:"2026-11-25T08:00:00Z",visit_contact:"QA Visit Contact"}];
+   [{source_kind:body.section==="checklists"?"RECEPTION":"JOB_CARD",source_id:body.section==="checklists"?"RC0012":"JC120",job_type:"CASH",job_card:"JC120",registration_display:"QA 123",recorded_at:"2026-11-25T08:00:00Z",visit_contact:"QA Visit Contact"}];
   res={ok:true,available:true,vehicle:{vehicle_id:"qa-vehicle-one",make:"Toyota",model:"Camry",year:2024,identity_status:"VIN_VERIFIED"},rows,has_more:body.section==="repairs"&&body.page===0};
  }
  if(body.action==="customer_master_search"){
@@ -68,22 +77,30 @@ for(const key of ["vehicle-master","customer-master"]){
  const form=w.document.querySelector("#rdb-master-search");assert.ok(form);
  const submit=async q=>{form.elements.query.value=q;form.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));await settle();};
  await submit("Q");assert.equal(commands.length,before,"Reject short query without API traffic");
- await submit(key==="vehicle-master"?"QA 123":"QA Customer");
+ await submit(key==="vehicle-master"?"32621":"QA Customer");
  assert.equal(commands.length,before+1,"One explicit search makes one request");
  const result=w.document.querySelector("#rdb-master-results");
  if(key==="vehicle-master"){
-  assert.equal(commands.at(-1).action,"vehicle_master_candidates");
-  assert.match(result.textContent,/Camry/);assert.match(result.textContent,/Patrol/);
+  assert.equal(commands.at(-1).action,"vehicle_master_search");
+  assert.match(result.textContent,/Camry/);assert.match(result.textContent,/Patrol/);assert.match(result.textContent,/32621-M/);assert.match(result.textContent,/32621-AA/);
   assert.match(result.textContent,/VIN verified/);assert.match(result.textContent,/Identity not verified/);
   assert.equal(result.querySelectorAll("article").length,2,"A reused plate retains both physical candidates");
   await click('[data-rdb="vehicle-history"][data-id="qa-vehicle-one"]');
+  assert.equal(commands.at(-1).action,"vehicle_master_profile");
+  assert.match(w.document.querySelector("#rdb-history-summary").textContent,/32621-M/);
+  assert.match(w.document.querySelector("#rdb-history-summary").textContent,/QA123456789000000/);
+  assert.match(w.document.querySelector("#rdb-history-summary").textContent,/QA Customer/);
+  assert.match(w.document.querySelector("#rdb-history-summary").textContent,/90000000/);
+  await click('#rdb-history-open');
+  let openedJob="";w.zukaitJobEdit={view:(no)=>{openedJob=no;}};
+  await click('[data-rdb="history-job"][data-job="JC120"]');assert.equal(openedJob,"JC120");
   assert.equal(commands.at(-1).section,"repairs");assert.match(w.document.querySelector("#rdb-history-results").textContent,/JC120/);
   assert.doesNotMatch(w.document.querySelector("#rdb-history-summary").textContent,/Patrol/);
   await click('[data-rdb="history-next"]');assert.equal(commands.at(-1).page,1);
   await click('[data-rdb="history-tab"][data-tab="checklists"]');assert.equal(commands.at(-1).section,"checklists");assert.match(w.document.querySelector("#rdb-history-results").textContent,/RC0012/);
   await click('[data-rdb="history-tab"][data-tab="registrations"]');assert.match(w.document.querySelector("#rdb-history-results").textContent,/QA 123/);
   await click('[data-rdb="history-tab"][data-tab="ownership"]');assert.match(w.document.querySelector("#rdb-history-results").textContent,/QA Owner/);
-  await click('[data-rdb="history-back"]');assert.equal(commands.at(-1).action,"vehicle_master_candidates");assert.equal(w.document.querySelectorAll("#rdb-master-results article").length,2);
+  await click('[data-rdb="history-back"]');assert.equal(commands.at(-1).action,"vehicle_master_profile");await click('[data-rdb="history-back"]');assert.equal(commands.at(-1).action,"vehicle_master_search");assert.equal(w.document.querySelectorAll("#rdb-master-results article").length,2);
  }else{
   assert.equal(commands.at(-1).action,"customer_master_search");
   assert.equal(commands.at(-1).query,"QA Customer");
@@ -93,6 +110,23 @@ for(const key of ["vehicle-master","customer-master"]){
  }
  await click('#rc-root [data-rdb=back-dashboard]');
 }
+
+// Model index uses the selective server route, including single/range and price-only detail.
+await click('#rc-root [data-rdb=tile][data-section=vehicle-master]');
+await click('[data-rdb="model-index"]');assert.equal(commands.at(-1).kind,"makes");
+const setModel=async(id,value)=>{const el=w.document.getElementById(id);el.value=value;el.dispatchEvent(new w.Event("change",{bubbles:true}));await settle();};
+await setModel("rdb-model-make","TOYOTA");assert.equal(commands.at(-1).kind,"models");
+await setModel("rdb-model-model","CAMRY");await setModel("rdb-model-from","2012");
+await click('[data-rdb="model-vehicles"]');assert.equal(commands.at(-1).from,2012);assert.equal(commands.at(-1).to,2012);
+assert.match(w.document.querySelector("#rdb-model-results").textContent,/32621-M/);
+await click('[data-rdb="model-vehicle"]');assert.equal(commands.at(-1).action,"vehicle_master_profile");
+await click('[data-rdb="history-back"]');assert.equal(commands.at(-1).kind,"vehicles");
+await setModel("rdb-model-mode","range");await setModel("rdb-model-to","2015");
+await click('[data-rdb="model-parts"]');assert.equal(commands.at(-1).to,2015);assert.match(w.document.querySelector("#rdb-model-results").textContent,/PL0082/);
+await click('[data-rdb="model-part"]');assert.equal(commands.at(-1).list,"PL0082");
+assert.match(w.document.querySelector("#rdb-model-results").textContent,/Bumper/);assert.match(w.document.querySelector("#rdb-model-results").textContent,/85\.000/);
+assert.equal(w.document.querySelectorAll("#rdb-model-results th").length,3);
+await click('#rc-root [data-rdb=back-dashboard]');
 
 // A pending master response must not render after the signed-in account or token changes.
 await click('#rc-root [data-rdb=tile][data-section=customer-master]');
