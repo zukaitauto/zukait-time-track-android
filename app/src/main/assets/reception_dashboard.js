@@ -382,8 +382,8 @@
   function masterHtml(){
     const vehicle=section==="vehicle-master";
     return '<section class="rdb-master"><h4>'+safe(label(section))+'</h4><p>'+
-      (vehicle?'Search by registration. A plate may belong to different vehicles; confirm VIN during intake.':'Search recorded visit contacts by name or phone. Older Job Cards without linked identity records may not be included. Each result is a visit, not a verified unique customer.')+
-      '</p><form id="rdb-master-search"><label>'+(vehicle?'Registration number':'Customer name or mobile')+'<input name="query" required maxlength="80" autocomplete="off" placeholder="'+(vehicle?'32621-M':'Name or mobile number')+'" value="'+safe(masterQuery)+'"></label>'+
+      (vehicle?'Search by numbers only or the full registration. Select the correct vehicle; confirm VIN during intake.':'Search recorded visit contacts by name or phone. Older Job Cards without linked identity records may not be included. Each result is a visit, not a verified unique customer.')+
+      '</p><form id="rdb-master-search"><label>'+(vehicle?'Registration number':'Customer name or mobile')+'<input name="query" required maxlength="80" autocomplete="off" placeholder="'+(vehicle?'32621 or 32621-M':'Name or mobile number')+'" value="'+safe(masterQuery)+'"></label>'+
       (vehicle?'':'<label>Search records<select name="source"><option value="direct-jobs"'+(masterSource==="direct-jobs"?' selected':'')+'>Direct Job Cards</option><option value="checklists"'+(masterSource==="checklists"?' selected':'')+'>Reception Checklists</option></select></label>')+
       '<button type="submit">Search</button></form><div id="rdb-master-results" aria-live="polite">Enter a search to view server-confirmed records.</div><nav id="rdb-master-nav" hidden><button type="button" data-rdb="master-prev">Previous</button><span id="rdb-master-page"></span><button type="button" data-rdb="master-next">Next</button></nav></section>';
   }
@@ -396,11 +396,12 @@
     host.textContent="Searching server…";nav.hidden=true;masterMore=false;masterVehicles=[];
     try{
       if(kind==="vehicle-master"){
-        const r=await window.zukaitReception.action({action:"vehicle_master_candidates",registration:q});
+        const r=await window.zukaitReception.action({action:"vehicle_master_search",registration:q,page:p});
         if(!current())return;
         if(r.available!==true){host.textContent="Vehicle Master is not available on this server.";return;}
-        const rows=Array.isArray(r.candidates)?r.candidates:[];masterVehicles=rows;
-        host.innerHTML=rows.length?rows.map(c=>'<article><strong>'+safe([c.make,c.model,c.year].filter(Boolean).join(" ")||"Vehicle details not recorded")+'</strong><small>Registration: '+safe(r.registration_display||q)+' · '+safe(c.identity_status==="VIN_VERIFIED"?"VIN verified":"Identity not verified")+'</small><small>VIN ending: '+safe(c.vin_last4||"Not recorded")+' · Recorded visits: '+safe(c.visits??0)+'</small><small>Vehicle ID: '+safe(c.vehicle_id)+'</small><button type="button" data-rdb="vehicle-history" data-id="'+safe(c.vehicle_id)+'">View History →</button></article>').join(""):"No matching vehicle candidates. Use the existing intake workflow for a new vehicle.";
+        const rows=Array.isArray(r.candidates)?r.candidates:[];masterVehicles=rows;masterMore=r.has_more===true&&p<100;
+        nav.hidden=!(p>0||masterMore);nav.querySelector('[data-rdb="master-prev"]').disabled=p===0;nav.querySelector('[data-rdb="master-next"]').disabled=!masterMore;nav.querySelector("#rdb-master-page").textContent="Page "+(p+1);
+        host.innerHTML=rows.length?rows.map(c=>'<article><strong>'+safe([c.make,c.model,c.year].filter(Boolean).join(" ")||"Vehicle details not recorded")+'</strong><small>Registration: '+safe(c.registration_display||"Registration not recorded")+' · '+safe(c.identity_status==="VIN_VERIFIED"?"VIN verified":"Identity not verified")+'</small><small>VIN ending: '+safe(c.vin_last4||"Not recorded")+' · Recorded visits: '+safe(c.visits??0)+'</small><small>Vehicle ID: '+safe(c.vehicle_id)+'</small><button type="button" data-rdb="vehicle-history" data-id="'+safe(c.vehicle_id)+'" data-reg="'+safe(c.registration_key)+'">Select Vehicle →</button></article>').join(""):"No matching vehicle candidates. Use the existing intake workflow for a new vehicle.";
       }else{
         const r=await window.zukaitReception.action({action:"customer_master_search",source,query:q,page:p});
         if(!current())return;
@@ -412,11 +413,20 @@
       }
     }catch(e){if(current())host.textContent="Search could not be confirmed. Please retry.";}
   }
+  function vehicleSummary(v){
+    const vehicle=[v?.make,v?.model,v?.year].filter(Boolean).join(" ")||"Vehicle details not recorded";
+    return '<h4>'+safe(v?.registration_display||"Registration not recorded")+'</h4><strong>'+safe(vehicle)+'</strong>'+
+      '<small>VIN: '+safe(v?.vin||"Not recorded")+'</small><small>Customer (latest recorded visit): '+safe(v?.customer||"Not recorded")+'</small>'+
+      '<small>Contact number: '+safe(v?.contact||"Not recorded")+'</small>'+
+      '<small>'+safe(v?.identity_status==="VIN_VERIFIED"?"VIN verified":"Identity not verified")+'</small>';
+  }
   function historyHtml(){
-    return '<section class="rdb-master rdb-history"><button type="button" data-rdb="history-back">← Vehicle search</button>'+
-      '<div id="rdb-history-summary"><h4>'+safe([historyVehicle?.make,historyVehicle?.model,historyVehicle?.year].filter(Boolean).join(" ")||"Vehicle profile")+'</h4><small>Vehicle ID: '+safe(historyVehicle?.vehicle_id)+'</small></div>'+
-      '<div class="rdb-history-tabs">'+historyTabs.filter(t=>t[0]!=="ownership"||role()==="Manager").map(([id,icon,label])=>'<button type="button" data-rdb="history-tab" data-tab="'+id+'" aria-pressed="'+(id===historyTab)+'">'+icon+' '+label+'</button>').join("")+'</div>'+
-      '<p class="rdb-history-note">History shows recorded identity links only. Older or unlinked repairs may not appear. A registration observation is not proof of ownership.</p>'+
+    const profile=historyTab==="profile";
+    return '<section class="rdb-master rdb-history"><button type="button" data-rdb="history-back">'+(profile?'← Vehicle search':'← Vehicle profile')+'</button>'+
+      '<div id="rdb-history-summary">'+vehicleSummary(historyVehicle)+'</div>'+
+      (profile?'<button type="button" data-rdb="history-tab" data-tab="repairs" id="rdb-history-open" disabled>History</button>':
+        '<div class="rdb-history-tabs">'+historyTabs.filter(t=>t[0]!=="ownership"||role()==="Manager").map(([id,icon,label])=>'<button type="button" data-rdb="history-tab" data-tab="'+id+'" aria-pressed="'+(id===historyTab)+'">'+icon+' '+label+'</button>').join("")+'</div>'+
+        '<p class="rdb-history-note">History shows recorded identity links only. Older or unlinked repairs may not appear. A registration observation is not proof of ownership.</p>')+
       '<div id="rdb-history-results" aria-live="polite"></div><nav id="rdb-history-nav" hidden><button type="button" data-rdb="history-prev">Previous</button><span id="rdb-history-page"></span><button type="button" data-rdb="history-next">Next</button></nav></section>';
   }
   async function loadHistory(){
@@ -428,19 +438,28 @@
     const current=()=>request===sequence&&screen==="history"&&historyVehicle?.vehicle_id===id&&historyTab===tab&&actor===String(window.me?.id||"")&&actorRole===role()&&token===window.zukaitAuth?.getToken?.()&&generation===window.zukaitSessionPrivacy?.generation&&!window.zukaitSessionPrivacy?.locked&&host.isConnected;
     historyMore=false;nav.hidden=true;host.textContent="Loading verified vehicle history…";
     try{
+      if(tab==="profile"){
+        const r=await window.zukaitReception.action({action:"vehicle_master_profile",vehicle_id:id,registration:historyVehicle.registration_key});
+        if(!current())return;
+        if(r.available!==true||r.vehicle?.vehicle_id!==id||r.vehicle?.registration_key!==historyVehicle.registration_key){host.textContent="Vehicle profile could not be confirmed.";return;}
+        historyVehicle={...historyVehicle,...r.vehicle};
+        document.getElementById("rdb-history-summary").innerHTML=vehicleSummary(historyVehicle);
+        document.getElementById("rdb-history-open").disabled=false;host.textContent="";return;
+      }
       const r=await window.zukaitReception.action({action:"vehicle_master_history",vehicle_id:id,section:tab,page:p});
       if(!current())return;
       if(r.available!==true){host.textContent="Vehicle history is not available on this server.";return;}
       if(r.vehicle?.vehicle_id!==id){host.textContent="Vehicle identity could not be confirmed.";return;}
       const v=r.vehicle;
-      document.getElementById("rdb-history-summary").innerHTML='<h4>'+safe([v.make,v.model,v.year].filter(Boolean).join(" ")||"Vehicle details not recorded")+'</h4><small>Vehicle ID: '+safe(v.vehicle_id)+'</small><small>'+safe(v.identity_status==="VIN_VERIFIED"?"VIN verified":"Identity not verified")+' · VIN ending: '+safe(v.vin_last4||"Not recorded")+'</small>';
+      document.getElementById("rdb-history-summary").innerHTML=vehicleSummary(historyVehicle);
       const rows=Array.isArray(r.rows)?r.rows:[];historyMore=r.has_more===true&&p<100;
       host.innerHTML=rows.length?rows.map(x=>{
         if(tab==="ownership")return '<article><strong>'+safe(x.customer_name||"Customer profile not linked")+'</strong><small>'+safe(x.valid_from)+' → '+safe(x.valid_until||"Current owner (recorded)")+'</small><small>Customer ID: '+safe(x.customer_id||"Not recorded")+'</small></article>';
         if(tab==="registrations")return '<article><strong>'+safe(x.registration_display||"Registration not recorded")+'</strong><small>Observed '+safe(historyDate(x.recorded_at))+' · '+safe(x.source_id)+'</small></article>';
         return '<article><strong>'+safe(x.source_id)+' · '+safe(x.job_type||"Job type not recorded")+'</strong><small>'+safe(x.registration_display||"Registration not recorded")+' · '+safe(historyDate(x.recorded_at))+'</small>'+
           (x.source_kind==="RECEPTION"&&x.job_card?'<small>Linked Job Card reference: '+safe(x.job_card)+'</small>':'')+
-          (actorRole==="Manager"&&x.visit_contact?'<small>Visit contact: '+safe(x.visit_contact)+'</small>':'')+'</article>';
+          (actorRole==="Manager"&&x.visit_contact?'<small>Visit contact: '+safe(x.visit_contact)+'</small>':'')+
+          (tab==="repairs"&&x.job_card?'<button type="button" data-rdb="history-job" data-job="'+safe(x.job_card)+'">Open Job Card '+safe(x.job_card)+'</button>':'')+'</article>';
       }).join(""):"No recorded entries in this section.";
       nav.hidden=!(p>0||historyMore);nav.querySelector('[data-rdb="history-prev"]').disabled=p===0;nav.querySelector('[data-rdb="history-next"]').disabled=!historyMore;nav.querySelector("#rdb-history-page").textContent="Page "+(p+1);
     }catch(e){if(current())host.textContent="History could not be confirmed. Please retry.";}
@@ -731,10 +750,14 @@
       if(what==="tile"){await choose(button.dataset.section);return;}
       if(what==="back-dashboard"){await showDashboard();return;}
       if(what==="vehicle-history"&&screen==="master"&&section==="vehicle-master"&&masterRole()){
-        const v=masterVehicles.find(x=>String(x.vehicle_id)===button.dataset.id);if(!v)return;
-        historyVehicle=v;historyTab="repairs";historyPage=0;screen="history";render();return loadHistory();
+        const v=masterVehicles.find(x=>String(x.vehicle_id)===button.dataset.id&&x.registration_key===button.dataset.reg);if(!v)return;
+        historyVehicle=v;historyTab="profile";historyPage=0;screen="history";render();return loadHistory();
       }
-      if(what==="history-back"&&screen==="history"){++sequence;historyVehicle=null;screen="master";render();return loadMaster();}
+      if(what==="history-job"&&screen==="history"&&historyTab==="repairs"&&masterRole()&&!window.zukaitSessionPrivacy?.locked){
+        if(!button.dataset.job||!window.zukaitJobEdit?.view)throw Error("Job Card detail is unavailable.");
+        return window.zukaitJobEdit.view(button.dataset.job,{onBack:()=>{if(screen==="history"&&masterRole())return loadHistory();}});
+      }
+      if(what==="history-back"&&screen==="history"){++sequence;if(historyTab!=="profile"){historyTab="profile";historyPage=0;render();return loadHistory();}historyVehicle=null;screen="master";render();return loadMaster();}
       if(what==="history-tab"&&screen==="history"&&historyTabs.some(t=>t[0]===button.dataset.tab)&&(button.dataset.tab!=="ownership"||role()==="Manager")){historyTab=button.dataset.tab;historyPage=0;render();return loadHistory();}
       if(what==="history-prev"&&screen==="history"&&historyPage>0){historyPage--;return loadHistory();}
       if(what==="history-next"&&screen==="history"&&historyMore){historyPage++;return loadHistory();}
