@@ -25,6 +25,7 @@ assert.equal((await readyWhatsappApi(db,{...user,id:"R2"},send)).status,409);
 const projected={ok:true,section:"ready",rows:[{job_id:job.id,job_card:job.no,created_at:0,qc_revision:4,vehicle:ready.vehicle,registration:job.reg}]};
 assert.equal((await attachWhatsappStatus(db,user,projected)).rows[0].whatsapp_receipt.actor_name,"Reception");
 assert.equal((await attachWhatsappStatus(db,user,{...projected,rows:[{...projected.rows[0],qc_revision:5}]})).rows[0].whatsapp_receipt,null);
-assert.equal((await attachWhatsappStatus(db,{...user,role:"Supervisor"},projected)).rows[0].whatsapp_available,undefined);
+assert.equal((await attachWhatsappStatus(db,{...user,role:"Supervisor"},projected)).rows[0].whatsapp_available,true);
+assert.equal((await attachWhatsappStatus(db,{...user,role:"Employee"},projected)).rows[0].whatsapp_available,undefined);
 assert.equal(job.delivered,undefined);
 console.log("PASS: WhatsApp role, ready/QC guards, valid receipt, exact retry, duplicate prevention, projection and no delivery mutation");
