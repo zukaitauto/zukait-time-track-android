@@ -70,6 +70,7 @@ function receptionistRequestAllowed(action: string, body: any) {
   if(action==='reception_vehicle_movement')return Object.keys(body).every(k=>['action','request_id','job_card','location','expected_location','movement_date','reason'].includes(k));
   if (action === "vehicle_lookup") return Object.keys(body).every(k => ["action","registration"].includes(k));
   if (action === "vehicle_master_candidates") return Object.keys(body).every(k => ["action","registration"].includes(k));
+  if (action === "vehicle_model_index") return Object.keys(body).every(k => ["action","kind","make","model","from","to","list","page"].includes(k));
   if (action === "vehicle_master_search") return Object.keys(body).every(k => ["action","registration","page"].includes(k));
   if (action === "vehicle_master_profile") return Object.keys(body).every(k => ["action","registration","vehicle_id"].includes(k));
   if (action === "customer_master_search") return Object.keys(body).every(k => ["action","source","query","page"].includes(k));
@@ -1326,7 +1327,7 @@ function jobIdentityIndependent(request){
 
 function jobIdentityRead(request){
  const action=String(request?.action||'load');
- if(['load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_search','vehicle_master_profile','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
+ if(['load','revision','live_status','monthly_followup','reception_dashboard','insurance_dashboard','receptionist_delivery_list','vehicle_lookup','vehicle_master_candidates','vehicle_master_search','vehicle_model_index','vehicle_master_profile','vehicle_master_history','customer_master_search','customer_profile_search','vehicle_index_read','backup_list','mechanical_delivery_probe','mechanical_delivery_preview','mechanical_qc_overview','mechanical_report','job_number_available','accountant_dashboard','accountant_jc_search','accountant_jc_detail','accountant_report','accountant_bill_suppliers','accountant_bill_preview','accountant_bill_list','v2_event_page','v2_jobcard_page','v2_report_page'].includes(action))return true;
  if(action==='job_card_edit')return request.operation==='GET';
  if(['reception','reception_estimate','mechanical_section','notification_receipts','consumables_stock','consumables_stock_master','consumables_invoice_price_apply','consumables_invoice_price_reconcile'].includes(action))return ['GET','READ','LIST','MASTER','CAPABILITIES','VEHICLE_LOOKUP'].includes(request.operation||request.command?.operation);
  return /(_read|_page|_status|_preview|_probe)$/.test(action)&&!request.command;
@@ -1952,6 +1953,21 @@ Deno.serve(async (req: Request) => {
       if(error){if(error.code==="42883"||error.code==="PGRST202")return reply({ok:true,available:false,rows:[]});throw error;}
       return reply({ok:true,available:true,...data});
     }
+    if (action === "vehicle_model_index") {
+      if (!["Manager","Supervisor","Receptionist"].includes(String(user.role)))return reply({ok:false,code:"reception_forbidden"},403);
+      if(Object.keys(body).some(k=>!["action","kind","make","model","from","to","list","page"].includes(k))||
+       !["makes","models","vehicles","parts","detail"].includes(body.kind)||
+       !["make","model","list"].every(k=>typeof body[k]==="string"&&body[k].length<=120)||
+       !["from","to","page"].every(k=>Number.isInteger(body[k]))||body.page<0||body.page>100)
+       return reply({ok:false,code:"invalid_vehicle_model_filter"},400);
+      const {data:cap,error:capError}=await admin.rpc("zukait_reception_command",{p_actor_id:String(user.id),p_command:{operation:"CAPABILITIES"}});
+      if(capError)throw capError;
+      if(!cap?.allowed)return reply({ok:false,code:"reception_forbidden"},403);
+      const {data,error}=await admin.rpc("zukait_vehicle_model_index",{p_kind:body.kind,p_make:body.make,p_model:body.model,p_from:body.from,p_to:body.to,p_list:body.list,p_page:body.page});
+      if(error){if(error.code==="42883"||error.code==="PGRST202")return reply({ok:true,available:false,rows:[]});throw error;}
+      return reply({ok:true,available:true,...data});
+    }
+
     if (action === "vehicle_master_search" || action === "vehicle_master_profile") {
       if (!["Manager","Supervisor","Receptionist"].includes(String(user.role))) return reply({ok:false,code:"reception_forbidden"},403);
       const profile=action==="vehicle_master_profile";

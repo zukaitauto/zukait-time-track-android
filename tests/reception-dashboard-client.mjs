@@ -15,6 +15,11 @@ w.fetch=async(_url,args)=>{
  if(body.action==="reception"&&body.command.operation==="CAPABILITIES")res={ok:true,allowed:true,manager:true};
  if(body.action==="reception"&&body.command.operation==="MASTER")res={ok:true,companies:[]};
  if(body.action==="reception"&&body.command.operation==="LIST")res={ok:true,rows:[]};
+ if(body.action==="vehicle_model_index"){
+  const rows=body.kind==="makes"?[{key:"TOYOTA",label:"TOYOTA"}]:body.kind==="models"?[{key:"CAMRY",label:"CAMRY"}]:body.kind==="vehicles"?[{vehicle_id:"qa-vehicle-one",registration_key:"32621M",registration_display:"32621-M",make:"Toyota",model:"Camry",year:2012}]:body.kind==="parts"?[{list_no:"PL0082",registration_display:"32621-M",year:2012}]:[{name:"Bumper",price:85}];
+  if(["vehicles","parts","detail"].includes(body.kind)){assert.equal(body.make,"TOYOTA");assert.equal(body.model,"CAMRY");}
+  res={ok:true,available:true,has_more:false,rows};
+ }
  if(body.action==="vehicle_master_search"){
   assert.equal(body.registration,"32621");assert.equal(body.page,0);
   res={ok:true,available:true,candidates:[
@@ -105,6 +110,23 @@ for(const key of ["vehicle-master","customer-master"]){
  }
  await click('#rc-root [data-rdb=back-dashboard]');
 }
+
+// Model index uses the selective server route, including single/range and price-only detail.
+await click('#rc-root [data-rdb=tile][data-section=vehicle-master]');
+await click('[data-rdb="model-index"]');assert.equal(commands.at(-1).kind,"makes");
+const setModel=async(id,value)=>{const el=w.document.getElementById(id);el.value=value;el.dispatchEvent(new w.Event("change",{bubbles:true}));await settle();};
+await setModel("rdb-model-make","TOYOTA");assert.equal(commands.at(-1).kind,"models");
+await setModel("rdb-model-model","CAMRY");await setModel("rdb-model-from","2012");
+await click('[data-rdb="model-vehicles"]');assert.equal(commands.at(-1).from,2012);assert.equal(commands.at(-1).to,2012);
+assert.match(w.document.querySelector("#rdb-model-results").textContent,/32621-M/);
+await click('[data-rdb="model-vehicle"]');assert.equal(commands.at(-1).action,"vehicle_master_profile");
+await click('[data-rdb="history-back"]');assert.equal(commands.at(-1).kind,"vehicles");
+await setModel("rdb-model-mode","range");await setModel("rdb-model-to","2015");
+await click('[data-rdb="model-parts"]');assert.equal(commands.at(-1).to,2015);assert.match(w.document.querySelector("#rdb-model-results").textContent,/PL0082/);
+await click('[data-rdb="model-part"]');assert.equal(commands.at(-1).list,"PL0082");
+assert.match(w.document.querySelector("#rdb-model-results").textContent,/Bumper/);assert.match(w.document.querySelector("#rdb-model-results").textContent,/85\.000/);
+assert.equal(w.document.querySelectorAll("#rdb-model-results th").length,3);
+await click('#rc-root [data-rdb=back-dashboard]');
 
 // A pending master response must not render after the signed-in account or token changes.
 await click('#rc-root [data-rdb=tile][data-section=customer-master]');

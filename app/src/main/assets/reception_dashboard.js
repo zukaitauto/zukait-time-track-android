@@ -381,7 +381,7 @@
   }
   function masterHtml(){
     const vehicle=section==="vehicle-master";
-    return '<section class="rdb-master"><h4>'+safe(label(section))+'</h4><p>'+
+    return '<section class="rdb-master"><h4>'+safe(label(section))+'</h4>'+(vehicle?'<button type="button" data-rdb="model-index">Search by Make / Model / Year</button>':'')+'<p>'+
       (vehicle?'Search by numbers only or the full registration. Select the correct vehicle; confirm VIN during intake.':'Search recorded visit contacts by name or phone. Older Job Cards without linked identity records may not be included. Each result is a visit, not a verified unique customer.')+
       '</p><form id="rdb-master-search"><label>'+(vehicle?'Registration number':'Customer name or mobile')+'<input name="query" required maxlength="80" autocomplete="off" placeholder="'+(vehicle?'32621 or 32621-M':'Name or mobile number')+'" value="'+safe(masterQuery)+'"></label>'+
       (vehicle?'':'<label>Search records<select name="source"><option value="direct-jobs"'+(masterSource==="direct-jobs"?' selected':'')+'>Direct Job Cards</option><option value="checklists"'+(masterSource==="checklists"?' selected':'')+'>Reception Checklists</option></select></label>')+
@@ -467,6 +467,66 @@
   function historyDate(value){
     const d=new Date(value);return value&&!Number.isNaN(d.valueOf())?new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Muscat",day:"2-digit",month:"short",year:"numeric"}).format(d):"Date not recorded";
   }
+  let modelOrigin=false,modelState={make:"",model:"",from:2016,to:2016,range:false,makes:[],models:[],kind:"",page:0,list:"",more:false};
+  const modelOptions=(rows,value)=>'<option value="">Select</option>'+rows.map(x=>'<option value="'+safe(x.key)+'" '+(x.key===value?'selected':'')+'>'+safe(x.label)+'</option>').join("");
+  function modelIndexHtml(){
+    const m=modelState;
+    return '<section class="rdb-master"><button type="button" data-rdb="model-back">← Registration Search</button><h4>Vehicle Index</h4>'+
+      '<label>Make<select id="rdb-model-make">'+modelOptions(m.makes,m.make)+'</select></label>'+
+      '<label>Model<select id="rdb-model-model">'+modelOptions(m.models,m.model)+'</select></label>'+
+      '<label>Year selection<select id="rdb-model-mode"><option value="single" '+(!m.range?'selected':'')+'>Single year</option><option value="range" '+(m.range?'selected':'')+'>Year range</option></select></label>'+
+      '<label>'+ (m.range?'From year':'Model year')+'<input id="rdb-model-from" type="number" min="1900" max="2100" value="'+m.from+'"></label>'+
+      (m.range?'<label>To year<input id="rdb-model-to" type="number" min="1900" max="2100" value="'+m.to+'"></label>':'')+
+      '<div class="rdb-toolbar"><button type="button" data-rdb="model-vehicles">Vehicle List</button><button type="button" data-rdb="model-parts">Parts Index</button></div>'+
+      '<div id="rdb-model-results" aria-live="polite"></div><nav id="rdb-model-nav" hidden><button type="button" data-rdb="model-prev">Previous</button><button type="button" data-rdb="model-next">Next</button></nav></section>';
+  }
+  function readModelFilters(){
+    const m=modelState;
+    m.make=document.getElementById("rdb-model-make")?.value||"";
+    m.model=document.getElementById("rdb-model-model")?.value||"";
+    m.from=Number(document.getElementById("rdb-model-from")?.value||0);
+    m.to=m.range?Number(document.getElementById("rdb-model-to")?.value||0):m.from;
+    return m.make&&m.model&&Number.isInteger(m.from)&&Number.isInteger(m.to)&&m.from>=1900&&m.to<=2100&&m.from<=m.to;
+  }
+  async function loadModelIndex(kind){
+    if(screen!=="model-index"||!masterRole()||window.zukaitSessionPrivacy?.locked)return;
+    const m=modelState,root=document.getElementById("rdb-model-results"),request=++sequence,actor=String(window.me?.id||""),token=window.zukaitAuth?.getToken?.(),generation=window.zukaitSessionPrivacy?.generation,actorRole=role();
+    if(!root)return;
+    const current=()=>request===sequence&&screen==="model-index"&&root.isConnected&&actor===String(window.me?.id||"")&&actorRole===role()&&token===window.zukaitAuth?.getToken?.()&&generation===window.zukaitSessionPrivacy?.generation&&!window.zukaitSessionPrivacy?.locked;
+    root.textContent="Loading from server…";
+    const nav=document.getElementById("rdb-model-nav");nav.hidden=true;
+    try{
+      const r=await window.zukaitReception.action({action:"vehicle_model_index",kind,make:m.make,model:m.model,from:m.from,to:m.to,list:m.list,page:m.page});
+      if(!current())return;
+      if(!r.available){root.textContent="Model index is not available on this server.";return;}
+      const rows=Array.isArray(r.rows)?r.rows:[];
+      if(kind==="makes"||kind==="models"){
+        m[kind]=rows;render();return;
+      }
+      m.kind=kind;m.more=r.has_more===true&&m.page<100;
+      if(kind==="vehicles"){
+        masterVehicles=rows;
+        root.innerHTML=rows.length?rows.map(v=>'<article><strong>'+safe(v.registration_display)+'</strong><small>'+safe([v.make,v.model,v.year].join(" "))+'</small><button type="button" data-rdb="model-vehicle" data-id="'+safe(v.vehicle_id)+'" data-reg="'+safe(v.registration_key)+'">Select Vehicle</button></article>').join(""):"No indexed vehicles match these filters.";
+      }else if(kind==="parts"){
+        root.innerHTML=rows.length?rows.map(x=>'<article><strong>'+safe(x.list_no)+'</strong><small>'+safe(x.year)+' · '+safe(x.registration_display||"")+'</small><button type="button" data-rdb="model-part" data-list="'+safe(x.list_no)+'">Open Parts List</button></article>').join(""):"No completed purchase lists match these filters.";
+      }else{
+        root.innerHTML='<button type="button" data-rdb="model-parts">← Parts Index</button><h4>'+safe(m.list)+'</h4>'+
+         (rows.length?'<table style="width:100%;border-collapse:collapse"><thead><tr><th>Sl. No.</th><th>Parts Name</th><th>Price (OMR)</th></tr></thead><tbody>'+rows.map((x,i)=>'<tr><td>'+(m.page*25+i+1)+'</td><td>'+safe(x.name)+'</td><td>'+safe(Number(x.price).toFixed(3))+'</td></tr>').join("")+'</tbody></table>':"No completed purchase lines.");
+      }
+      nav.hidden=!(m.page>0||m.more);nav.querySelector('[data-rdb="model-prev"]').disabled=m.page===0;nav.querySelector('[data-rdb="model-next"]').disabled=!m.more;
+    }catch(e){if(current())root.textContent="Index search could not be confirmed. Please retry.";}
+  }
+  function onModelChange(event){
+    if(screen!=="model-index")return;
+    const id=event.target.id,m=modelState;
+    if(id==="rdb-model-make"){
+      readModelFilters();m.model="";m.models=[];m.kind="";m.page=0;render();if(m.make)void loadModelIndex("models");
+    }else if(id==="rdb-model-mode"){
+      readModelFilters();m.range=event.target.value==="range";m.kind="";++sequence;render();
+    }else if(["rdb-model-model","rdb-model-from","rdb-model-to"].includes(id)){
+      readModelFilters();m.kind="";++sequence;document.getElementById("rdb-model-results").replaceChildren();document.getElementById("rdb-model-nav").hidden=true;
+    }
+  }
   function onMasterSubmit(event){
     if(event.target.id!=="rdb-master-search")return;
     event.preventDefault();if(!masterRole()||window.zukaitSessionPrivacy?.locked)return;
@@ -482,13 +542,14 @@
       home?'<p class="rdb-status">'+(backendAvailable?'Reception operations · Data confirmed by the server · Oman dates':'Checklist intake and list are available. The other dashboard functions need a server update.')+'</p>'+
         '<div class="rdb-grid">'+tiles()+'</div>'+
         (backendAvailable?'':'<section class="rc-box" id="rdb-unavailable" aria-live="polite"><h4>Your Reception dashboard</h4><p>Choose Create Checklist or Checklist List to use the current workshop service. Other sections are not yet available on this server; no counts or empty lists are assumed.</p></section>'):
-        '<div class="rdb-section-nav"><button type="button" data-rdb="back-dashboard">← Reception Dashboard</button></div>'+(screen==="history"?historyHtml():screen==="master"?masterHtml():listHtml()));
+        '<div class="rdb-section-nav"><button type="button" data-rdb="back-dashboard">← Reception Dashboard</button></div>'+(screen==="history"?historyHtml():screen==="master"?masterHtml():screen==="model-index"?modelIndexHtml():listHtml()));
     const root=document.getElementById("rc-root");if(!root)return;
     root.addEventListener("click",onClick);
     root.addEventListener("submit",onMasterSubmit);
     root.addEventListener('keydown',event=>{if(event.target.matches('.rdb-checklist-click')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.click()}});
     root.addEventListener("input",onFilter);
     root.addEventListener("change",onFilter);
+    root.addEventListener("change",onModelChange);
     window.zukaitJobTypeFilter.bind("rdbJobType",value=>{if(filters.company_filter===value)return;const select=root.querySelector('[data-rdb-filter="company_filter"]');if(select){select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));}});
     showRows();
   }
@@ -505,7 +566,7 @@
     if(prev)prev.disabled=page===0;
   }
   async function load(background=false){
-    if(!backendAvailable||screen==="master"||screen==="history")return;
+    if(!backendAvailable||screen==="master"||screen==="history"||screen==="model-index")return;
     const request=++sequence;
     loading=true;if(!background)showRows();
     const requestedSection=screen==="home"?"checklists":section==="vwc"?vwcSection:section;
@@ -749,15 +810,32 @@
       if(what==="edit-job"){const row=latest.find(x=>String(x.job_card)===button.dataset.job);const movement=row&&!row.delivered&&['Supervisor','Receptionist'].includes(role())?()=>{if(row.rc_no)return window.zukaitReception.openRecord(row.rc_no);return vehicleLocationForm(row);}:null;return window.zukaitJobEdit.open(button.dataset.job,{movement});}
       if(what==="tile"){await choose(button.dataset.section);return;}
       if(what==="back-dashboard"){await showDashboard();return;}
+      if(what==="model-index"&&screen==="master"&&section==="vehicle-master"&&masterRole()){
+        ++sequence;modelOrigin=false;modelState={make:"",model:"",from:2016,to:2016,range:false,makes:[],models:[],kind:"",page:0,list:"",more:false};screen="model-index";render();return loadModelIndex("makes");
+      }
+      if(what==="model-back"&&screen==="model-index"){++sequence;screen="master";render();if(masterQuery)return loadMaster();return;}
+      if(screen==="model-index"&&masterRole()&&!window.zukaitSessionPrivacy?.locked){
+        if(what==="model-vehicles"||what==="model-parts"){
+          if(!readModelFilters()){document.getElementById("rdb-model-results").textContent="Select make, model and valid year(s).";return;}
+          modelState.page=0;modelState.list="";return loadModelIndex(what==="model-vehicles"?"vehicles":"parts");
+        }
+        if(what==="model-part"){modelState.list=button.dataset.list;modelState.page=0;return loadModelIndex("detail");}
+        if(what==="model-prev"&&modelState.page>0){modelState.page--;return loadModelIndex(modelState.kind);}
+        if(what==="model-next"&&modelState.more){modelState.page++;return loadModelIndex(modelState.kind);}
+        if(what==="model-vehicle"){
+          const v=masterVehicles.find(x=>x.vehicle_id===button.dataset.id&&x.registration_key===button.dataset.reg);if(!v)return;
+          modelOrigin=true;historyVehicle=v;historyTab="profile";historyPage=0;screen="history";render();return loadHistory();
+        }
+      }
       if(what==="vehicle-history"&&screen==="master"&&section==="vehicle-master"&&masterRole()){
         const v=masterVehicles.find(x=>String(x.vehicle_id)===button.dataset.id&&x.registration_key===button.dataset.reg);if(!v)return;
-        historyVehicle=v;historyTab="profile";historyPage=0;screen="history";render();return loadHistory();
+        modelOrigin=false;historyVehicle=v;historyTab="profile";historyPage=0;screen="history";render();return loadHistory();
       }
       if(what==="history-job"&&screen==="history"&&historyTab==="repairs"&&masterRole()&&!window.zukaitSessionPrivacy?.locked){
         if(!button.dataset.job||!window.zukaitJobEdit?.view)throw Error("Job Card detail is unavailable.");
         return window.zukaitJobEdit.view(button.dataset.job,{onBack:()=>{if(screen==="history"&&masterRole())return loadHistory();}});
       }
-      if(what==="history-back"&&screen==="history"){++sequence;if(historyTab!=="profile"){historyTab="profile";historyPage=0;render();return loadHistory();}historyVehicle=null;screen="master";render();return loadMaster();}
+      if(what==="history-back"&&screen==="history"){++sequence;if(historyTab!=="profile"){historyTab="profile";historyPage=0;render();return loadHistory();}historyVehicle=null;if(modelOrigin){modelOrigin=false;screen="model-index";render();return loadModelIndex("vehicles");}screen="master";render();return loadMaster();}
       if(what==="history-tab"&&screen==="history"&&historyTabs.some(t=>t[0]===button.dataset.tab)&&(button.dataset.tab!=="ownership"||role()==="Manager")){historyTab=button.dataset.tab;historyPage=0;render();return loadHistory();}
       if(what==="history-prev"&&screen==="history"&&historyPage>0){historyPage--;return loadHistory();}
       if(what==="history-next"&&screen==="history"&&historyMore){historyPage++;return loadHistory();}
