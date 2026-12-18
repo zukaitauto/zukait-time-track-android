@@ -442,8 +442,8 @@
         const r=await window.zukaitReception.action({action:"vehicle_master_profile",vehicle_id:id,registration:historyVehicle.registration_key});
         if(!current())return;
         if(r.available!==true||r.vehicle?.vehicle_id!==id||r.vehicle?.registration_key!==historyVehicle.registration_key){host.textContent="Vehicle profile could not be confirmed.";return;}
-        historyVehicle={...historyVehicle,...r.vehicle};
-        document.getElementById("rdb-history-summary").innerHTML=vehicleSummary(historyVehicle);
+        // Full VIN and contact are rendered only in the confirmed profile; never cache them in search/history state.
+        document.getElementById("rdb-history-summary").innerHTML=vehicleSummary(r.vehicle);
         document.getElementById("rdb-history-open").disabled=false;host.textContent="";return;
       }
       const r=await window.zukaitReception.action({action:"vehicle_master_history",vehicle_id:id,section:tab,page:p});
@@ -451,7 +451,7 @@
       if(r.available!==true){host.textContent="Vehicle history is not available on this server.";return;}
       if(r.vehicle?.vehicle_id!==id){host.textContent="Vehicle identity could not be confirmed.";return;}
       const v=r.vehicle;
-      document.getElementById("rdb-history-summary").innerHTML=vehicleSummary(historyVehicle);
+      document.getElementById("rdb-history-summary").innerHTML='<h4>'+safe(historyVehicle.registration_display||"Registration not recorded")+'</h4><strong>'+safe([v.make,v.model,v.year].filter(Boolean).join(" "))+"</strong>";
       const rows=Array.isArray(r.rows)?r.rows:[];historyMore=r.has_more===true&&p<100;
       host.innerHTML=rows.length?rows.map(x=>{
         if(tab==="ownership")return '<article><strong>'+safe(x.customer_name||"Customer profile not linked")+'</strong><small>'+safe(x.valid_from)+' → '+safe(x.valid_until||"Current owner (recorded)")+'</small><small>Customer ID: '+safe(x.customer_id||"Not recorded")+'</small></article>';
