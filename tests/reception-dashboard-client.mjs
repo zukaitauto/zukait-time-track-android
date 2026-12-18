@@ -112,6 +112,7 @@ for(const key of ["vehicle-master","customer-master"]){
 }
 
 // Model index uses the selective server route, including single/range and price-only detail.
+const modelSearchStart=commands.length;
 await click('#rc-root [data-rdb=tile][data-section=vehicle-master]');
 await click('[data-rdb="model-index"]');assert.equal(commands.at(-1).kind,"makes");
 const setModel=async(id,value)=>{const el=w.document.getElementById(id);el.value=value;el.dispatchEvent(new w.Event("change",{bubbles:true}));await settle();};
@@ -126,6 +127,7 @@ await click('[data-rdb="model-parts"]');assert.equal(commands.at(-1).to,2015);as
 await click('[data-rdb="model-part"]');assert.equal(commands.at(-1).list,"PL0082");
 assert.match(w.document.querySelector("#rdb-model-results").textContent,/Bumper/);assert.match(w.document.querySelector("#rdb-model-results").textContent,/85\.000/);
 assert.equal(w.document.querySelectorAll("#rdb-model-results th").length,3);
+assert.ok(commands.slice(modelSearchStart).every(c=>["vehicle_model_index","vehicle_master_profile"].includes(c.action)),"Model Index must not fetch shared snapshot or unrelated data");
 await click('#rc-root [data-rdb=back-dashboard]');
 
 // A pending master response must not render after the signed-in account or token changes.
