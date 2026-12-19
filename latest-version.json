@@ -1,9 +1,9 @@
 {
-  "versionCode": 412,
-  "versionName": "V449",
+  "versionCode": 413,
+  "versionName": "V450",
   "status": "current",
   "package": "com.zukait.timetrack",
-  "sourceCommit": "ffa50cf821fe33bf6e818f2c8e8bb3cf5c3706a4",
-  "apkSha256": "a7cf94412821b5aed0ef3ca72a60a2fbe502dad581265f7404eb779e95ada8f1",
-  "releaseTag": "release-V449-architecture-v2"
+  "sourceCommit": "e47f65c776592aba900075c22cf56b7be66e37d6",
+  "apkSha256": "f663c77bb36178f5a628ff2809c73b164505d164f05ff20787d1a6c59603e415",
+  "releaseTag": "release-V450-architecture-v2"
 }
