@@ -176,6 +176,27 @@ export function jobEditTransition(data,user,request,now){
 }
 export function preserveJobEditAuthority(candidate,current,user){
  const byNo=new Map((current.jobs||[]).map(j=>[String(j.no),j]));
+ // Cancellation is a server-owned terminal transition. Generic/offline
+ // snapshots may not create, undo or erase its audit record.
+ candidate.jobCancellationAudit=copy(current.jobCancellationAudit||[]);
+ for(const j of candidate.jobs||[]){
+  const old=byNo.get(String(j.no));if(!old)continue;
+  const cancelFields=['cancelled','cancelledAt','cancelledBy','cancelledByName','cancellationReason'];
+  const wasCancelled=old.cancelled===true||String(old.status||'').toUpperCase()==='CANCELLED';
+  const attemptedCancellation=!wasCancelled&&(j.cancelled===true||String(j.status||'').toUpperCase()==='CANCELLED');
+  for(const k of cancelFields){if(k in old)j[k]=copy(old[k]);else delete j[k];}
+  if(wasCancelled||attemptedCancellation){if('status' in old)j.status=copy(old.status);else delete j.status;}
+  if(wasCancelled){
+   // A cancelled Job Card's assignment rows remain as immutable history.
+   const currentAssignments=(current.assign||[]).filter(a=>a&&String(a.job)===String(old.no)&&a.cancelled);
+   candidate.assign??=[];
+   for(const prior of currentAssignments){
+    const row=candidate.assign.find(a=>String(a?.id)===String(prior.id));
+    if(row){Object.assign(row,copy(prior));}
+    else candidate.assign.push(copy(prior));
+   }
+  }
+ }
  const protectedFields=[...fields,...fullFields,'odometer','odometerUnit','jobIntakeUnit','jobNotes','remarks','address','work_description','workDescriptions','description','descriptions','workDetails','requestedWork','createdAt','vehicle','brand','customerName','customerMobile','vinNumber','chassis','claimNumber','insurance','editRevision','directReceptionJob'];
  for(const j of candidate.jobs||[]){const old=byNo.get(String(j.no));if(!old)continue;
   if('vehicleMovements' in old)j.vehicleMovements=copy(old.vehicleMovements);else delete j.vehicleMovements;
