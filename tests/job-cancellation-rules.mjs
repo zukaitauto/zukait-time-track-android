@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {jobCancellationTransition} from "../supabase/functions/workshop-api/job_cancellation_rules.js";
+import {preserveJobEditAuthority} from "../supabase/functions/workshop-api/job_edit_rules.js";
 const id="11111111-1111-4111-8111-111111111111";
 const manager={id:"M1",name:"Manager",role:"Manager"};
 const base={jobs:[{no:"JC100",status:"OPEN",editRevision:2},{no:"JC101",status:"OPEN"}],
@@ -28,4 +29,18 @@ assert.equal(replay.ok,true);assert.equal(replay.replay,true);
 assert.equal(jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"Different",requestId:id},1001).code,"job_cancel_request_conflict");
 assert.equal(jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"Again",requestId:"22222222-2222-4222-8222-222222222222"},1001).code,"job_cancel_already_cancelled");
 assert.equal(jobCancellationTransition({...base,jobs:[{no:"JC100",status:"DELIVERED",delivered:true}]},manager,{jobCard:"JC100",reason:"x",requestId:id},1000).code,"job_cancel_closed");
+const cancelledState=r.data;
+const stale={jobs:[{...r.job,cancelled:false,status:"OPEN",cancellationReason:""}],assign:[{id:"A1",job:"JC100",emp:"E1",suggested:120,cancelled:false}],jobCancellationAudit:[]};
+const protectedSnapshot=preserveJobEditAuthority(stale,cancelledState,{id:"M2",role:"Manager"});
+assert.equal(protectedSnapshot.jobs[0].cancelled,true);
+assert.equal(protectedSnapshot.jobs[0].status,"CANCELLED");
+assert.equal(protectedSnapshot.jobs[0].cancellationReason,"Customer withdrew");
+assert.equal(protectedSnapshot.assign[0].cancelled,true);
+assert.equal(protectedSnapshot.jobCancellationAudit.length,1);
+const forged={jobs:[{...base.jobs[0],cancelled:true,status:"CANCELLED"}],assign:[],jobCancellationAudit:[{requestId:"forged"}]};
+const protectedForged=preserveJobEditAuthority(forged,base,manager);
+assert.equal(protectedForged.jobs[0].cancelled,undefined,"generic snapshots cannot create cancellation");
+assert.equal(protectedForged.jobs[0].status,"OPEN");
+assert.equal(protectedForged.jobCancellationAudit.length,0,"generic snapshots cannot forge cancellation audit");
+
 console.log("Manager cancellation rules: role, mandatory reason, no-work-started gate, FOC redirect after work, retained records, assignment closure, immutable snapshot, idempotent retry and delivered-job guard passed.");
