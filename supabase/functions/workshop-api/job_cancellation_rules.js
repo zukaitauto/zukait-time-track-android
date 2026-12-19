@@ -12,7 +12,7 @@ export function jobCancellationTransition(data,user,request,now){
  if(reason.length<3||reason.length>1000)return fail("job_cancel_reason_required");
  const audit=Array.isArray(data.jobCancellationAudit)?data.jobCancellationAudit:[];
  const prior=audit.find(row=>row.requestId===request.requestId);
- if(prior)return prior.actorId===String(user.id)&&prior.jobCard===request.jobCard.trim().toUpperCase()
+ if(prior)return prior.actorId===String(user.id)&&prior.jobCard===request.jobCard.trim().toUpperCase()&&prior.reason===reason
    ?{ok:true,replay:true,receipt:copy(prior),data:copy(data),job:(data.jobs||[]).find(j=>j.no===prior.jobCard)}
    :fail("job_cancel_request_conflict");
  const job=(data.jobs||[]).find(row=>String(row?.no).trim().toUpperCase()===request.jobCard.trim().toUpperCase());
