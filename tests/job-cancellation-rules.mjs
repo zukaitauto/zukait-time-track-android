@@ -38,6 +38,8 @@ assert.equal(protectedSnapshot.jobs[0].status,"CANCELLED");
 assert.equal(protectedSnapshot.jobs[0].cancellationReason,"Customer withdrew");
 assert.equal(protectedSnapshot.assign[0].cancelled,true);
 assert.equal(protectedSnapshot.jobCancellationAudit.length,1);
+const omitted=preserveJobEditAuthority({jobs:[{no:"JC101",status:"OPEN"}],assign:[],jobCancellationAudit:[]},cancelledState,manager);
+assert.ok(omitted.jobs.some(j=>j.no==="JC100"&&j.cancelled),"stale snapshots cannot remove cancelled Job Cards");
 const forged={jobs:[{...base.jobs[0],cancelled:true,status:"CANCELLED"}],assign:[],jobCancellationAudit:[{requestId:"forged"}]};
 const protectedForged=preserveJobEditAuthority(forged,base,manager);
 assert.equal(protectedForged.jobs[0].cancelled,undefined,"generic snapshots cannot create cancellation");
