@@ -18,13 +18,14 @@ export function jobCancellationTransition(data,user,request,now){
  const job=(data.jobs||[]).find(row=>String(row?.no).trim().toUpperCase()===request.jobCard.trim().toUpperCase());
  if(!job||job.no==="ID001"||job.deleted||job.archived)return fail("job_cancel_not_available");
  if(job.cancelled||String(job.status||"").toUpperCase()==="CANCELLED")return fail("job_cancel_already_cancelled");
- if(job.delivered||String(job.status||"").toUpperCase()==="DELIVERED"||job.deliveryDate||Number(job.deliveredAt)>0)return fail("job_cancel_closed");
+ const deliveredAt=job.deliveredAt==null||job.deliveredAt===""||String(job.deliveredAt)==="0"?0:(typeof job.deliveredAt==="number"?job.deliveredAt:Date.parse(String(job.deliveredAt)));
+ if(job.delivered||String(job.status||"").toUpperCase()==="DELIVERED"||job.deliveryDate||(Number.isFinite(deliveredAt)&&deliveredAt>0))return fail("job_cancel_closed");
  const assignments=(data.assign||[]).filter(row=>row&&String(row.job)===String(job.no)&&!row.cancelled);
  const assignmentIds=new Set(assignments.map(row=>String(row.id)));
  const sessions=(data.sessions||[]).filter(row=>row&&(
    String(row.job)===String(job.no)||assignmentIds.has(String(row.assignmentId))
  ));
- const started=assignments.some(row=>row.completed||Number(row.actual||0)>0||Number(row.worked||0)>0)||
+ const started=assignments.some(row=>row.completed||row.started===true||Number(row.startedAt||row.startAt||row.workStartedAt||0)>0||Number(row.actual||0)>0||Number(row.worked||0)>0||Number(row.actualMinutes||row.workedMinutes||0)>0)||
    sessions.length>0;
  if(started)return fail("job_cancel_work_started_use_foc");
  const next=copy(data),at=Number(now);
