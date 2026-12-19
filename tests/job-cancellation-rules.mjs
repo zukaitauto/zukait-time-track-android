@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import {jobCancellationTransition} from "../supabase/functions/workshop-api/job_cancellation_rules.js";
+const id="11111111-1111-4111-8111-111111111111";
+const manager={id:"M1",name:"Manager",role:"Manager"};
+const base={jobs:[{no:"JC100",status:"OPEN",editRevision:2},{no:"JC101",status:"OPEN"}],
+ assign:[{id:"A1",job:"JC100",emp:"E1",suggested:120},{id:"A2",job:"JC101",emp:"E2",suggested:60}],
+ sessions:[],jobCancellationAudit:[]};
+let r=jobCancellationTransition(base,{...manager,role:"Supervisor"},{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000);
+assert.equal(r.code,"job_cancel_manager_required");
+r=jobCancellationTransition(base,manager,{jobCard:"JC100",reason:"",requestId:id},1000);
+assert.equal(r.code,"job_cancel_reason_required");
+r=jobCancellationTransition({...base,sessions:[{id:"S1",job:"JC100",assignmentId:"A1",start:500}]},manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000);
+assert.equal(r.code,"job_cancel_work_started_use_foc");
+r=jobCancellationTransition({...base,assign:[{...base.assign[0],completed:true},base.assign[1]]},manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000);
+assert.equal(r.code,"job_cancel_work_started_use_foc");
+r=jobCancellationTransition(base,manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000);
+assert.equal(r.ok,true);
+assert.equal(r.job.status,"CANCELLED");
+assert.equal(r.job.cancelled,true);
+assert.equal(r.job.cancellationReason,"Customer withdrew");
+assert.equal(r.data.assign[0].cancelled,true);
+assert.equal(r.data.assign[1].cancelled,undefined);
+assert.equal(r.data.jobs[1].status,"OPEN");
+assert.equal(r.data.sessions.length,0);
+assert.equal(base.jobs[0].cancelled,undefined,"input snapshot is immutable");
+const replay=jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1001);
+assert.equal(replay.ok,true);assert.equal(replay.replay,true);
+assert.equal(jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"Different",requestId:id},1001).code,"job_cancel_request_conflict");
+assert.equal(jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"Again",requestId:"22222222-2222-4222-8222-222222222222"},1001).code,"job_cancel_already_cancelled");
+assert.equal(jobCancellationTransition({...base,jobs:[{no:"JC100",status:"DELIVERED",delivered:true}]},manager,{jobCard:"JC100",reason:"x",requestId:id},1000).code,"job_cancel_closed");
+console.log("Manager cancellation rules: role, mandatory reason, no-work-started gate, FOC redirect after work, retained records, assignment closure, immutable snapshot, idempotent retry and delivered-job guard passed.");
