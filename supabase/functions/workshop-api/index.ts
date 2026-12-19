@@ -30,6 +30,7 @@ import { subletTransition } from './sublet_rules.js';
 import {accountantApi,accountantError} from './accountant/api.js';
 import {insuranceProjection,insuranceLpoTransition} from './insurance_management_rules.js';
 import { jobEditTransition, jobEditProjection,jobViewProjection,jobViewWithIntakeDescription, preserveJobEditAuthority, optionalJobAmount, staffFullEditAllowed, jobFieldEditBaseline } from "./job_edit_rules.js";
+import { jobCancellationTransition } from "./job_cancellation_rules.js";
 import { preserveJobTypeAuthority } from "./job_type_authority.js";
 import "./paint_order_rules.js";
 const paintOrderRules = (globalThis as any).zukaitPaintOrderRules;
@@ -2421,6 +2422,30 @@ Deno.serve(async (req: Request) => {
         if(committed?.code!=="conflict")return reply({ok:false,code:"job_edit_unavailable"},503);
       }
       return reply({ok:false,code:"job_edit_conflict"},409);
+    }
+
+    if (action === "manager_job_cancel") {
+      if (user.role !== "Manager") return reply({ok:false,code:"job_cancel_manager_required"},403);
+      if (Object.keys(body||{}).some(k=>!["action","jobCard","reason","requestId"].includes(k)))
+        return reply({ok:false,code:"job_cancel_invalid_request"},400);
+      for(let attempt=0;attempt<5;attempt++){
+        const {data:current,error:readError}=await admin.from("workshop_state").select("revision,data").eq("id","main").single();
+        if(readError)throw readError;
+        const result=jobCancellationTransition(current.data,user,{jobCard:body.jobCard,reason:body.reason,requestId:body.requestId},Date.now());
+        if(!result.ok){
+          const status=result.code==="job_cancel_manager_required"?403:result.code==="job_cancel_not_available"?404:result.code==="job_cancel_invalid_request"||result.code==="job_cancel_reason_required"?400:409;
+          return reply({ok:false,code:result.code},status);
+        }
+        if(result.replay)return reply({ok:true,replayed:true,receipt:result.receipt,job:result.job,server_revision:Number(current.revision)});
+        const {data:committed,error:commitError}=await admin.rpc("zukait_commit_workshop_state_sections",{
+          p_expected_revision:Number(current.revision),p_changed_by:String(user.id),p_live:[],
+          p_sections:{jobs:result.data.jobs,assign:result.data.assign,jobCancellationAudit:result.data.jobCancellationAudit},p_removed:[]
+        });
+        if(commitError)throw commitError;
+        if(committed?.ok)return reply({ok:true,receipt:result.receipt,job:result.job,server_revision:committed.revision});
+        if(committed?.code!=="conflict")return reply({ok:false,code:"job_cancel_commit_unconfirmed"},503);
+      }
+      return reply({ok:false,code:"job_cancel_conflict"},409);
     }
 
     if (action === "job_card_edit") {

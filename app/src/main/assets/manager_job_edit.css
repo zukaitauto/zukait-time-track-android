@@ -69,3 +69,9 @@
 .mje-editor .mje-editor-actions .blue{background:#126b70!important;border-color:#126b70!important;box-shadow:none!important}
 .mje-editor button:focus-visible,.mje-editor input:focus-visible,.mje-editor select:focus-visible,.mje-editor textarea:focus-visible{outline-color:#0e7490}
 @media(max-width:550px){.mje-form.mje-editor{padding:10px;border-radius:12px}.mje-editor .mje-editor-header{padding:16px}}
+
+/* Destructive action is visually distinct from closing the editor. */
+.mje-editor .mje-header-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.mje-editor .mje-header-actions .mje-cancel-job{background:#b42318!important;border:1px solid #8f1d14!important;color:#fff!important;box-shadow:0 3px 0 #7a1711!important}
+.mje-editor .mje-header-actions .mje-cancel-job:hover{background:#981b1e!important}
+@media(max-width:550px){.mje-editor .mje-header-actions{width:100%}.mje-editor .mje-header-actions button{flex:1}}
