@@ -29,7 +29,7 @@ const replay=jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"C
 assert.equal(replay.ok,true);assert.equal(replay.replay,true);
 assert.equal(jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"Different",requestId:id},1001).code,"job_cancel_request_conflict");
 assert.equal(jobCancellationTransition(r.data,manager,{jobCard:"JC100",reason:"Again",requestId:"22222222-2222-4222-8222-222222222222"},1001).code,"job_cancel_already_cancelled");
-assert.equal(jobCancellationTransition({...base,jobs:[{no:"JC100",status:"DELIVERED",delivered:true}]},manager,{jobCard:"JC100",reason:"x",requestId:id},1000).code,"job_cancel_closed");
+assert.equal(jobCancellationTransition({...base,jobs:[{no:"JC100",status:"DELIVERED",delivered:true}]},manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000).code,"job_cancel_closed");
 const cancelledState=r.data;
 const stale={jobs:[{...r.job,cancelled:false,status:"OPEN",cancellationReason:""}],assign:[{id:"A1",job:"JC100",emp:"E1",suggested:120,cancelled:false}],jobCancellationAudit:[]};
 const protectedSnapshot=preserveJobEditAuthority(stale,cancelledState,{id:"M2",role:"Manager"});
