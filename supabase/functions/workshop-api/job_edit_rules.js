@@ -179,6 +179,8 @@ export function preserveJobEditAuthority(candidate,current,user){
  // Cancellation is a server-owned terminal transition. Generic/offline
  // snapshots may not create, undo or erase its audit record.
  candidate.jobCancellationAudit=copy(current.jobCancellationAudit||[]);
+ candidate.jobs??=[];
+ for(const prior of current.jobs||[])if((prior?.cancelled===true||String(prior?.status||"").toUpperCase()==="CANCELLED")&&!candidate.jobs.some(j=>String(j?.no)===String(prior.no)))candidate.jobs.push(copy(prior));
  for(const j of candidate.jobs||[]){
   const old=byNo.get(String(j.no));if(!old)continue;
   const cancelFields=['cancelled','cancelledAt','cancelledBy','cancelledByName','cancellationReason'];
