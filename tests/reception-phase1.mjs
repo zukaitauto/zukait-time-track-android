@@ -20,6 +20,13 @@ if (candidate.versionName === "V451") {
   assert.equal(candidate.productionBackendChanges, false, "Cancellation backend is already deployed separately");
 }
 
+if (candidate.versionName === "V451") {
+  const uiCandidate = JSON.parse(fs.readFileSync("release-ui-request.json", "utf8"));
+  assert.equal(uiCandidate.versionName, candidate.versionName);
+  assert.equal(uiCandidate.versionCode, candidate.versionCode);
+  assert.equal(uiCandidate.approvedForStaff, false);
+  assert.equal(uiCandidate.releaseHeldByOwner, true);
+}
 if (candidate.versionName === "V450") {
   assert.equal(candidate.versionCode,413);
   assert.equal(candidate.previousPublishedRelease.versionName,"V449");
