@@ -14,6 +14,7 @@ r=jobCancellationTransition({...base,sessions:[{id:"S1",job:"JC100",assignmentId
 assert.equal(r.code,"job_cancel_work_started_use_foc");
 r=jobCancellationTransition({...base,assign:[{...base.assign[0],completed:true},base.assign[1]]},manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000);
 assert.equal(r.code,"job_cancel_work_started_use_foc");
+assert.equal(jobCancellationTransition({...base,jobs:[{no:"JC100",status:"READY",qcWorkflow:{painting:{result:"PASS"}}}]},manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000).code,"job_cancel_work_started_use_foc");
 r=jobCancellationTransition(base,manager,{jobCard:"JC100",reason:"Customer withdrew",requestId:id},1000);
 assert.equal(r.ok,true);
 assert.equal(r.job.status,"CANCELLED");
