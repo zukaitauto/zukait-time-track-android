@@ -25,7 +25,9 @@ export function jobCancellationTransition(data,user,request,now){
  const sessions=(data.sessions||[]).filter(row=>row&&(
    String(row.job)===String(job.no)||assignmentIds.has(String(row.assignmentId))
  ));
- const started=assignments.some(row=>row.completed||row.started===true||Number(row.startedAt||row.startAt||row.workStartedAt||0)>0||Number(row.actual||0)>0||Number(row.worked||0)>0||Number(row.actualMinutes||row.workedMinutes||0)>0)||
+ const stage=String(job.status||"").trim().toUpperCase(),qc=job.qcWorkflow||{};
+ const started=job.completed===true||!!job.completedAt||job.qcPassed===true||qc.painting?.result==="PASS"||qc.final?.result==="PASS"||["COMPLETED","READY","READY_TO_DELIVER","PAINTING_QC","FINAL_QC"].includes(stage)||
+   assignments.some(row=>row.completed||row.started===true||Number(row.startedAt||row.startAt||row.workStartedAt||0)>0||Number(row.actual||0)>0||Number(row.worked||0)>0||Number(row.actualMinutes||row.workedMinutes||0)>0)||
    sessions.length>0;
  if(started)return fail("job_cancel_work_started_use_foc");
  const next=copy(data),at=Number(now);
