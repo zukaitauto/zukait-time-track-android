@@ -41,6 +41,16 @@ function verifyPublisherSource(c,run=git){
  assert.match(index,/jobCancellationTransition/);
  const cancel=run(['show',c.sourceCommit+':supabase/functions/workshop-api/job_cancellation_rules.js']);
  assert.match(cancel,/export function jobCancellationTransition/);
+ const ui=run(['show',c.sourceCommit+':app/src/main/assets/manager_job_edit.js']);
+ assert.match(ui,/Cancel Job Card/);assert.match(ui,/manager_job_cancel/);
+ const migrationPaths=[
+  'supabase/migrations/20261219080521_preserve_painting_actual_receipts_on_manager_edit.sql',
+  'supabase/migrations/20261219080537_route_manager_full_edit_around_stale_painting_receipts.sql',
+  'supabase/migrations/20261219081700_preserve_painting_issue_receipts_on_manager_edit.sql',
+  'supabase/migrations/20261219081823_fix_manager_painting_issue_preservation_assignment.sql',
+  'supabase/migrations/20261220100000_manager_painting_issue_preservation_keep_new_rows.sql'
+ ];
+ for(const migration of migrationPaths)assert.ok(run(['show',c.sourceCommit+':'+migration]).length>100,'Missing reviewed migration source: '+migration);
  const allowed=[
   /^\.github\/workflows\/(job-card-cancellation-qa|publish-approved-release)\.yml$/,
   /^app\/build\.gradle$/,
