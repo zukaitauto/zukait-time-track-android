@@ -55,6 +55,7 @@ jobs:
           node scripts/reusable-release-stock-policy.cjs --approval release-manifest.json
           if [ "$(jq -er '.approval.productionBackendChanges | tostring' release-manifest.json)" = true ]; then
             case "$(jq -er '.candidate.versionName' release-manifest.json)" in
+              V451) echo "V451_BACKEND=true" >> "$GITHUB_ENV" ;;
               V435) echo "V435_RECEPTION_BACKEND=true" >> "$GITHUB_ENV" ;;
               V438) echo "V438_JOB_IDENTITY_BACKEND=true" >> "$GITHUB_ENV" ;;
               V439|V440) echo "V439_RECOVERY_BACKEND=true" >> "$GITHUB_ENV" ;;
@@ -80,7 +81,7 @@ jobs:
           node --check /tmp/zukait-release-verifier.cjs
 
       - name: Read back the approved live production function
-        if: env.V435_RECEPTION_BACKEND == 'true' || env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true' || env.V443_STOCK_BACKEND == 'true' || env.V444_QC_BACKEND == 'true' || env.V445_MATERIAL_BACKEND == 'true' || env.V447_TIME_BACKEND == 'true' || env.V448_PACKAGE2_BACKEND == 'true' || env.V449_WHATSAPP_BACKEND == 'true' || env.V450_VEHICLE_MASTER_BACKEND == 'true'
+        if: env.V435_RECEPTION_BACKEND == 'true' || env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true' || env.V443_STOCK_BACKEND == 'true' || env.V444_QC_BACKEND == 'true' || env.V445_MATERIAL_BACKEND == 'true' || env.V447_TIME_BACKEND == 'true' || env.V448_PACKAGE2_BACKEND == 'true' || env.V449_WHATSAPP_BACKEND == 'true' || env.V450_VEHICLE_MASTER_BACKEND == 'true' || env.V451_BACKEND == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_FUNCTION_READ_TOKEN }}
         shell: bash
