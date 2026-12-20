@@ -16,7 +16,10 @@ function preflight({manifest,live,owner,repository,api,git}){
   assert.ok(dir,'Independent production readback required');
   const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
   assert.deepEqual(manifest.previous,live,'Previous live release mismatch');
-  if(manifest.candidate.versionName==='V450'){
+  if(manifest.candidate.versionName==='V451'){
+   safety=require('./reusable-release-v451-backend.cjs').verifyDownloadedProduction(
+    manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'),read('schema.json'));
+  }else if(manifest.candidate.versionName==='V450'){
    safety=require('./reusable-release-v450-backend.cjs').verifyDownloadedProduction(
     manifest.candidate,live,read('before.json'),read('after.json'),path.join(dir,'supabase/functions/workshop-api'),read('schema.json'),
     JSON.parse(process.env.ZUKAIT_V450_PRODUCTION_PIN||'null'));
