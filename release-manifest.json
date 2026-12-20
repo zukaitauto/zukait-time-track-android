@@ -23,7 +23,7 @@
     "versionCode": 413,
     "sourceCommit": "e47f65c776592aba900075c22cf56b7be66e37d6",
     "releaseTag": "release-V450-architecture-v2",
-    "apkSha256": "f663c77bb36178f5a628ff2809c73b164505d164f05ff207d1a6c59603e415"
+    "apkSha256": "f663c77bb36178f5a628ff2809c73b164505d164f05ff20787d1a6c59603e415"
   },
   "approval": {
     "approvedForStaff": false,
