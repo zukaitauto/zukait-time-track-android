@@ -1,31 +1,29 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "versionName": "V450",
-    "versionCode": 413,
-    "sourceCommit": "e47f65c776592aba900075c22cf56b7be66e37d6",
-    "signedAcceptanceRun": 50290713253,
-    "signedArtifactId": 17223069611,
-    "signedArtifactDigest": "sha256:b951a62bba263a68f8111ddbdabf23a6cddd5459278bd975921b5de9edf2781a",
+    "versionName": "V451",
+    "versionCode": 414,
+    "sourceCommit": "9a8cdad3e1ed342d08e6a281ecdaf267d709009e",
+    "signedAcceptanceRun": 50503699754,
+    "signedArtifactId": 17316635044,
+    "signedArtifactDigest": "sha256:78894775f555ee1d8a53642b6616e6555e1b096e1e1b5bcbd4302e83432ed4e3",
     "workflowRuns": {
-      "build-apk.yml": 50290713374,
-      "accountant-qa.yml": 50290713366,
-      "architecture-v2-android.yml": 50290713283,
-      "stock-live-data-safety.yml": 50290713354,
-      "connection-outage-safety.yml": 50290713337,
-      "mechanical-accounting-contracts.yml": 50290713360,
-      "build-signed-acceptance.yml": 50290713253,
-      "reception-check.yml": 50290713292,
-      "ns2-consolidated-regression.yml": 50290713303,
-      "reusable-release-tests.yml": 50290713314
+      "build-apk.yml": 50503699793,
+      "accountant-qa.yml": 50503699837,
+      "architecture-v2-android.yml": 50503699749,
+      "stock-live-data-safety.yml": 50503699833,
+      "connection-outage-safety.yml": 50503699833,
+      "mechanical-accounting-contracts.yml": 50503699792,
+      "build-signed-acceptance.yml": 50503699754,
+      "reception-check.yml": 50503699808
     }
   },
   "previous": {
-    "versionName": "V449",
-    "versionCode": 412,
-    "sourceCommit": "ffa50cf821fe33bf6e818f2c8e8bb3cf5c3706a4",
-    "releaseTag": "release-V449-architecture-v2",
-    "apkSha256": "a7cf94412821b5aed0ef3ca72a60a2fbe502dad581265f7404eb779e95ada8f1"
+    "versionName": "V450",
+    "versionCode": 413,
+    "sourceCommit": "e47f65c776592aba900075c22cf56b7be66e37d6",
+    "releaseTag": "release-V450-architecture-v2",
+    "apkSha256": "f663c77bb36178f5a628ff2809c73b164505d164f05ff207d1a6c59603e415"
   },
   "approval": {
     "approvedForStaff": true,
@@ -33,19 +31,19 @@
     "releaseHeldByOwner": false,
     "releaseScope": "standard",
     "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-18T12:33:14.176Z",
-    "publishNonce": "V450-20261218-17223069611",
-    "productionBackendChanges": true,
-    "backendDeploymentRequired": true,
+    "approvedAt": "2026-12-20T06:00:00.000Z",
+    "publishNonce": "V451-20261220-17316635044",
+    "productionBackendChanges": false,
+    "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
     "manualDeferral": {
-      "versionName": "V450",
-      "versionCode": 413,
-      "sourceCommit": "e47f65c776592aba900075c22cf56b7be66e37d6",
-      "signedAcceptanceRun": 50290713253,
+      "versionName": "V451",
+      "versionCode": 414,
+      "sourceCommit": "9a8cdad3e1ed342d08e6a281ecdaf267d709009e",
+      "signedAcceptanceRun": 50503699754,
       "authorizedBy": "zukaitauto",
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "reason": "Owner explicitly approved V451 publication with all eight manual acceptance checks deferred and not performed.",
       "checks": [
         "client_https_restart",
         "physical_android",
@@ -62,56 +60,56 @@
     "client_https_restart": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
       "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
       "passed": false,
-      "evidence": "Owner explicitly approved V450 publication for PC and Android with manual acceptance tests and backup restore deferred. Manual checks were not performed; all eleven automated checks passed, signed artifact is available, production backend V188 and exact QA migration evidence verified.",
+      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
       "verifiedBy": null,
       "verifiedAt": null
     }
