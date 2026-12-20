@@ -7,7 +7,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const reviewedManagerEdit='e13dba5b99b78175b135127ebc35998466b897ce';
 const reviewedCancellation='88ec20eb14ba08c45d9f283261fc8775237dae5a';
-const previousLive={versionName:'V450',versionCode:413,sourceCommit:'e47f65c776592aba900075c22cf56b7be66e37d6',releaseTag:'release-V450-architecture-v2',apkSha256:'f663c77bb36178f5a628ff2809c73b164505d164f05ff207d1a6c59603e415'};
+const previousLive={versionName:'V450',versionCode:413,sourceCommit:'e47f65c776592aba900075c22cf56b7be66e37d6',releaseTag:'release-V450-architecture-v2',apkSha256:'f663c77bb36178f5a628ff2809c73b164505d164f05ff20787d1a6c59603e415'};
 const expectedFunction={id:'a9ef7c0d-bc5e-4ed0-bcdc-5d0b9453f7a4',slug:'workshop-api',name:'workshop-api',version:189,status:'ACTIVE',verify_jwt:false,import_map:true,ezbr_sha256:'a0638c564411189e42a0b30f702fc41044d5fefabe7c7c6592543b6510d780e0'};
 const expectedMigrations=[
  {name:'fix_manager_painting_issue_preservation_assignment',digest:'95028420d202240f5f7ec5acd66f48bb',chunks:1},
