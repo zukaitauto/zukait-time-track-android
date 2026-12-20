@@ -121,7 +121,7 @@ jobs:
           echo "ZUKAIT_PRODUCTION_READBACK=$READBACK" >> "$GITHUB_ENV"
 
       - name: Read applicable production schema evidence
-        if: env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true' || env.V443_STOCK_BACKEND == 'true' || env.V444_QC_BACKEND == 'true' || env.V445_MATERIAL_BACKEND == 'true' || env.V447_TIME_BACKEND == 'true' || env.V448_PACKAGE2_BACKEND == 'true' || env.V449_WHATSAPP_BACKEND == 'true' || env.V450_VEHICLE_MASTER_BACKEND == 'true'
+        if: env.V438_JOB_IDENTITY_BACKEND == 'true' || env.V439_RECOVERY_BACKEND == 'true' || env.V441_MATERIAL_BACKEND == 'true' || env.V443_STOCK_BACKEND == 'true' || env.V444_QC_BACKEND == 'true' || env.V445_MATERIAL_BACKEND == 'true' || env.V447_TIME_BACKEND == 'true' || env.V448_PACKAGE2_BACKEND == 'true' || env.V449_WHATSAPP_BACKEND == 'true' || env.V450_VEHICLE_MASTER_BACKEND == 'true' || env.V451_BACKEND == 'true'
         env:
           SUPABASE_DB_READ_TOKEN: ${{ secrets.ZUKAIT_PRODUCTION_DB_READ_TOKEN }}
         shell: bash
@@ -138,6 +138,7 @@ jobs:
           if [ "${V447_TIME_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v447-schema-readback.sql; fi
           if [ "${V448_PACKAGE2_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v448-schema-readback.sql; fi
           if [ "${V450_VEHICLE_MASTER_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v450-schema-readback.sql; fi
+          if [ "${V451_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v451-schema-readback.sql; fi
           if [ "${V449_WHATSAPP_BACKEND:-false}" = true ]; then SCHEMA=scripts/reusable-release-v449-schema-readback.sql; fi
           jq -n --rawfile query "$SCHEMA" '{query:$query}' > "$ZUKAIT_PRODUCTION_READBACK/schema-request.json"
           curl --fail --silent --show-error --max-time 30 \
