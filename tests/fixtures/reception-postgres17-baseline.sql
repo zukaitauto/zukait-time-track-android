@@ -1,6 +1,8 @@
 -- SCHEMA ONLY fixture captured from PostgreSQL 17 on 2026-10-09.
 -- Never load into Supabase or an existing workshop database. No production rows.
 set check_function_bodies=off;
+-- Supabase migrations use this non-exposed schema; create it in isolated PostgreSQL fixtures too.
+create schema private;
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
