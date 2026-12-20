@@ -26,90 +26,72 @@
     "apkSha256": "f663c77bb36178f5a628ff2809c73b164505d164f05ff207d1a6c59603e415"
   },
   "approval": {
-    "approvedForStaff": true,
-    "ownerPublicationRequested": true,
-    "releaseHeldByOwner": false,
+    "approvedForStaff": false,
+    "ownerPublicationRequested": false,
+    "releaseHeldByOwner": true,
     "releaseScope": "standard",
-    "authorizedBy": "zukaitauto",
-    "approvedAt": "2026-12-20T06:00:00.000Z",
-    "publishNonce": "V451-20261220-17316635044",
+    "authorizedBy": null,
+    "approvedAt": null,
+    "publishNonce": null,
     "productionBackendChanges": false,
     "backendDeploymentRequired": false,
     "phase2ActivationApproved": false,
-    "manualDeferral": {
-      "versionName": "V451",
-      "versionCode": 414,
-      "sourceCommit": "9a8cdad3e1ed342d08e6a281ecdaf267d709009e",
-      "signedAcceptanceRun": 50503699754,
-      "authorizedBy": "zukaitauto",
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
-      "reason": "Owner explicitly approved V451 publication with all eight manual acceptance checks deferred and not performed.",
-      "checks": [
-        "client_https_restart",
-        "physical_android",
-        "physical_safari",
-        "full_data_preservation",
-        "fresh_backup_restored",
-        "pc_site_reconciled",
-        "production_backend_smoke",
-        "production_authenticated_acceptance"
-      ]
-    }
+    "manualDeferral": null
   },
   "acceptance": {
     "client_https_restart": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_android": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "physical_safari": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "full_data_preservation": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "fresh_backup_restored": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "pc_site_reconciled": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_backend_smoke": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     },
     "production_authenticated_acceptance": {
-      "status": "DEFERRED_BY_OWNER_NOT_PERFORMED",
+      "status": "PENDING",
       "passed": false,
-      "evidence": "Owner explicitly authorized V451 publication with all eight manual acceptance checks deferred and not performed. Automated release workflows passed and the signed acceptance artifact is available; this entry is not evidence that the manual checks passed.",
+      "evidence": null,
       "verifiedBy": null,
       "verifiedAt": null
     }
