@@ -9,9 +9,9 @@
     "signedArtifactDigest": "sha256:78894775f555ee1d8a53642b6616e6555e1b096e1e1b5bcbd4302e83432ed4e3",
     "workflowRuns": {
       "build-apk.yml": 50503699793,
-      "accountant-qa.yml": 50503699837,
+      "accountant-qa.yml": 50503699755,
       "architecture-v2-android.yml": 50503699749,
-      "stock-live-data-safety.yml": 50503699833,
+      "stock-live-data-safety.yml": 50503699837,
       "connection-outage-safety.yml": 50503699833,
       "mechanical-accounting-contracts.yml": 50503699792,
       "build-signed-acceptance.yml": 50503699754,
