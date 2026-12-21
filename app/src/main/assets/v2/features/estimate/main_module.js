@@ -231,7 +231,7 @@ async function newEstimate(reception=null,requestKey=null,additionalRequestId=nu
     Object.assign(e,{receptionNo:reception.rc_no,jobType:reception.job_type||'INSURANCE',insuranceCompany:reception.insurance_company,
       customerName:String(reception.job_type||'INSURANCE').toUpperCase()==='INSURANCE'?String(reception.insurance_company||'').trim():String(reception.job_type||'').toUpperCase()==='CREDIT'?String(d.company||d.company_name||d.customer||'').trim():String(d.customer||'').trim(),mobile:d.contact||'',makeModel:[d.make,d.model].filter(Boolean).join(' '),year:d.year||'',
       registration:d.registration||'',vin:d.vin||'',claimNo:d.claim||''});
-    if(additionalRequestId)Object.assign(e,{jobCard:reception.job_card,receptionAdditionalRequestId:additionalRequestId});
+    if(additionalRequestId)Object.assign(e,{jobCard:reception.job_card||'',receptionAdditionalRequestId:additionalRequestId});
   }
   if(!e.estimateNo)return alert('Estimate number allocation failed.');
   try{if(!reception)rememberEstimate(e)}catch(error){return alert('Could not retain this draft on the device. Estimate was not saved.');}
@@ -284,7 +284,7 @@ async function newFromReception(rcNo,additionalRequestId=null){
     if(role()==='Receptionist')await window.zukaitReceptionEstimate.prepare(rcNo);
     const response=await window.zukaitReception.call({operation:'GET',rc_no:rcNo});
     const r=response.record;
-    if(r.outcome||(!additionalRequestId&&r.job_card)||(additionalRequestId&&(!r.job_card||response.additional?.can_prepare!==true||!response.additional.requests?.some(x=>x.id===additionalRequestId&&x.status==='DRAFT'))))throw Error('This reception case is not available for the requested estimate.');
+    if(r.outcome||(additionalRequestId&&(!r.job_card||response.additional?.can_prepare!==true||!response.additional.requests?.some(x=>x.id===additionalRequestId&&x.status==='DRAFT'))))throw Error('This reception case is not available for the requested estimate.');
     const actor=currentUser()?.id;
     if(!actor)throw Error('Please sign in.');
     const requestKey='zukait_reception_estimate_request_v1:'+JSON.stringify([actor,window.zukaitReception.endpoint||window.location?.origin||'',rcNo,additionalRequestId||'']);
