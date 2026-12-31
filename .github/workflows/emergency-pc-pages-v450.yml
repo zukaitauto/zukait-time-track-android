@@ -1,0 +1,135 @@
+name: Emergency PC Pages Recovery (V450 pinned)
+
+on:
+  push:
+    branches: [ architecture-v2 ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # One-time owner-approved PC-only recovery. The trigger commit contains only
+    # this workflow; the deployed application source is pinned to the approved
+    # V450 release tag, never to an unapproved working-tree commit.
+    if: >-
+      (github.event_name == 'push' &&
+       startsWith(github.event.head_commit.message, '[PC-EMERGENCY-PUBLISH-V450]'))
+      ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/architecture-v2')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout workflow controller
+        uses: actions/checkout@v4
+
+      - name: Checkout exact approved V450 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/tags/release-V450-architecture-v2
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "e47f65c776592aba900075c22cf56b7be66e37d6"
+          echo "Pinned PC recovery source: V450 e47f65c776592aba900075c22cf56b7be66e37d6"
+
+      - name: Stage the complete PC asset tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp -R app/src/main/assets/. _site/
+          cp app/src/main/assets/offline_test.html _site/index.html
+          touch _site/.nojekyll
+
+      - name: Verify every local HTML dependency is staged
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          site = Path('_site')
+          pages = [
+              site / 'index.html',
+              site / 'accountant.html',
+              site / 'receptionist.html',
+              site / 'mechanical_supervisor.html',
+          ]
+
+          class Dependencies(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.refs = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  for key in ('src', 'href'):
+                      value = attrs.get(key)
+                      if not value:
+                          continue
+                      parsed = urlsplit(value)
+                      if parsed.scheme or parsed.netloc or parsed.path.startswith('/'):
+                          continue
+                      if not parsed.path:
+                          continue
+                      self.refs.append(parsed.path)
+
+          checked = 0
+          for page in pages:
+              if not page.is_file():
+                  if page.name == 'mechanical_supervisor.html':
+                      continue
+                  raise FileNotFoundError(page)
+              parser = Dependencies()
+              parser.feed(page.read_text(encoding='utf-8'))
+              for ref in parser.refs:
+                  target = (site / ref).resolve()
+                  if not target.is_relative_to(site.resolve()):
+                      raise ValueError(f'Unsafe local dependency in {page.name}: {ref}')
+                  if not target.is_file():
+                      raise FileNotFoundError(f'{page.name} references missing file: {ref}')
+                  checked += 1
+
+          required = [
+              'v74_updates.js',
+              'workshop_overview.js',
+              'workshop_performance.js',
+              'monthly_employee_performance.js',
+              'manager_profit_performance.js',
+              'manager_job_edit.css',
+              'dashboard_cards.css',
+              'cloud_sync.js',
+              'consumables_ui.js',
+              'v2/features/jobcards/workflow.js',
+          ]
+          for item in required:
+              path = site / item
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise FileNotFoundError(f'Required PC asset missing: {item}')
+
+          print(f'PASS: {checked} local HTML dependencies verified; complete asset tree staged.')
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload complete PC site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy PC site
+        id: deployment
+        uses: actions/deploy-pages@v4
